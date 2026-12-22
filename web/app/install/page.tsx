@@ -11,6 +11,7 @@ import { NeedLogin } from '@/components/project';
 type F = { id: number; kind: string; size: number; created: number; expires: number; build: string; name: string };
 const RAW = 'curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh | sh';
 const CDN = 'curl -fsSL https://cdn.jsdelivr.net/gh/FrizzleM/siboot@main/ashell/install.sh | sh';
+const AWAKE = 'curl -fsSL https://cdn.jsdelivr.net/gh/broot-ai/macbuild@0802a92/tools/siboot-awake.sh | sh';
 const KEY = 'install-done', load = (): string[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 
 const Pic = ({ n, alt, w = 300 }: { n: string; alt: string; w?: number }) => <img src={`/howto/${n}.webp`} alt={alt} loading="lazy" style={{ width: w }} className="max-w-full h-auto rounded-lg border border-line2" />;
@@ -67,6 +68,7 @@ const STEPS: { id: string; title: string; body: ReactNode }[] = [
     <Do>Откройте Настройки, «Конфиденциальность и безопасность», «Режим разработчика». Если режим выключен, включите его и перезагрузите iPhone, потом повторите шаги с 4-го.</Do>
     <Do pic={<Pic n="searching" alt="Режим разработчика включён, «Другие устройства» ищет" />}>Под словами <B>«Другие устройства»</B> появится <B>Pair with siboot</B>, нажмите. Если там только крутится колёсико, а окошка на экране нет, iPhone усыпил a-Shell: вернитесь в неё и начните этот шаг заново.</Do>
     <Do>Введите код-пароль iPhone, а затем 6 цифр из плавающего окошка.</Do>
+    <Do><B>Окошко не держится, и пишет iOS stopped a-Shell mini?</B> Закройте a-Shell mini совсем, откройте снова и вставьте эту команду. Она запустит siboot и не даст iPhone его усыпить. Нажмите Start pairing и идите в Настройки. Код смотрите в самой a-Shell mini, переключаясь между программами.<div className="mt-2.5"><Cmd text={AWAKE} label="Скопировать команду" /></div></Do>
     <Do>Вернитесь в a-Shell mini. Установка продолжится сама.</Do></> },
   { id: 'sign', title: 'Войдите в Apple ID: тут ставится подпись', body: <>
     <Do>siboot попросит почту и пароль Apple ID. Лучше взять <B>отдельный Apple ID</B>, не основной. Вводите данные только в siboot. VibeMac их не видит и никогда не спросит.</Do>
@@ -85,7 +87,7 @@ const ERRORS: { pic?: string; w?: number; title: string; why: string; fix: React
   { pic: 'curl', w: 420, title: 'curl: (35) SSL_ERROR_SYSCALL', why: 'Сеть оборвала связь с GitHub.', fix: 'Ничего не делайте: siboot сам возьмёт файл с другого сервера. Если всё остановилось, вставьте запасную команду из шага 3.' },
   { pic: 'loop-off', w: 190, title: 'Loopback off', why: 'WireGuard выключен, или его отключил другой VPN. iPhone держит только один VPN.', fix: 'Откройте WireGuard, включите Loopback, вернитесь и нажмите Check again.' },
   { title: 'Couldn’t download… TLS failed', why: 'siboot не смог сам скачать файл по ссылке: сеть оборвала соединение.', fix: 'Не вставляйте ссылку. Скачайте IPA в Safari и выберите файл через Choose an IPA.' },
-  { pic: 'slept', w: 360, title: 'iOS stopped a-Shell mini', why: 'Плавающего окошка не было или его закрыли, и iPhone усыпил a-Shell.', fix: 'Выключите музыку и нажмите Show Picture in Picture. Картинка должна стать маленьким окошком поверх экрана, а не открыться целиком. Только потом идите в Настройки.' },
+  { pic: 'slept', w: 360, title: 'iOS stopped a-Shell mini', why: 'Плавающего окошка не было или его закрыли, и iPhone усыпил a-Shell.', fix: 'Выключите музыку и нажмите Show Picture in Picture. Картинка должна стать маленьким окошком поверх экрана, а не открыться целиком. Только потом идите в Настройки. Не помогает: в шаге 6 есть команда, с которой окошко не нужно.' },
   { title: 'Нет строки Pair with siboot', why: 'iPhone не видит siboot.', fix: 'Откройте «Режим разработчика» заново. Проверьте Wi-Fi и доступ: «Конфиденциальность и безопасность», «Локальная сеть», a-Shell mini. Не помогло: перезагрузите iPhone и повторите с шага 4.' },
   { title: 'Wrong code', why: 'Код введён неверно, на каждую попытку он новый.', fix: 'Снова нажмите Pair with siboot и введите свежие 6 цифр. Всего есть 3 попытки.' },
   { title: 'Couldn’t reach this iPhone', why: 'Loopback отключился по дороге.', fix: 'Выключите и включите Loopback в WireGuard, вернитесь в a-Shell mini и повторите Install.' },
