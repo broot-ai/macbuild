@@ -115,13 +115,13 @@ const H = {
     const r = await D.startBuild(env, me, { project: a.project, sim: a.device, flow: a.scenario ?? [], configuration: a.configuration });
     return say({ run: r.id, already_running: !!r.same, next: 'Call get_run with this id and wait_seconds=40. Repeat until it is finished.', watch: `${url.origin}/studio/?p=${a.project}` });
   },
-  async get_run({ env, me, a, D }) {
+  async get_run({ env, me, a, D, url }) {
     const end = Date.now() + Math.min(Math.max(a.wait_seconds ?? 40, 0), 45) * 1000; let b = await D.buildState(env, me, a.run);
     const live = () => b.status === 'queued' || b.status === 'running', first = b.steps.findIndex(s => s.status === 'in_progress');
     while (live() && Date.now() + 9000 < end) { await new Promise(r => setTimeout(r, 9000)); b = await D.buildState(env, me, a.run); if (b.steps.findIndex(s => s.status === 'in_progress') !== first) break; }
     const mins = Math.round((Date.now() - b.created) / 6e4), out = { run: b.id, status: b.status, minutes: b.finished ? Math.round((b.finished - b.created) / 6e4) : mins };
     if (live()) return say({ ...out, step: b.steps.find(s => s.status === 'in_progress')?.name ?? 'waiting for a free Mac', next: 'Call get_run again with wait_seconds=40.' });
-    if (b.status === 'success') return say({ ...out, next: 'Call get_screenshots and check how the app looks.' });
+    if (b.status === 'success') return say({ ...out, next: 'Call get_screenshots and check how the app looks.', install_on_iphone: `${url.origin}/builds/?id=${b.id}&install=1 (give this page to the user when they want the app on their own iPhone; it signs with their own Apple ID)` });
     if (b.status === 'cancelled') return say({ ...out, note: 'The run was stopped.' });
     const errs = (b.issues || []).filter(i => i.level === 'error').slice(0, 12); let code = '';
     if (errs.length) {

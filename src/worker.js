@@ -340,6 +340,42 @@ async function file(env, me, id, name) {
   return new Response(r.body, { headers: { 'content-type': 'application/zip', 'cache-control': 'private, max-age=3600' } });
 }
 
+// ---------- установка на iPhone ----------
+// Временная ссылка: внутри неё зашифрован доступ, поэтому SideStore может скачать IPA без входа
+const urlSafe = u8 => b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+async function installLink(env, me, id, origin) {
+  const b = await myBuild(env, me, id);
+  if (b.status !== 'success') throw new Oops(409, 'Сначала дождитесь удачной сборки.');
+  const until = Date.now() + 20 * 6e4, iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('install') }, await key(env.DB), new TextEncoder().encode(JSON.stringify({ t: me.t, u: me.id, b: id, exp: until }))));
+  const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
+  return { url: `${origin}/i/${urlSafe(all)}/app.ipa`, until };
+}
+async function serveIpa(env, sealed, req) {
+  let d;
+  try { const raw = unb64(sealed.replace(/-/g, '+').replace(/_/g, '/')); d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12), additionalData: new TextEncoder().encode('install') }, await key(env.DB), raw.slice(12)))); } catch { throw new Oops(404, 'Неверная ссылка.'); }
+  if (d.exp < Date.now()) throw new Oops(410, 'Ссылка устарела. Нажмите «Установить на iPhone» ещё раз.');
+  if ((await env.DB.prepare('SELECT blocked FROM users WHERE id=?').bind(d.u).first())?.blocked) throw new Oops(403, 'Доступ закрыт.');
+  const me = { t: d.t, id: d.u }, b = await myBuild(env, me, d.b);
+  const { artifacts } = await ghJson(env, me.t, `/repos/${b.repo}/actions/runs/${b.run_id}/artifacts`, 'Файлы'), a = artifacts.find(x => x.name === 'vibemac-ipa' && !x.expired);
+  if (!a) throw new Oops(404, 'Файл уже удалён. Соберите приложение ещё раз.');
+  const r = await gh(env, me.t, `/repos/${b.repo}/actions/artifacts/${a.id}/zip`, { redirect: 'manual' }), from = r.headers.get('location');
+  if (!from) throw new Oops(502, 'GitHub не отдал файл. Попробуйте ещё раз.');
+  // GitHub хранит IPA внутри ZIP. Достаём его по частям, не загружая целиком в память
+  const part = async range => { const x = await fetch(from, { headers: { range } }); if (x.status !== 206) throw new Oops(502, 'Хранилище GitHub не отдало файл.'); return x; };
+  const end = await part('bytes=-65557'), total = +end.headers.get('content-range').split('/')[1], buf = await end.arrayBuffer(), v = new DataView(buf), base = total - buf.byteLength;
+  let e = buf.byteLength - 22; while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  const p = e < 0 ? -1 : v.getUint32(e + 16, true) - base;
+  if (p < 0 || v.getUint32(p, true) !== 0x02014b50) throw new Oops(502, 'Файл повреждён. Соберите приложение ещё раз.');
+  const method = v.getUint16(p + 10, true), packed = v.getUint32(p + 20, true), size = v.getUint32(p + 24, true), at = v.getUint32(p + 42, true);
+  const headers = { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="app.ipa"', 'cache-control': 'private, no-store' };
+  const h = new DataView(await (await part(`bytes=${at}-${at + 29}`)).arrayBuffer()), start = at + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+  if (req.method === 'HEAD') return new Response(null, { headers: { ...headers, 'content-length': String(size) } });
+  const body = (await part(`bytes=${start}-${start + packed - 1}`)).body;
+  const out = method === 8 ? body.pipeThrough(new DecompressionStream('deflate-raw')) : body;
+  return new Response(typeof FixedLengthStream === 'function' ? out.pipeThrough(new FixedLengthStream(size)) : out, { headers });
+}
+
 async function storage(env, me) {
   const rows = (await env.DB.prepare('SELECT repo, MAX(created) c FROM builds WHERE user_id=? GROUP BY repo ORDER BY c DESC LIMIT 15').bind(me.id).all()).results;
   const mine = new Map((await env.DB.prepare('SELECT id, run_id, name FROM builds WHERE user_id=? AND run_id IS NOT NULL ORDER BY created DESC LIMIT 500').bind(me.id).all()).results.map(b => [b.run_id, b]));
@@ -419,6 +455,8 @@ async function route(req, env) {
       return login(env, url, { name: ask.name, host: ask.host, client: ask.client, redirect: ask.redirect, state: ask.state, challenge: ask.challenge, mode: f.get('mode') === 'read' ? 'read' : 'write' });
     }
   }
+  let ipa = p.match(/^\/i\/([\w-]{40,2000})\/app\.ipa$/);
+  if (ipa && (req.method === 'GET' || req.method === 'HEAD')) return serveIpa(env, ipa[1], req);
   if (p === '/setup') return setup(env, url);
   if (p === '/setup/done') return setupDone(env, url, req);
   if (p === '/login') return login(env, url);
@@ -468,9 +506,10 @@ async function route(req, env) {
   if (p === '/api/repos') return json(await repos(env, me));
   if (p === '/api/builds' && post) return json(await startBuild(env, me, body));
   if (p === '/api/builds') return json((await env.DB.prepare('SELECT * FROM builds WHERE user_id=? ORDER BY created DESC LIMIT 50').bind(me.id).all()).results.map(show));
-  let m = p.match(/^\/api\/builds\/([0-9a-f]{10})(?:\/(cancel|ipa|screens|preview))?$/);
+  let m = p.match(/^\/api\/builds\/([0-9a-f]{10})(?:\/(cancel|ipa|screens|preview|link))?$/);
   if (m) {
     if (!m[2]) return json(await buildState(env, me, m[1]));
+    if (m[2] === 'link') { if (!post) throw new Oops(405, 'Не найдено.'); return json(await installLink(env, me, m[1], url.origin)); }
     if (m[2] !== 'cancel') return file(env, me, m[1], m[2]);
     if (post) { await stop(env, me, m[1]); return json({ ok: true }); }
   }
