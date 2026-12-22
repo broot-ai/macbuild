@@ -1,33 +1,87 @@
-# macbuild:1 Файл создан сервисом MacBuild. Его можно удалить в любой момент.
-name: MacBuild
-run-name: MacBuild ${{ inputs.build_id }}
+# vibemac:1 Файл создан сервисом VibeMac. Его можно удалить в любой момент.
+name: VibeMac
+run-name: VibeMac ${{ inputs.build_id }}
 on:
   workflow_dispatch:
     inputs:
       build_id: { description: Номер сборки, required: true, type: string }
-      mode: { description: repo или url, required: true, type: string, default: repo }
+      mode: { description: "xcode, repo или url", required: true, type: string, default: xcode }
       url: { description: Адрес сайта, required: false, type: string }
       app_name: { description: Название, required: true, type: string, default: App }
-      bundle_id: { description: ID приложения, required: true, type: string, default: app.macbuild.demo }
+      bundle_id: { description: ID приложения, required: true, type: string, default: app.vibemac.demo }
       root: { description: Папка проекта, required: false, type: string, default: "." }
+      scheme: { description: Схема Xcode, required: false, type: string }
+      configuration: { description: Debug или Release, required: false, type: string, default: Release }
+      sim: { description: Настройки симулятора в JSON, required: false, type: string, default: "{}" }
 permissions:
   contents: read
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       MB_MODE: ${{ inputs.mode }}
       MB_URL: ${{ inputs.url }}
       MB_NAME: ${{ inputs.app_name }}
       MB_BUNDLE: ${{ inputs.bundle_id }}
       MB_ROOT: ${{ inputs.root }}
+      MB_SCHEME: ${{ inputs.scheme }}
+      MB_CONFIG: ${{ inputs.configuration }}
+      MB_SIM: ${{ inputs.sim }}
     steps:
       - name: Скачиваем код
         uses: actions/checkout@v6
         with: { persist-credentials: false }
+      - name: Собираем проект Xcode
+        if: env.MB_MODE == 'xcode'
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::[$1] $2"; exit 1; }
+          T="$RUNNER_TEMP/mb"; mkdir -p "$T/out" "$T/device" "$T/sim"
+          cd "$GITHUB_WORKSPACE/$MB_ROOT" 2>/dev/null || fail MB_ROOT "Папка $MB_ROOT не найдена"
+          xcodebuild -version
+          look() { find . -maxdepth 4 -name "$1" -not -path '*/Pods/*' -not -path '*/node_modules/*' -not -path '*.xcodeproj/*' -print | awk '{print length, $0}' | sort -n | head -n 1 | cut -d' ' -f2-; }
+          proj=$(look '*.xcodeproj')
+          if [ -z "$proj" ]; then
+            spec=$(look project.yml)
+            [ -n "$spec" ] || fail MB_NO_XCODE "Не найден проект Xcode (.xcodeproj или project.yml)"
+            command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+            (cd "$(dirname "$spec")" && xcodegen generate)
+            proj=$(look '*.xcodeproj')
+          fi
+          cd "$(dirname "$proj")"
+          if [ -f Podfile ]; then pod install || fail MB_INSTALL "Не установились библиотеки CocoaPods"; fi
+          space=$(find . -maxdepth 1 -name '*.xcworkspace' -print | head -n 1)
+          if [ -n "$space" ]; then box=(-workspace "$space"); else box=(-project "$(basename "$proj")"); fi
+          xcodebuild -list -json "${box[@]}" > "$T/list.json"
+          scheme=$(python3 - "$T/list.json" <<'PY'
+          import json, os, sys
+          raw = open(sys.argv[1]).read(); d = json.loads(raw[raw.index("{"):])
+          names = (d.get("workspace") or d.get("project"))["schemes"]
+          want = os.environ.get("MB_SCHEME", "")
+          good = [n for n in names if not n.lower().endswith("tests") and not n.startswith("Pods")]
+          print("Схемы:", ", ".join(names), file=sys.stderr)
+          print(want if want in names else "" if want else (good or [""])[0])
+          PY
+          )
+          [ -n "$scheme" ] || fail MB_SCHEME "Схема «${MB_SCHEME:-}» не найдена. Список схем есть в журнале"
+          echo "Собираем схему: $scheme"
+          go() { # платформа папка
+            xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=$1" \
+              -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
+              CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build || fail MB_XCODE "Xcode не собрал проект"
+            local app; app=$(find "$T/dd/Build/Products/$MB_CONFIG-$3" -maxdepth 1 -name '*.app' -print | head -n 1)
+            [ -n "$app" ] || fail MB_NO_APP "Схема не создаёт приложение для iPhone"
+            cp -R "$app" "$T/$2/"
+          }
+          go "iOS" device iphoneos
+          go "iOS Simulator" sim iphonesimulator
+          mkdir -p "$T/Payload"; cp -R "$T"/device/*.app "$T/Payload/"
+          (cd "$T" && zip -qry out/App.ipa Payload)
+          ls -lh "$T/out/App.ipa"
       - name: Собираем сайт
-        if: inputs.mode == 'repo'
+        if: env.MB_MODE == 'repo'
         shell: bash
         run: |
           set -euo pipefail
@@ -61,7 +115,8 @@ jobs:
           [ -n "$found" ] || fail MB_NO_INDEX "Не найден index.html (сборка: $built)"
           echo "Берём сайт из папки: $found"
           rsync -a --exclude .git --exclude .github --exclude node_modules --exclude '.env*' "$found/" "$WWW/"
-      - name: Готовим оболочку
+      - name: Собираем приложение из сайта
+        if: env.MB_MODE != 'xcode'
         shell: bash
         run: |
           T="$RUNNER_TEMP/mb"; mkdir -p "$T"
@@ -312,9 +367,6 @@ jobs:
               plistlib.dump(info, f)
           print("Стартовая страница:", start)
           MB_EOF
-      - name: Собираем приложение
-        shell: bash
-        run: |
           set -euo pipefail
           fail() { echo "::error::[$1] $2"; exit 1; }
           T="$RUNNER_TEMP/mb"; mkdir -p "$T/www" "$T/icons" "$T/out"
@@ -348,39 +400,61 @@ jobs:
           ls -lh "$T/out/App.ipa"
       - name: Сохраняем IPA
         uses: actions/upload-artifact@v6
-        with: { name: macbuild-ipa, path: "${{ runner.temp }}/mb/out/App.ipa", if-no-files-found: error, retention-days: 7, compression-level: 0 }
-      - name: Снимаем экран
+        with: { name: "vibemac-ipa", path: "${{ runner.temp }}/mb/out/App.ipa", if-no-files-found: error, retention-days: 14, compression-level: 0 }
+      - name: Запускаем на iPhone
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 12
         shell: bash
         run: |
           set -euo pipefail
           T="$RUNNER_TEMP/mb"; S="$T/screens"; mkdir -p "$S"
-          dev=$(xcrun simctl list devices available -j | python3 -c '
-          import json, re, sys
+          app=$(find "$T/sim" -maxdepth 1 -name '*.app' -print | head -n 1)
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          xcrun simctl list devices available -j > "$T/devices.json"
+          # Настройки приходят от сервиса; в команды попадают только проверенные значения
+          python3 - "$T/devices.json" "$S/info.json" > "$T/sim.env" <<'PY'
+          import json, os, re, shlex, sys
+          want = json.loads(os.environ.get("MB_SIM") or "{}")
           found = []
-          for runtime, devices in json.load(sys.stdin)["devices"].items():
+          for runtime, devices in json.load(open(sys.argv[1]))["devices"].items():
               m = re.search(r"iOS-(\d+)-(\d+)", runtime)
               if m:
                   for d in devices:
                       if d["name"].startswith("iPhone"):
-                          found.append(((int(m[1]), int(m[2])), "Pro" in d["name"] and "Max" not in d["name"], d["name"], d["udid"]))
-          print(max(found)[3] if found else "")')
-          [ -n "$dev" ] || { echo "::warning::Симулятор iPhone не найден"; exit 1; }
-          xcrun simctl boot "$dev"
-          xcrun simctl bootstatus "$dev" -b
-          xcrun simctl status_bar "$dev" override --time 9:41 --batteryState charged --batteryLevel 100 || true
-          xcrun simctl install "$dev" "$T/sim/App.app"
-          xcrun simctl io "$dev" recordVideo --codec h264 --force "$S/video.mp4" & rec=$!
-          sleep 2
-          xcrun simctl launch "$dev" "$MB_BUNDLE" -MBTour
-          sleep 8;  xcrun simctl io "$dev" screenshot "$S/1.png"
-          sleep 6;  xcrun simctl io "$dev" screenshot "$S/2.png"
-          sleep 6;  xcrun simctl io "$dev" screenshot "$S/3.png"
+                          v = (int(m[1]), int(m[2]))
+                          found.append((d["name"] == want.get("device"), v, "Pro" in d["name"] and "Max" not in d["name"], d["name"], d["udid"]))
+          if not found: sys.exit("Симулятор iPhone не найден")
+          same, v, _, name, udid = max(found)
+          json.dump({"device": name, "ios": "%d.%d" % v, "asked": want.get("device") or "", "matched": same or not want.get("device")}, open(sys.argv[2], "w"), ensure_ascii=False)
+          pick = lambda k, rx, d: str(want.get(k)) if re.fullmatch(rx, str(want.get(k, ""))) else d
+          out = {"DEV": udid, "LOOK": "dark" if want.get("dark") else "light", "CLOCK": pick("time", r"\d{1,2}:\d{2}", "9:41"),
+                 "BATTERY": pick("battery", r"\d{1,3}", "100"), "PLACE": pick("place", r"-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?", ""),
+                 "TEXT": "accessibility-large" if want.get("bigText") else "large", "NET": pick("net", r"wifi|4g|5g", "wifi")}
+          for k, x in out.items(): print(f"{k}={shlex.quote(x)}")
+          PY
+          . "$T/sim.env"; cat "$S/info.json"; echo
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b > /dev/null
+          xcrun simctl ui "$DEV" appearance "$LOOK" || true
+          xcrun simctl ui "$DEV" content_size "$TEXT" || true
+          xcrun simctl status_bar "$DEV" override --time "$CLOCK" --batteryState discharging --batteryLevel "$BATTERY" --dataNetwork "$NET" || true
+          if [ -n "$PLACE" ]; then xcrun simctl location "$DEV" set "$PLACE" || true; fi
+          xcrun simctl install "$DEV" "$app"
+          xcrun simctl io "$DEV" recordVideo --codec h264 --force "$S/video.mp4" & rec=$!
+          sleep 4
+          xcrun simctl launch "$DEV" "$bundle" -MBTour
+          sleep 7; xcrun simctl io "$DEV" screenshot "$S/1.png"
+          sleep 6; xcrun simctl io "$DEV" screenshot "$S/2.png"
+          sleep 6; xcrun simctl io "$DEV" screenshot "$S/3.png"
+          if ! xcrun simctl spawn "$DEV" launchctl list | grep -q "$bundle"; then
+            echo "::warning::Приложение закрылось само"; python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));d["crashed"]=True;json.dump(d,open(p,"w"),ensure_ascii=False)' "$S/info.json"
+            crash=$(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -n 1 || true)
+            if [ -n "$crash" ]; then cp "$crash" "$S/crash.ips"; fi
+          fi
           kill -INT "$rec"; wait "$rec" || true
-          xcrun simctl shutdown "$dev" || true
+          xcrun simctl shutdown "$DEV" || true
           ls -lh "$S"
       - name: Сохраняем скриншоты
         if: always()
         uses: actions/upload-artifact@v6
-        with: { name: macbuild-screens, path: "${{ runner.temp }}/mb/screens", if-no-files-found: ignore, retention-days: 7 }
+        with: { name: "vibemac-screens", path: "${{ runner.temp }}/mb/screens", if-no-files-found: ignore, retention-days: 14 }

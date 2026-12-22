@@ -1,3 +1,7 @@
 node_modules
 .wrangler
 .dev.vars
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
