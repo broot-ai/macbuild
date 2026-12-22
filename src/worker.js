@@ -193,7 +193,7 @@ function readForm(b) {
     if (!rx.test(v)) throw new Oops(400, { device: 'Неизвестная модель iPhone.', time: 'Время пишется как 9:41.', battery: 'Заряд: от 0 до 100.', net: 'Неверная сеть.', place: 'Координаты пишутся как 55.75,37.61' }[k]);
     sim[k] = v;
   }
-  for (const k of ['dark', 'bigText']) if (b.sim?.[k]) sim[k] = true;
+  for (const k of ['dark', 'bigText', 'fast']) if (b.sim?.[k]) sim[k] = true;
   const flow = readFlow(b.flow);
   return { name, mode, url, root, bundle, scheme, flow, configuration: b.configuration === 'Debug' ? 'Debug' : 'Release', sim, repo: b.repo };
 }
@@ -279,6 +279,11 @@ const myBuild = async (env, me, id) => {
 };
 const show = b => ({ id: b.id, agent: b.agent, project: b.project_id, ...JSON.parse(b.settings || '{}'), repo: b.repo, name: b.name, mode: b.mode, status: b.status, error: b.error, created: b.created, finished: b.finished });
 
+const noMac = (run, job) => run.conclusion === 'failure' && !!job && !job.steps?.length && Date.parse(run.updated_at) - Date.parse(run.run_started_at || run.created_at) > 6e5;
+const filesOf = async (env, me, base, only) => {
+  const { artifacts } = await ghJson(env, me.t, `${base}/artifacts`, 'Файлы');
+  return Object.fromEntries(artifacts.filter(a => !a.expired).map(a => [a.name.replace('vibemac-', ''), a.size_in_bytes]).filter(([k]) => !only || only.includes(k)));
+};
 async function buildState(env, me, id) {
   const web_ = web(env);
   const b = await myBuild(env, me, id);
@@ -298,21 +303,29 @@ async function buildState(env, me, id) {
   const known = new Set([...WORKFLOW.matchAll(/^ {6}- name: (.+)$/gm)].map(m => m[1]));
   const steps = (job?.steps || []).filter(s => known.has(s.name)).map(s => ({ name: s.name, status: s.status, result: s.conclusion }));
   const out = { ...show(b), steps, started: job?.started_at, link: `${web_}/${b.repo}/actions/runs/${b.run_id}` };
-  if (run.status !== 'completed') out.status = job?.status === 'in_progress' ? 'running' : 'queued';
+  // GitHub 15 минут не находил свободный Mac и снял сборку: сами встаём в очередь ещё раз, не больше двух раз
+  let again = false;
+  if (run.status === 'completed' && run.conclusion !== 'success' && !DONE.includes(b.status) && (run.run_attempt || 1) < 3 && noMac(run, job)) {
+    const r = await gh(env, me.t, `${base}/rerun`, { method: 'POST' });
+    again = r.ok || (await ghJson(env, me.t, base, 'Сборка')).status !== 'completed';
+  }
+  out.attempt = (run.run_attempt || 1) + (again ? 1 : 0);
+  if (again || run.status !== 'completed') {
+    out.status = !again && job?.status === 'in_progress' ? 'running' : 'queued';
+    // IPA готов раньше снимков экрана, отдаём его сразу
+    if (steps.some(s => s.name === 'Сохраняем IPA' && s.result === 'success')) out.files = await filesOf(env, me, base, ['ipa']);
+  }
   else {
     out.status = run.conclusion === 'success' ? 'success' : run.conclusion === 'cancelled' ? 'cancelled' : 'failure';
     out.finished ||= Date.parse(run.updated_at);
-    if (out.status === 'success') {
-      const { artifacts } = await ghJson(env, me.t, `${base}/artifacts`, 'Файлы');
-      out.files = Object.fromEntries(artifacts.filter(a => !a.expired).map(a => [a.name.replace('vibemac-', ''), a.size_in_bytes]));
-    }
+    if (out.status === 'success') out.files = await filesOf(env, me, base);
     if (out.status === 'failure') {
       let log = '';
       if (job) {
         const l = await gh(env, me.t, `/repos/${b.repo}/actions/jobs/${job.id}/logs`);
         if (l.ok) log = (await l.text()).slice(-600000);
       }
-      const waited = job && !job.steps?.length && Date.parse(run.updated_at) - Date.parse(run.created_at) > 6e5;
+      const waited = noMac(run, job);
       const why = explain(log, waited ? 'no_runner' : run.conclusion);
       out.error = why.code; out.why = why; out.issues = findIssues(log, b.repo);
       out.log = log.split('\n').map(x => x.replace(/^\d{4}-\S+Z /, '').replace(/\u001b\[[\d;]*m/g, '')).filter(x => x.trim() && !x.startsWith('##[')|| x.startsWith('##[error]')).slice(-250).join('\n');
@@ -345,7 +358,7 @@ async function file(env, me, id, name) {
 const urlSafe = u8 => b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 async function installLink(env, me, id, origin) {
   const b = await myBuild(env, me, id);
-  if (b.status !== 'success') throw new Oops(409, 'Сначала дождитесь удачной сборки.');
+  if (b.status !== 'success' && !(b.status === 'running' && (await buildState(env, me, id)).files?.ipa)) throw new Oops(409, 'Файл ещё не готов. Дождитесь шага «Сохраняем IPA».');
   const until = Date.now() + 20 * 6e4, iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('install') }, await key(env.DB), new TextEncoder().encode(JSON.stringify({ t: me.t, u: me.id, b: id, exp: until }))));
   const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);

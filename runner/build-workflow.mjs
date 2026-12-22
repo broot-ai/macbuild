@@ -6,7 +6,7 @@ const read = f => text(f).replace('#XCODEGEN', () => pad(text('xcodegen.sh'), 2)
 const pad = (s, n) => s.split('\n').map(l => (l ? ' '.repeat(n) + l : '')).join('\n');
 const put = f => `cat > "$T/${f}" <<'MB_EOF'\n${read(f)}\nMB_EOF`;
 const files = ['App.swift', 'icon.swift', 'plist.py'].map(put).join('\n');
-const head = `# vibemac:2 Файл создан сервисом VibeMac. Его можно удалить в любой момент.
+const head = `# vibemac:3 Файл создан сервисом VibeMac. Его можно удалить в любой момент.
 name: VibeMac
 run-name: VibeMac \${{ inputs.build_id }}
 on:
@@ -25,6 +25,8 @@ on:
 permissions:
   contents: read
 `;
+// Режим «Только IPA» пропускает всё, что нужно лишь для снимков экрана
+const FULL = `!contains(env.MB_SIM, '"fast":true')`;
 const job = (id, v, extra = '') => `  ${id}:
     runs-on: macos-latest
     timeout-minutes: 45
@@ -42,11 +44,6 @@ const job = (id, v, extra = '') => `  ${id}:
       - name: Скачиваем код
         uses: actions/checkout@v6
         with: { persist-credentials: false }
-      - name: Включаем iPhone
-        continue-on-error: true
-        shell: bash
-        run: |
-${pad(read('boot.sh'), 10)}
       - name: Собираем проект Xcode
         if: env.MB_MODE == 'xcode'
         shell: bash
@@ -67,7 +64,20 @@ ${pad(read('app.sh'), 10)}
       - name: Сохраняем IPA
         uses: actions/upload-artifact@v6
         with: { name: "vibemac-ipa${v.suffix || ''}", path: "\${{ runner.temp }}/mb/out/App.ipa", if-no-files-found: error, retention-days: 14, compression-level: 0 }
+      - name: Включаем iPhone
+        if: \${{ ${FULL} }}
+        continue-on-error: true
+        shell: bash
+        run: |
+${pad(read('boot.sh'), 10)}
+      - name: Готовим копию для снимков
+        if: \${{ ${FULL} && env.MB_MODE == 'xcode' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+${pad(read('sim.sh'), 10)}
       - name: Запускаем на iPhone
+        if: \${{ ${FULL} }}
         continue-on-error: true
         timeout-minutes: 15
         shell: bash
@@ -103,7 +113,7 @@ writeFileSync(new URL('../.github/workflows/test-mac.yml', here), `# Созда�
 name: Проверка на Mac
 on:
   push:
-    branches: [main]
+    branches: [main, "try-*"]
     paths: ["runner/**", "example/**", ".github/workflows/test-mac.yml"]
 concurrency: { group: test-mac, cancel-in-progress: true }
 permissions:

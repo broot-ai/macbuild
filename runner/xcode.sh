@@ -29,16 +29,13 @@ PY
 )
 [ -n "$scheme" ] || fail MB_SCHEME "Схема «${MB_SCHEME:-}» не найдена. Список схем есть в журнале"
 echo "Собираем схему: $scheme"
-go() { # платформа папка
-  xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=$1" \
-    -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
-    CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build || fail MB_XCODE "Xcode не собрал проект"
-  local app; app=$(find "$T/dd/Build/Products/$MB_CONFIG-$3" -maxdepth 1 -name '*.app' -print | head -n 1)
-  [ -n "$app" ] || fail MB_NO_APP "Схема не создаёт приложение для iPhone"
-  cp -R "$app" "$T/$2/"
-}
-go "iOS" device iphoneos
-go "iOS Simulator" sim iphonesimulator
-mkdir -p "$T/Payload"; cp -R "$T"/device/*.app "$T/Payload/"
+xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=iOS" \
+  -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
+  CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf build || fail MB_XCODE "Xcode не собрал проект"
+app=$(find "$T/dd/Build/Products/$MB_CONFIG-iphoneos" -maxdepth 1 -name '*.app' -print | head -n 1)
+[ -n "$app" ] || fail MB_NO_APP "Схема не создаёт приложение для iPhone"
+mkdir -p "$T/Payload"; cp -R "$app" "$T/Payload/"
 (cd "$T" && zip -qry out/App.ipa Payload)
 ls -lh "$T/out/App.ipa"
+# Копию для снимков экрана соберём следующим шагом, чтобы IPA её не ждал
+{ printf 'cd %q\n' "$PWD"; declare -p box scheme; } > "$T/project.sh"

@@ -70,4 +70,8 @@ await send('/api/projects/delete', { id }); is('после удаления пр
 await send('/api/projects', { repo: 'broot-ai/dalia', name: 'Снова', mode: 'xcode' });
 for (let i = 0; i < 3; i++) await hop(B + '/api/storage');
 const back = (await (await hop(B + '/api/storage')).json()).find(f => f.kind === 'ipa'); is('сборка вернулась', [back?.build === was?.build, back?.name].join(), 'true,Снова'); is('и открывается', (await (await hop(B + '/api/builds/' + back?.build)).json()).status, 'success');
+console.log('Очередь и ранний IPA'); const pr = (await (await hop(B + '/api/projects')).json())[0].id, look = async x => (await hop(B + '/api/builds/' + x)).json();
+await fetch(M + '/_set?s=nomac'); const q = (await send('/api/builds', { project: pr, sim: { fast: true } })).id; let st = [];
+for (let i = 0; i < 3; i++) { const x = await look(q); st.push(x.status + x.attempt); } is('дважды встаёт в очередь сам', st.join(), 'queued2,queued3,failure3'); is('режим сохранён', (await look(q)).sim.fast, true);
+await fetch(M + '/_set?s=ipa'); const e = (await send('/api/builds', { project: pr })).id, ex = await look(e); is('IPA до конца сборки', [ex.status, Object.keys(ex.files ?? {}).join()].join(), 'running,ipa'); is('ссылка на ранний IPA', !!(await send(`/api/builds/${e}/link`, {})).url, true);
 console.log(bad ? `ПРОБЛЕМ: ${bad}` : 'ВСЁ ПРОШЛО'); process.exit(0);

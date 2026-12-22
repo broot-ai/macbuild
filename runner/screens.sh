@@ -1,6 +1,7 @@
 set -euo pipefail
 T="$RUNNER_TEMP/mb"; S="$T/screens"; . "$T/sim.env"
-app=$(find "$T/sim" -maxdepth 1 -name '*.app' -print | head -n 1)
+app=$(find "$T/sim" -maxdepth 1 -name '*.app' -print 2>/dev/null | head -n 1 || true)
+[ -n "$app" ] || { echo "::warning::Копия для снимков не собралась, IPA готов"; exit 0; }
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
 note() { python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));d[sys.argv[2]]=True;json.dump(d,open(p,"w"),ensure_ascii=False)' "$S/info.json" "$1"; }
 start=$(date +%s); xcrun simctl bootstatus "$DEV" -b > /dev/null; echo "iPhone готов, ждали ещё $(( $(date +%s) - start )) с"

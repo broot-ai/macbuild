@@ -8,7 +8,7 @@ const INFO = { name: 'coder-verifure', title: 'Coder Verifure', version: '1.0.0'
 const GUIDE = `Coder Verifure builds iOS apps on a real Mac (GitHub Actions) and runs them in the iOS Simulator. There is no local shell or Xcode: use only these tools.
 Work loop: list_projects → list_files / read_files → edit_files → run_app → get_run (repeat until finished) → get_screenshots and look at the images → fix and run again.
 Rules:
-- A run usually takes 3-10 minutes, sometimes longer when GitHub has no free Mac. Make all related edits first, then run once. Keep calling get_run with wait_seconds until status is success, failure or cancelled. Never start a second run while one is active.
+- A small app takes 5-10 minutes, a large one 15-20, plus the wait for a free GitHub Mac (often 5-10 minutes). Make all related edits first, then run once. Keep calling get_run with wait_seconds until status is success, failure or cancelled. Never start a second run while one is active.
 - To check behaviour, pass a scenario to run_app: it taps, types and verifies text like a user, then returns screenshots and the list of on-screen elements.
 - After a successful run always look at the screenshots before telling the user it works.
 - edit_files commits straight to the main branch. Every commit can be undone with restore_version. Prefer small exact replacements to rewriting whole files.
@@ -18,7 +18,7 @@ Rules:
 const S = (description, extra = {}) => ({ type: 'string', description, ...extra }), PROJECT = S('Project id from list_projects'), RUN = S('Run id from run_app or list_runs');
 const obj = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const STEP = { type: 'object', description: 'Exactly one key per step', properties: { tap: S('Tap the element with this visible text or accessibility label'), type: S('Type text into the focused field'), see: S('Fail unless this text is on screen'), gone: S('Fail if this text is still on screen'), swipe: { type: 'string', enum: ['up', 'down', 'left', 'right'] }, wait: { type: 'number', description: 'Seconds, up to 15' }, back: { type: 'boolean', description: 'Tap the navigation back button' }, shot: { type: 'boolean', description: 'Take a screenshot' } }, additionalProperties: false };
-const DEVICE = { type: 'object', description: 'Simulator settings', properties: { device: S('For example "iPhone 17 Pro", "iPhone 17 Pro Max", "iPhone Air"'), dark: { type: 'boolean' }, bigText: { type: 'boolean', description: 'Accessibility text size' }, time: S('Status bar time, 9:41'), battery: S('0-100'), net: { type: 'string', enum: ['wifi', '4g', '5g'] }, place: S('lat,lon') }, additionalProperties: false };
+const DEVICE = { type: 'object', description: 'Simulator settings', properties: { device: S('For example "iPhone 17 Pro", "iPhone 17 Pro Max", "iPhone Air"'), dark: { type: 'boolean' }, bigText: { type: 'boolean', description: 'Accessibility text size' }, fast: { type: 'boolean', description: 'Only build the IPA, without screenshots. About twice as fast; use it when the user only wants to install the app' }, time: S('Status bar time, 9:41'), battery: S('0-100'), net: { type: 'string', enum: ['wifi', '4g', '5g'] }, place: S('lat,lon') }, additionalProperties: false };
 
 const READ = { readOnlyHint: true, openWorldHint: false }, WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const TOOLS = [
@@ -120,8 +120,8 @@ const H = {
     const live = () => b.status === 'queued' || b.status === 'running', first = b.steps.findIndex(s => s.status === 'in_progress');
     while (live() && Date.now() + 9000 < end) { await new Promise(r => setTimeout(r, 9000)); b = await D.buildState(env, me, a.run); if (b.steps.findIndex(s => s.status === 'in_progress') !== first) break; }
     const mins = Math.round((Date.now() - b.created) / 6e4), out = { run: b.id, status: b.status, minutes: b.finished ? Math.round((b.finished - b.created) / 6e4) : mins };
-    if (live()) return say({ ...out, step: b.steps.find(s => s.status === 'in_progress')?.name ?? 'waiting for a free Mac', next: 'Call get_run again with wait_seconds=40.' });
-    if (b.status === 'success') return say({ ...out, next: 'Call get_screenshots and check how the app looks.', install_on_iphone: `${url.origin}/builds/?id=${b.id}&install=1 (give this page to the user when they want the app on their own iPhone; it signs with their own Apple ID)` });
+    if (live()) return say({ ...out, step: b.steps.find(s => s.status === 'in_progress')?.name ?? 'waiting for a free Mac', ...(b.files?.ipa ? { ipa_ready: `${url.origin}/builds/?id=${b.id}&install=1 (the user can already install it; screenshots are still being made)` } : {}), next: 'Call get_run again with wait_seconds=40.' });
+    if (b.status === 'success') return say({ ...out, next: b.sim?.fast ? 'IPA only: there are no screenshots for this run.' : 'Call get_screenshots and check how the app looks.', install_on_iphone: `${url.origin}/builds/?id=${b.id}&install=1 (give this page to the user when they want the app on their own iPhone; it signs with their own Apple ID)` });
     if (b.status === 'cancelled') return say({ ...out, note: 'The run was stopped.' });
     const errs = (b.issues || []).filter(i => i.level === 'error').slice(0, 12); let code = '';
     if (errs.length) {
@@ -134,6 +134,7 @@ const H = {
   async get_screenshots({ env, me, a, D }) {
     const b = await D.buildState(env, me, a.run);
     if (b.status !== 'success') throw new Oops(409, `The run is ${b.status}. Screenshots exist only after a successful run.`);
+    if (b.sim?.fast) throw new Oops(409, 'This run built only the IPA. Call run_app without device.fast to get screenshots.');
     const r = await D.file(env, me, a.run, 'preview'), z = await unzip(await r.arrayBuffer()), info = JSON.parse(text(z['info.json']) || '{}'), flow = JSON.parse(text(z['flow.json']) || 'null'), steps = b.flow || [];
     const names = Object.keys(z).filter(n => /^\d+\.jpg$/.test(n)).sort((x, y) => parseInt(x) - parseInt(y)), pick = names.length > 6 ? [...names.slice(0, 2), ...names.slice(-4)] : names;
     const images = pick.flatMap(n => [{ type: 'text', text: `Screenshot ${parseInt(n)}` }, { type: 'image', data: base64(z[n]), mimeType: 'image/jpeg' }]);

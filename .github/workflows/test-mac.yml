@@ -2,7 +2,7 @@
 name: Проверка на Mac
 on:
   push:
-    branches: [main]
+    branches: [main, "try-*"]
     paths: ["runner/**", "example/**", ".github/workflows/test-mac.yml"]
 concurrency: { group: test-mac, cancel-in-progress: true }
 permissions:
@@ -25,37 +25,6 @@ jobs:
       - name: Скачиваем код
         uses: actions/checkout@v6
         with: { persist-credentials: false }
-      - name: Включаем iPhone
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -uo pipefail
-          # iPhone включается долго, поэтому начинаем сразу, пока собирается проект
-          T="$RUNNER_TEMP/mb"; mkdir -p "$T/screens"
-          xcrun simctl list devices available -j > "$T/devices.json"
-          # В команды попадают только проверенные значения
-          python3 - "$T/devices.json" "$T/screens/info.json" > "$T/sim.env" <<'PY'
-          import json, os, re, shlex, sys
-          want = json.loads(os.environ.get("MB_SIM") or "{}")
-          found = []
-          for runtime, devices in json.load(open(sys.argv[1]))["devices"].items():
-              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
-              if m:
-                  for d in devices:
-                      if d["name"].startswith("iPhone"):
-                          v = (int(m[1]), int(m[2]))
-                          found.append((d["name"] == want.get("device"), v, "Pro" in d["name"] and "Max" not in d["name"], d["name"], d["udid"]))
-          if not found: sys.exit("Симулятор iPhone не найден")
-          same, v, _, name, udid = max(found)
-          json.dump({"device": name, "ios": "%d.%d" % v, "asked": want.get("device") or "", "matched": same or not want.get("device")}, open(sys.argv[2], "w"), ensure_ascii=False)
-          pick = lambda k, rx, d: str(want.get(k)) if re.fullmatch(rx, str(want.get(k, ""))) else d
-          out = {"DEV": udid, "LOOK": "dark" if want.get("dark") else "light", "CLOCK": pick("time", r"\d{1,2}:\d{2}", "9:41"),
-                 "BATTERY": pick("battery", r"\d{1,3}", "100"), "PLACE": pick("place", r"-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?", ""),
-                 "TEXT": "accessibility-large" if want.get("bigText") else "large", "NET": pick("net", r"wifi|4g|5g", "wifi")}
-          for k, x in out.items(): print(f"{k}={shlex.quote(x)}")
-          PY
-          . "$T/sim.env"; cat "$T/screens/info.json"; echo
-          nohup sh -c "xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b" > "$T/boot.log" 2>&1 &
       - name: Собираем проект Xcode
         if: env.MB_MODE == 'xcode'
         shell: bash
@@ -97,19 +66,16 @@ jobs:
           )
           [ -n "$scheme" ] || fail MB_SCHEME "Схема «${MB_SCHEME:-}» не найдена. Список схем есть в журнале"
           echo "Собираем схему: $scheme"
-          go() { # платформа папка
-            xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=$1" \
-              -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
-              CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build || fail MB_XCODE "Xcode не собрал проект"
-            local app; app=$(find "$T/dd/Build/Products/$MB_CONFIG-$3" -maxdepth 1 -name '*.app' -print | head -n 1)
-            [ -n "$app" ] || fail MB_NO_APP "Схема не создаёт приложение для iPhone"
-            cp -R "$app" "$T/$2/"
-          }
-          go "iOS" device iphoneos
-          go "iOS Simulator" sim iphonesimulator
-          mkdir -p "$T/Payload"; cp -R "$T"/device/*.app "$T/Payload/"
+          xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=iOS" \
+            -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf build || fail MB_XCODE "Xcode не собрал проект"
+          app=$(find "$T/dd/Build/Products/$MB_CONFIG-iphoneos" -maxdepth 1 -name '*.app' -print | head -n 1)
+          [ -n "$app" ] || fail MB_NO_APP "Схема не создаёт приложение для iPhone"
+          mkdir -p "$T/Payload"; cp -R "$app" "$T/Payload/"
           (cd "$T" && zip -qry out/App.ipa Payload)
           ls -lh "$T/out/App.ipa"
+          # Копию для снимков экрана соберём следующим шагом, чтобы IPA её не ждал
+          { printf 'cd %q\n' "$PWD"; declare -p box scheme; } > "$T/project.sh"
       - name: Собираем сайт
         if: env.MB_MODE == 'repo'
         shell: bash
@@ -431,7 +397,54 @@ jobs:
       - name: Сохраняем IPA
         uses: actions/upload-artifact@v6
         with: { name: "vibemac-ipa-site", path: "${{ runner.temp }}/mb/out/App.ipa", if-no-files-found: error, retention-days: 14, compression-level: 0 }
+      - name: Включаем iPhone
+        if: ${{ !contains(env.MB_SIM, '"fast":true') }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          # iPhone включается долго, поэтому начинаем сразу, пока собирается проект
+          T="$RUNNER_TEMP/mb"; mkdir -p "$T/screens"
+          xcrun simctl list devices available -j > "$T/devices.json"
+          # В команды попадают только проверенные значения
+          python3 - "$T/devices.json" "$T/screens/info.json" > "$T/sim.env" <<'PY'
+          import json, os, re, shlex, sys
+          want = json.loads(os.environ.get("MB_SIM") or "{}")
+          found = []
+          for runtime, devices in json.load(open(sys.argv[1]))["devices"].items():
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if m:
+                  for d in devices:
+                      if d["name"].startswith("iPhone"):
+                          v = (int(m[1]), int(m[2]))
+                          found.append((d["name"] == want.get("device"), v, "Pro" in d["name"] and "Max" not in d["name"], d["name"], d["udid"]))
+          if not found: sys.exit("Симулятор iPhone не найден")
+          same, v, _, name, udid = max(found)
+          json.dump({"device": name, "ios": "%d.%d" % v, "asked": want.get("device") or "", "matched": same or not want.get("device")}, open(sys.argv[2], "w"), ensure_ascii=False)
+          pick = lambda k, rx, d: str(want.get(k)) if re.fullmatch(rx, str(want.get(k, ""))) else d
+          out = {"DEV": udid, "LOOK": "dark" if want.get("dark") else "light", "CLOCK": pick("time", r"\d{1,2}:\d{2}", "9:41"),
+                 "BATTERY": pick("battery", r"\d{1,3}", "100"), "PLACE": pick("place", r"-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?", ""),
+                 "TEXT": "accessibility-large" if want.get("bigText") else "large", "NET": pick("net", r"wifi|4g|5g", "wifi")}
+          for k, x in out.items(): print(f"{k}={shlex.quote(x)}")
+          PY
+          . "$T/sim.env"; cat "$T/screens/info.json"; echo
+          nohup sh -c "xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b" > "$T/boot.log" 2>&1 &
+      - name: Готовим копию для снимков
+        if: ${{ !contains(env.MB_SIM, '"fast":true') && env.MB_MODE == 'xcode' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP/mb"; . "$T/project.sh"
+          # Копия нужна только для снимков: один процессор и без долгой оптимизации
+          xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf \
+            ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile GCC_OPTIMIZATION_LEVEL=0 build
+          app=$(find "$T/dd/Build/Products/$MB_CONFIG-iphonesimulator" -maxdepth 1 -name '*.app' -print | head -n 1)
+          mkdir -p "$T/sim"; cp -R "$app" "$T/sim/"
       - name: Запускаем на iPhone
+        if: ${{ !contains(env.MB_SIM, '"fast":true') }}
         continue-on-error: true
         timeout-minutes: 15
         shell: bash
@@ -549,7 +562,8 @@ jobs:
           MB_EOF
           set -euo pipefail
           T="$RUNNER_TEMP/mb"; S="$T/screens"; . "$T/sim.env"
-          app=$(find "$T/sim" -maxdepth 1 -name '*.app' -print | head -n 1)
+          app=$(find "$T/sim" -maxdepth 1 -name '*.app' -print 2>/dev/null | head -n 1 || true)
+          [ -n "$app" ] || { echo "::warning::Копия для снимков не собралась, IPA готов"; exit 0; }
           bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           note() { python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));d[sys.argv[2]]=True;json.dump(d,open(p,"w"),ensure_ascii=False)' "$S/info.json" "$1"; }
           start=$(date +%s); xcrun simctl bootstatus "$DEV" -b > /dev/null; echo "iPhone готов, ждали ещё $(( $(date +%s) - start )) с"
@@ -637,37 +651,6 @@ jobs:
       - name: Скачиваем код
         uses: actions/checkout@v6
         with: { persist-credentials: false }
-      - name: Включаем iPhone
-        continue-on-error: true
-        shell: bash
-        run: |
-          set -uo pipefail
-          # iPhone включается долго, поэтому начинаем сразу, пока собирается проект
-          T="$RUNNER_TEMP/mb"; mkdir -p "$T/screens"
-          xcrun simctl list devices available -j > "$T/devices.json"
-          # В команды попадают только проверенные значения
-          python3 - "$T/devices.json" "$T/screens/info.json" > "$T/sim.env" <<'PY'
-          import json, os, re, shlex, sys
-          want = json.loads(os.environ.get("MB_SIM") or "{}")
-          found = []
-          for runtime, devices in json.load(open(sys.argv[1]))["devices"].items():
-              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
-              if m:
-                  for d in devices:
-                      if d["name"].startswith("iPhone"):
-                          v = (int(m[1]), int(m[2]))
-                          found.append((d["name"] == want.get("device"), v, "Pro" in d["name"] and "Max" not in d["name"], d["name"], d["udid"]))
-          if not found: sys.exit("Симулятор iPhone не найден")
-          same, v, _, name, udid = max(found)
-          json.dump({"device": name, "ios": "%d.%d" % v, "asked": want.get("device") or "", "matched": same or not want.get("device")}, open(sys.argv[2], "w"), ensure_ascii=False)
-          pick = lambda k, rx, d: str(want.get(k)) if re.fullmatch(rx, str(want.get(k, ""))) else d
-          out = {"DEV": udid, "LOOK": "dark" if want.get("dark") else "light", "CLOCK": pick("time", r"\d{1,2}:\d{2}", "9:41"),
-                 "BATTERY": pick("battery", r"\d{1,3}", "100"), "PLACE": pick("place", r"-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?", ""),
-                 "TEXT": "accessibility-large" if want.get("bigText") else "large", "NET": pick("net", r"wifi|4g|5g", "wifi")}
-          for k, x in out.items(): print(f"{k}={shlex.quote(x)}")
-          PY
-          . "$T/sim.env"; cat "$T/screens/info.json"; echo
-          nohup sh -c "xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b" > "$T/boot.log" 2>&1 &
       - name: Собираем проект Xcode
         if: env.MB_MODE == 'xcode'
         shell: bash
@@ -709,19 +692,16 @@ jobs:
           )
           [ -n "$scheme" ] || fail MB_SCHEME "Схема «${MB_SCHEME:-}» не найдена. Список схем есть в журнале"
           echo "Собираем схему: $scheme"
-          go() { # платформа папка
-            xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=$1" \
-              -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
-              CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build || fail MB_XCODE "Xcode не собрал проект"
-            local app; app=$(find "$T/dd/Build/Products/$MB_CONFIG-$3" -maxdepth 1 -name '*.app' -print | head -n 1)
-            [ -n "$app" ] || fail MB_NO_APP "Схема не создаёт приложение для iPhone"
-            cp -R "$app" "$T/$2/"
-          }
-          go "iOS" device iphoneos
-          go "iOS Simulator" sim iphonesimulator
-          mkdir -p "$T/Payload"; cp -R "$T"/device/*.app "$T/Payload/"
+          xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=iOS" \
+            -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf build || fail MB_XCODE "Xcode не собрал проект"
+          app=$(find "$T/dd/Build/Products/$MB_CONFIG-iphoneos" -maxdepth 1 -name '*.app' -print | head -n 1)
+          [ -n "$app" ] || fail MB_NO_APP "Схема не создаёт приложение для iPhone"
+          mkdir -p "$T/Payload"; cp -R "$app" "$T/Payload/"
           (cd "$T" && zip -qry out/App.ipa Payload)
           ls -lh "$T/out/App.ipa"
+          # Копию для снимков экрана соберём следующим шагом, чтобы IPA её не ждал
+          { printf 'cd %q\n' "$PWD"; declare -p box scheme; } > "$T/project.sh"
       - name: Собираем сайт
         if: env.MB_MODE == 'repo'
         shell: bash
@@ -1043,7 +1023,54 @@ jobs:
       - name: Сохраняем IPA
         uses: actions/upload-artifact@v6
         with: { name: "vibemac-ipa-swift", path: "${{ runner.temp }}/mb/out/App.ipa", if-no-files-found: error, retention-days: 14, compression-level: 0 }
+      - name: Включаем iPhone
+        if: ${{ !contains(env.MB_SIM, '"fast":true') }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          # iPhone включается долго, поэтому начинаем сразу, пока собирается проект
+          T="$RUNNER_TEMP/mb"; mkdir -p "$T/screens"
+          xcrun simctl list devices available -j > "$T/devices.json"
+          # В команды попадают только проверенные значения
+          python3 - "$T/devices.json" "$T/screens/info.json" > "$T/sim.env" <<'PY'
+          import json, os, re, shlex, sys
+          want = json.loads(os.environ.get("MB_SIM") or "{}")
+          found = []
+          for runtime, devices in json.load(open(sys.argv[1]))["devices"].items():
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if m:
+                  for d in devices:
+                      if d["name"].startswith("iPhone"):
+                          v = (int(m[1]), int(m[2]))
+                          found.append((d["name"] == want.get("device"), v, "Pro" in d["name"] and "Max" not in d["name"], d["name"], d["udid"]))
+          if not found: sys.exit("Симулятор iPhone не найден")
+          same, v, _, name, udid = max(found)
+          json.dump({"device": name, "ios": "%d.%d" % v, "asked": want.get("device") or "", "matched": same or not want.get("device")}, open(sys.argv[2], "w"), ensure_ascii=False)
+          pick = lambda k, rx, d: str(want.get(k)) if re.fullmatch(rx, str(want.get(k, ""))) else d
+          out = {"DEV": udid, "LOOK": "dark" if want.get("dark") else "light", "CLOCK": pick("time", r"\d{1,2}:\d{2}", "9:41"),
+                 "BATTERY": pick("battery", r"\d{1,3}", "100"), "PLACE": pick("place", r"-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?", ""),
+                 "TEXT": "accessibility-large" if want.get("bigText") else "large", "NET": pick("net", r"wifi|4g|5g", "wifi")}
+          for k, x in out.items(): print(f"{k}={shlex.quote(x)}")
+          PY
+          . "$T/sim.env"; cat "$T/screens/info.json"; echo
+          nohup sh -c "xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b" > "$T/boot.log" 2>&1 &
+      - name: Готовим копию для снимков
+        if: ${{ !contains(env.MB_SIM, '"fast":true') && env.MB_MODE == 'xcode' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP/mb"; . "$T/project.sh"
+          # Копия нужна только для снимков: один процессор и без долгой оптимизации
+          xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf \
+            ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile GCC_OPTIMIZATION_LEVEL=0 build
+          app=$(find "$T/dd/Build/Products/$MB_CONFIG-iphonesimulator" -maxdepth 1 -name '*.app' -print | head -n 1)
+          mkdir -p "$T/sim"; cp -R "$app" "$T/sim/"
       - name: Запускаем на iPhone
+        if: ${{ !contains(env.MB_SIM, '"fast":true') }}
         continue-on-error: true
         timeout-minutes: 15
         shell: bash
@@ -1161,7 +1188,8 @@ jobs:
           MB_EOF
           set -euo pipefail
           T="$RUNNER_TEMP/mb"; S="$T/screens"; . "$T/sim.env"
-          app=$(find "$T/sim" -maxdepth 1 -name '*.app' -print | head -n 1)
+          app=$(find "$T/sim" -maxdepth 1 -name '*.app' -print 2>/dev/null | head -n 1 || true)
+          [ -n "$app" ] || { echo "::warning::Копия для снимков не собралась, IPA готов"; exit 0; }
           bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           note() { python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));d[sys.argv[2]]=True;json.dump(d,open(p,"w"),ensure_ascii=False)' "$S/info.json" "$1"; }
           start=$(date +%s); xcrun simctl bootstatus "$DEV" -b > /dev/null; echo "iPhone готов, ждали ещё $(( $(date +%s) - start )) с"

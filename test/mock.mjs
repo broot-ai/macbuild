@@ -7,7 +7,7 @@ const commitOf = (tree, parents, message) => { const h = SH(tree + parents + mes
 const swiftUI = readFileSync(new URL('../example/swift/App/MainApp.swift', import.meta.url), 'utf8');
 refs['broot-ai/dalia'] = commitOf(treeOf({ 'ios/Demo.xcodeproj/project.pbxproj': blob('// старый проект'), 'ios/Demo/DemoApp.swift': blob(swiftUI), 'ios/Demo/ContentView.swift': blob('import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        Foo()\n    }\n}\n'), 'README.md': blob('# Demo') }), [], 'Первая версия');
 let zipKind = 'ipa.zip', ghNow = 'gr0', ghExp = 28800; const ghRefresh = [];
-let file = null, runs = [], polls = 0, scenario = 'ok', dispatchTries = 0; const seen = [];
+let file = null, runs = [], polls = 0, scenario = 'ok', dispatchTries = 0, tries = 1; const seen = [];
 execSync(`rm -rf /tmp/mk && mkdir -p /tmp/mk && cd /tmp/mk && head -c 300000 /dev/urandom > App.ipa && python3 -c "
 from PIL import Image, ImageDraw
 for i,c in enumerate(['#cde','#edc','#ced'],1): im=Image.new('RGB',(1206,2622),c); d=ImageDraw.Draw(im); d.rectangle((90,300,700,380),fill='#234'); [d.rounded_rectangle((60,520+k*250,1146,730+k*250),40,fill='#fff') for k in range(8)]; im.save(f'{i}.png')" && zip -q0 ipa.zip App.ipa && zip -q ipa9.zip App.ipa && echo '{"device":"iPhone 17","ios":"26.5","asked":"","matched":true}' > info.json && echo '[{"ok":true},{"ok":false,"error":"Нет кнопки","shot":"3.png"}]' > flow.json && echo 'кнопка: Нажми меня' > screen.txt && zip -q s.zip 1.png 2.png 3.png info.json flow.json screen.txt && for i in 1 2 3; do python3 -c "from PIL import Image;Image.open('$i.png').resize((506,1100)).save('$i.jpg')"; done && zip -q0 p.zip 1.jpg 2.jpg 3.jpg info.json flow.json screen.txt`);
@@ -15,7 +15,7 @@ http.createServer(async (q, s) => {
   let body = ''; for await (const c of q) body += c; const u = new URL(q.url, 'http://x'), p = u.pathname;
   const j = (d, c = 200) => { s.writeHead(c, { 'content-type': 'application/json' }); s.end(JSON.stringify(d)); };
   seen.push(q.method + ' ' + p);
-  if (p === '/_set') { scenario = u.searchParams.get('s'); polls = 0; return j(1); }
+  if (p === '/_set') { scenario = u.searchParams.get('s'); polls = 0; tries = 1; return j(1); }
   if (p === '/_ghexp') { ghExp = +u.searchParams.get('s'); return j(ghRefresh); }
   if (p === '/search/code') return j({ items: [{ path: 'ios/Demo/ContentView.swift', text_matches: [{ fragment: 'Foo()' }] }] });
   if (p === '/_push') { const R = 'broot-ai/dalia', m = { ...trees[commits[refs[R]].tree] }; m['ios/Demo/ContentView.swift'] = blob('// чужая правка'); refs[R] = commitOf(treeOf(m), [refs[R]], 'Чужая правка'); return j(1); }
@@ -54,6 +54,12 @@ http.createServer(async (q, s) => {
   if (p.includes('/contents/')) { if (q.method === 'PUT') { file = JSON.parse(body).content; return j({}, 201); } return file ? j({ content: file, sha: 'a' }) : j({}, 404); }
   if (p.endsWith('/dispatches')) { if (++dispatchTries < 3) return j({}, 404); runs.unshift({ id: 100 + runs.length, inputs: JSON.parse(body).inputs, display_title: 'VibeMac ' + JSON.parse(body).inputs.build_id }); s.writeHead(204); return s.end(); }
   if (p.endsWith('vibemac.yml/runs')) return j({ workflow_runs: runs });
+  // «nomac»: Mac не нашёлся, «ipa»: IPA готов, снимки ещё делаются
+  if (p.endsWith('/rerun')) { tries++; s.writeHead(201); return s.end(); }
+  if (scenario === 'nomac' && /runs\/\d+$/.test(p)) return j({ status: 'completed', conclusion: 'failure', run_attempt: tries, created_at: new Date(Date.now() - 9e5).toISOString(), updated_at: new Date().toISOString() });
+  if (scenario === 'nomac' && p.endsWith('/jobs')) return j({ jobs: [{ id: 5, status: 'completed', steps: [] }] });
+  if (scenario === 'ipa' && /runs\/\d+$/.test(p)) return j({ status: 'in_progress', conclusion: null, run_attempt: 1, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+  if (scenario === 'ipa' && p.endsWith('/jobs')) return j({ jobs: [{ id: 5, status: 'in_progress', started_at: new Date().toISOString(), steps: [{ name: 'Сохраняем IPA', status: 'completed', conclusion: 'success' }, { name: 'Готовим копию для снимков', status: 'in_progress', conclusion: null }] }] });
   const done = polls > (scenario === 'hold' ? 1e9 : 1), bad = scenario === 'bad';
   if (/runs\/\d+$/.test(p)) { polls++; const r = runs.find(x => p.endsWith('/' + x.id)); return j({ status: done ? 'completed' : 'in_progress', conclusion: done ? (bad ? 'failure' : 'success') : null, updated_at: new Date().toISOString(), created_at: new Date(Date.now() - 6e5).toISOString(), display_title: r?.display_title, path: '.github/workflows/vibemac.yml', triggering_actor: { id: 7 }, repository: { private: false } }); }
   if (p.endsWith('/jobs')) { const n = ['Set up job', 'Скачиваем код', 'Включаем iPhone', 'Собираем проект Xcode', 'Сохраняем IPA', 'Запускаем на iPhone', 'Сохраняем скриншоты'];

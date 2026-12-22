@@ -8,6 +8,7 @@ export const DEVICES = ['iPhone 17 Pro', 'iPhone 17 Pro Max', 'iPhone 17', 'iPho
 export function SimFields({ sim, set }: { sim: Sim; set: (s: Sim) => void }) {
   const up = (k: keyof Sim) => (e: { target: { value: string } }) => set({ ...sim, [k]: e.target.value });
   return <div className="grid gap-4 sm:grid-cols-2">
+    <div className="sm:col-span-2"><Toggle label="Только IPA, без снимков экрана: быстрее" on={!!sim.fast} set={v => set({ ...sim, fast: v })} /></div>
     <Label label="Модель iPhone" hint="Если такой модели на Mac не окажется, возьмём ближайшую"><Select value={sim.device ?? ''} onChange={up('device')}><option value="">Самая новая</option>{DEVICES.map(d => <option key={d}>{d}</option>)}</Select></Label>
     <Label label="Сеть в строке статуса"><Select value={sim.net ?? 'wifi'} onChange={up('net')}><option value="wifi">Wi-Fi</option><option value="4g">4G</option><option value="5g">5G</option></Select></Label>
     <Label label="Время"><Input value={sim.time ?? ''} onChange={up('time')} placeholder="9:41" inputMode="numeric" /></Label>
