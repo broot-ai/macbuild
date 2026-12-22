@@ -19,7 +19,8 @@ export type BuildFull = Build & { steps: { name: string; status: string; result:
 export const STATUS: Record<Status, string> = { queued: 'В очереди', running: 'Собирается', success: 'Готово', failure: 'Ошибка', cancelled: 'Остановлена' };
 export const MODE: Record<string, string> = { xcode: 'Xcode', repo: 'Сайт из репозитория', url: 'Сайт по адресу' };
 export const ago = (t: number) => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'только что' : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.floor(m / 60)} ч назад` : new Date(t).toLocaleDateString('ru'); };
-export const spent = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} с` : s < 3600 ? `${Math.floor(s / 60)} мин ${s % 60} с` : `${Math.floor(s / 3600)} ч ${Math.floor(s % 3600 / 60)} мин`; };
+/** Сколько прошло времени. short: 7:05 вместо «7 мин 5 с» */
+export const spent = (ms: number, short = false) => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), p = (n: number) => String(n).padStart(2, '0'); return short ? (h ? `${h}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`) : s < 60 ? `${s} с` : h ? `${h} ч ${m} мин` : `${m} мин ${s % 60} с`; };
 export const size = (n: number) => n < 1024 ? `${n} Б` : n < 1048576 ? `${(n / 1024).toFixed(0)} КБ` : `${(n / 1048576).toFixed(1).replace('.', ',')} МБ`;
 export function save(data: Blob, name: string) {
   const a = document.createElement('a'), u = URL.createObjectURL(data);

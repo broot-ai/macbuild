@@ -20,7 +20,7 @@ export function Install({ id, name, close }: { id: string; name: string; close: 
   }, [id]); // eslint-disable-line
   const pick = (w: Way) => { const next = way === w ? '' : w; setWay(next); try { if (next) localStorage.setItem('install-way', next); } catch {} };
   const go = (scheme: string, app: string) => error ? <Problem error={error} retry={make} /> : !dev.phone ? <p className="text-warn">Откройте эту страницу на iPhone: кнопка установки работает там.</p> : <div className="grid gap-2">
-    <a href={link ? `${scheme}://install?url=${encodeURIComponent(link)}` : undefined} aria-disabled={!link} className="inline-flex items-center justify-center gap-2 rounded-lg min-h-12 px-4 font-semibold bg-lime text-[#1c1710] aria-disabled:opacity-50"><Smartphone size={18} />{link ? `Установить через ${app}` : 'Готовим ссылку…'}</a>
+    <a href={link ? `${scheme}://install?url=${encodeURIComponent(link)}` : undefined} aria-disabled={!link} className="inline-flex items-center justify-center gap-2 rounded-lg min-h-12 px-4 font-semibold bg-lime text-[#17120a] aria-disabled:opacity-50"><Smartphone size={18} />{link ? `Установить через ${app}` : 'Готовим ссылку…'}</a>
     <p className="text-dim text-[13px]">Safari пишет «адрес недействителен»? Значит, {app} ещё не установлен на этом iPhone.</p></div>;
   const ways: [Way, string, string, React.ReactNode][] = [
     ['solo', 'Без компьютера', dev.ios && dev.ios < 27 ? `Нужна iOS 27, у вас ${dev.ios}` : 'Нужна iOS 27 и Wi-Fi', <>
