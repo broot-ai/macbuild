@@ -341,7 +341,7 @@ async function file(env, me, id, name) {
 }
 
 // ---------- установка на iPhone ----------
-// Временная ссылка: внутри неё зашифрован доступ, поэтому SideStore может скачать IPA без входа
+// Временная ссылка: внутри неё зашифрован доступ, поэтому AltStore, SideStore и siboot могут скачать IPA без входа
 const urlSafe = u8 => b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 async function installLink(env, me, id, origin) {
   const b = await myBuild(env, me, id);
