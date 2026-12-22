@@ -11,7 +11,7 @@ import { NeedLogin } from '@/components/project';
 type F = { id: number; kind: string; size: number; created: number; expires: number; build: string; name: string };
 const RAW = 'curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh | sh';
 const CDN = 'curl -fsSL https://cdn.jsdelivr.net/gh/FrizzleM/siboot@main/ashell/install.sh | sh';
-const AWAKE = 'curl -fsSL https://cdn.jsdelivr.net/gh/broot-ai/macbuild@0802a92/tools/siboot-awake.sh | sh';
+const AWAKE = 'curl -fsSL https://cdn.jsdelivr.net/gh/broot-ai/macbuild@86c234d/tools/siboot-awake.sh | sh';
 const KEY = 'install-done', load = (): string[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 
 const Pic = ({ n, alt, w = 300 }: { n: string; alt: string; w?: number }) => <img src={`/howto/${n}.webp`} alt={alt} loading="lazy" style={{ width: w }} className="max-w-full h-auto rounded-lg border border-line2" />;
@@ -68,7 +68,8 @@ const STEPS: { id: string; title: string; body: ReactNode }[] = [
     <Do>Откройте Настройки, «Конфиденциальность и безопасность», «Режим разработчика». Если режим выключен, включите его и перезагрузите iPhone, потом повторите шаги с 4-го.</Do>
     <Do pic={<Pic n="searching" alt="Режим разработчика включён, «Другие устройства» ищет" />}>Под словами <B>«Другие устройства»</B> появится <B>Pair with siboot</B>, нажмите. Если там только крутится колёсико, а окошка на экране нет, iPhone усыпил a-Shell: вернитесь в неё и начните этот шаг заново.</Do>
     <Do>Введите код-пароль iPhone, а затем 6 цифр из плавающего окошка.</Do>
-    <Do><B>Окошко не держится, и пишет iOS stopped a-Shell mini?</B> Закройте a-Shell mini совсем, откройте снова и вставьте эту команду. Она запустит siboot и не даст iPhone его усыпить. Нажмите Start pairing и идите в Настройки. Код смотрите в самой a-Shell mini, переключаясь между программами.<div className="mt-2.5"><Cmd text={AWAKE} label="Скопировать команду" /></div></Do>
+    <Do><B>Под «Другие устройства» только колёсико?</B> iPhone ищет siboot всего 2 секунды после открытия страницы. Нажмите «Назад» и откройте «Режим разработчика» снова, так 5 раз подряд.</Do>
+    <Do><B>Не помогло или пишет iOS stopped a-Shell mini?</B> Закройте a-Shell mini совсем, откройте снова и вставьте эту команду. С ней a-Shell не засыпает, а сигнал идёт каждую секунду. Должна появиться строка «ГОТОВО 2». Код из 6 цифр смотрите в самой a-Shell mini.<div className="mt-2.5"><Cmd text={AWAKE} label="Скопировать команду" /></div></Do>
     <Do>Вернитесь в a-Shell mini. Установка продолжится сама.</Do></> },
   { id: 'sign', title: 'Войдите в Apple ID: тут ставится подпись', body: <>
     <Do>siboot попросит почту и пароль Apple ID. Лучше взять <B>отдельный Apple ID</B>, не основной. Вводите данные только в siboot. VibeMac их не видит и никогда не спросит.</Do>
