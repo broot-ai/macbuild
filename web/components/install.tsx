@@ -30,7 +30,8 @@ export function Install({ id, name, close }: { id: string; name: string; close: 
         <li>Поставьте из App Store <A href="https://apps.apple.com/app/id1543537943">a-Shell mini</A> и <A href={WG}>WireGuard</A>. В российском App Store a-Shell нет: возьмите способ с AltStore.</li>
         <li>Вставьте команду в a-Shell mini и нажмите ввод. Откроется siboot.<div className="mt-2"><Copy text={SIBOOT} label="Скопировать команду" /></div></li>
         <li>Если вверху написано Loopback off, нажмите Set up Loopback: siboot даст файл для WireGuard. Включите его там и вернитесь.</li>
-        <li>На вкладке Install выберите Custom .ipa, вставьте ссылку и нажмите Get, затем Install.<div className="mt-2">{error ? <Problem error={error} retry={make} /> : link ? <Copy text={link} label="Скопировать ссылку на IPA" /> : <span className="text-dim">Готовим ссылку…</span>}</div><p className="text-dim text-[13px] mt-2">Ссылка работает 20 минут. Никому её не передавайте.</p></li>
+        <li>Скачайте приложение в Safari. Оно появится в «Файлах», в папке «Загрузки».<div className="mt-2">{error ? <Problem error={error} retry={make} /> : <a href={link || undefined} download="app.ipa" aria-disabled={!link} className="inline-flex items-center justify-center gap-2 rounded-lg min-h-11 px-4 font-semibold bg-lime text-[#10160a] aria-disabled:opacity-50"><Download size={16} />{link ? 'Скачать IPA' : 'Готовим файл…'}</a>}</div></li>
+        <li>В siboot на вкладке Install выберите Custom .ipa, нажмите Choose an IPA, укажите скачанный файл app.ipa и нажмите Install.</li>
         <li>В первый раз нажмите Start pairing. Потом в Настройках откройте «Конфиденциальность и безопасность», «Режим разработчика» и внизу выберите Pair with siboot.</li>
         <li>После установки откройте Настройки, «Основные», «VPN и управление устройством» и доверьтесь своему Apple ID.</li>
       </Steps></>],
