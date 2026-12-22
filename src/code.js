@@ -34,7 +34,7 @@ export async function readFile(env, me, repo, sha) {
 async function send(env, me, path, method, body, what) {
   const r = await gh(env, me.t, path, { method, body });
   if (r.ok) return r.json();
-  if (r.status === 403) throw new Oops(403, 'GitHub не дал сохранить. Проверьте, что у VibeMac есть доступ к этому репозиторию.');
+  if (r.status === 403) throw new Oops(403, 'GitHub не дал сохранить. Проверьте, что у Coder Verifure есть доступ к этому репозиторию.');
   if (r.status === 422 || r.status === 409) throw new Oops(409, `${what}: GitHub отклонил изменение. Возможно, основная ветка защищена.`);
   throw new Oops(502, `${what}: ошибка GitHub ${r.status}.`);
 }
@@ -63,7 +63,7 @@ export async function saveFiles(env, me, repo, body) {
   const t = await send(env, me, `/repos/${repo}/git/trees`, 'POST', {
     base_tree: h.sha, tree: files.map(f => (f.text === null ? { path: f.path, mode: '100644', type: 'blob', sha: null } : { path: f.path, mode: now.get(f.path)?.mode ?? '100644', type: 'blob', content: f.text })),
   }, 'Сохранение');
-  const message = String(body.message || '').trim().slice(0, 200) || `Изменения из VibeMac: ${files.map(f => f.path.split('/').pop()).slice(0, 3).join(', ')}`;
+  const message = String(body.message || '').trim().slice(0, 200) || `Изменения из Coder Verifure: ${files.map(f => f.path.split('/').pop()).slice(0, 3).join(', ')}`;
   await commit(env, me, repo, h, t.sha, message);
   return listFiles(env, me, repo);
 }
@@ -92,7 +92,7 @@ export async function starter(env, me, body) {
   if (h.sha) { const { blobs } = await treeAt(env, me, repo, h.sha); if (blobs.some(b => !/^(README(\.md)?|LICENSE(\.\w+)?|\.gitignore|\.gitattributes)$/i.test(b.path))) throw new Oops(409, 'В репозитории уже есть код. Для нового приложения нужен пустой.'); }
   else {
     const r = await gh(env, me.t, `/repos/${repo}/contents/README.md`, { method: 'PUT', body: { message: 'Новый проект', content: b64u(`# ${name}\n`) } });
-    if (!r.ok) throw new Oops(r.status === 403 ? 403 : 502, 'GitHub не дал записать файлы. Проверьте доступ VibeMac к этому репозиторию.');
+    if (!r.ok) throw new Oops(r.status === 403 ? 403 : 502, 'GitHub не дал записать файлы. Проверьте доступ Coder Verifure к этому репозиторию.');
   }
   const files = {
     'project.yml': `name: App\noptions:\n  createIntermediateGroups: true\ntargets:\n  App:\n    type: application\n    platform: iOS\n    deploymentTarget: "17.0"\n    sources: [App]\n    settings:\n      PRODUCT_BUNDLE_IDENTIFIER: app.vibemac.${slug}\n      INFOPLIST_KEY_CFBundleDisplayName: ${JSON.stringify(name)}\n      GENERATE_INFOPLIST_FILE: YES\n      INFOPLIST_KEY_UILaunchScreen_Generation: YES\n      INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES\n      INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO\n      MARKETING_VERSION: "1.0"\n      CURRENT_PROJECT_VERSION: "1"\n      SWIFT_VERSION: "5.0"\n      TARGETED_DEVICE_FAMILY: "1"\n`,

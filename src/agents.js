@@ -22,7 +22,7 @@ const oauthError = (error, error_description, status = 400) => json({ error, err
 
 export function metadata(url) {
   const o = url.origin;
-  if (url.pathname.startsWith('/.well-known/oauth-protected-resource')) return json({ resource: `${o}/mcp`, authorization_servers: [o], bearer_methods_supported: ['header'], scopes_supported: ['apps'], resource_name: 'VibeMac', resource_documentation: `${o}/agents/` });
+  if (url.pathname.startsWith('/.well-known/oauth-protected-resource')) return json({ resource: `${o}/mcp`, authorization_servers: [o], bearer_methods_supported: ['header'], scopes_supported: ['apps'], resource_name: 'Coder Verifure', resource_documentation: `${o}/agents/` });
   return json({
     issuer: o, authorization_endpoint: `${o}/oauth/authorize`, token_endpoint: `${o}/oauth/token`, registration_endpoint: `${o}/oauth/register`, revocation_endpoint: `${o}/oauth/revoke`,
     response_types_supported: ['code'], response_modes_supported: ['query'], grant_types_supported: ['authorization_code', 'refresh_token'], code_challenge_methods_supported: ['S256'],
@@ -55,7 +55,7 @@ async function client(id, secret) {
   let u; try { u = new URL(id); } catch { return null; }
   if (u.protocol !== 'https:' || u.pathname === '/' || u.hash || u.port || u.username || !/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(u.hostname) || /\.(local|internal)$/.test(u.hostname)) return null;
   try {
-    const r = await fetch(u.href, { redirect: 'manual', signal: AbortSignal.timeout(6000), headers: { accept: 'application/json', 'user-agent': 'VibeMac' } });
+    const r = await fetch(u.href, { redirect: 'manual', signal: AbortSignal.timeout(6000), headers: { accept: 'application/json', 'user-agent': 'coder-verifure' } });
     if (r.status !== 200) return null;
     const t = await r.text(); if (t.length > 20000) return null;
     const d = JSON.parse(t); if (d.client_id !== id || !Array.isArray(d.redirect_uris) || !d.redirect_uris.every(okRedirect)) return null;
@@ -63,20 +63,20 @@ async function client(id, secret) {
   } catch { return null; }
 }
 
-const page = (title, body, status = 200, cookies = []) => { const h = new Headers({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; frame-ancestors 'none'", 'referrer-policy': 'no-referrer' }); cookies.forEach(c => h.append('set-cookie', c)); return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/plain.css"><main>${body}</main></html>`, { status, headers: h }); };
+const page = (title, body, status = 200, cookies = []) => { const h = new Headers({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; frame-ancestors 'none'", 'referrer-policy': 'no-referrer' }); cookies.forEach(c => h.append('set-cookie', c)); return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="icon" href="/logo-32.png"><link rel="stylesheet" href="/plain.css"><main>${body}</main></html>`, { status, headers: h }); };
 
 export async function authorize(url, secret, seal) {
   const q = Object.fromEntries(url.searchParams), c = await client(q.client_id, secret).catch(() => null);
-  if (!c || !q.redirect_uri || !c.uris.some(r => sameRedirect(r, q.redirect_uri))) return page('Не получилось', '<h1>Не удалось подключить агента</h1><p>Программа прислала неверные данные. Удалите в ней подключение VibeMac и добавьте заново.</p><a class="btn" href="/agents/">Как подключить</a>', 400);
+  if (!c || !q.redirect_uri || !c.uris.some(r => sameRedirect(r, q.redirect_uri))) return page('Не получилось', '<h1>Не удалось подключить агента</h1><p>Программа прислала неверные данные. Удалите в ней подключение Coder Verifure и добавьте заново.</p><a class="btn" href="/agents/">Как подключить</a>', 400);
   const back = p => { const u = new URL(q.redirect_uri); for (const [k, v] of Object.entries({ ...p, iss: url.origin, ...(q.state ? { state: q.state } : {}) })) u.searchParams.set(k, v); return new Response(null, { status: 302, headers: { location: u.href } }); };
   if (q.response_type !== 'code') return back({ error: 'unsupported_response_type' });
   if (q.code_challenge_method !== 'S256' || !/^[\w-]{43}$/.test(q.code_challenge || '')) return back({ error: 'invalid_request', error_description: 'PKCE S256 required' });
   if (q.resource && ![url.origin, `${url.origin}/`, `${url.origin}/mcp`, `${url.origin}/mcp/`].includes(q.resource)) return back({ error: 'invalid_target' });
   const to = new URL(q.redirect_uri), where = loop(to.hostname) ? 'программа на этом компьютере' : to.host || to.protocol.replace(':', '');
   const ask = { n: rnd(16), client: q.client_id, name: c.name, host: where, redirect: q.redirect_uri, state: q.state || '', challenge: q.code_challenge };
-  return page('Подключить агента', `<h1>Подключить «${esc(c.name)}» к VibeMac?</h1><p>Доступ получит: <b>${esc(where)}</b>. Разрешайте, только если вы сами начали подключение.</p>
+  return page('Подключить агента', `<h1>Подключить «${esc(c.name)}» к Coder Verifure?</h1><p>Доступ получит: <b>${esc(where)}</b>. Разрешайте, только если вы сами начали подключение.</p>
 <form method="post" action="/oauth/approve"><input type="hidden" name="n" value="${ask.n}"><label class="opt"><input type="radio" name="mode" value="write" checked><span><b>Работать с проектами</b><br>Читать и менять код, запускать на iPhone, возвращать версии</span></label><label class="opt"><input type="radio" name="mode" value="read"><span><b>Только смотреть</b><br>Читать код, результаты запусков и снимки экрана</span></label><button class="btn">Подключить через GitHub</button></form>
-<p>Агент видит только репозитории, которые вы открыли для VibeMac. Каждое его изменение остаётся в «Версиях», отключить его можно в разделе «ИИ-агенты».</p>`, 200, [await seal('ask', ask, 900)]);
+<p>Агент видит только репозитории, которые вы открыли для Coder Verifure. Каждое его изменение остаётся в «Версиях», отключить его можно в разделе «ИИ-агенты».</p>`, 200, [await seal('ask', ask, 900)]);
 }
 
 // Вызывается после возврата с GitHub: создаёт подключение и отдаёт программе одноразовый код
@@ -138,7 +138,7 @@ export async function whoIs(env, req, url, getApp) {
     if (!got.meta.changes) { for (let i = 0; i < 8 && row.gh_exp < Date.now() + 3e5; i++) { await new Promise(r => setTimeout(r, 700)); row = await load(); if (!row) return { no: denied(url) }; } box = await unlock(c.dek, row.box); }
     else {
       const app = await getApp(env);
-      const r = await fetch(`${web(env)}/login/oauth/access_token`, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json', 'user-agent': 'VibeMac' }, body: JSON.stringify({ client_id: app.client_id, client_secret: app.client_secret, grant_type: 'refresh_token', refresh_token: box.r }) });
+      const r = await fetch(`${web(env)}/login/oauth/access_token`, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json', 'user-agent': 'coder-verifure' }, body: JSON.stringify({ client_id: app.client_id, client_secret: app.client_secret, grant_type: 'refresh_token', refresh_token: box.r }) });
       const t = await r.json().catch(() => ({}));
       if (t.error) { await env.DB.prepare('DELETE FROM agents WHERE id=?').bind(c.id).run(); return { no: denied(url) }; }
       if (!t.access_token) { await env.DB.prepare('UPDATE agents SET busy=NULL WHERE id=?').bind(c.id).run(); throw new Oops(502, 'GitHub не продлил доступ. Попробуйте через минуту.'); }

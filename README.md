@@ -1,4 +1,4 @@
-# VibeMac
+# Coder Verifure
 
 Бесплатный сервис: собирает iOS-приложения на Mac от GitHub Actions в репозитории самого пользователя, запускает их в iOS Simulator и проверяет IPA.
 

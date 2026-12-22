@@ -82,8 +82,8 @@ async function setup(env, url) {
     default_permissions: { actions: 'write', contents: 'write', workflows: 'write', metadata: 'read' }, default_events: [],
   };
   const action = `${web(env)}/${org ? `organizations/${env.OWNER_GITHUB}/` : ''}settings/apps/new?state=${state}`;
-  return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Запуск VibeMac</title>
-<link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/plain.css"><main class="wrap narrow stack" style="align-content:start"><h1>Осталось одно нажатие</h1>
+  return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Запуск Coder Verifure</title>
+<link rel="icon" href="/logo-32.png"><link rel="stylesheet" href="/plain.css"><main class="wrap narrow stack" style="align-content:start"><h1>Осталось одно нажатие</h1>
 <p>GitHub откроет готовую форму. Войдите как <b>${esc(env.OWNER_GITHUB)}</b> и нажмите «Create GitHub App». Если имя занято, измените его прямо в форме.</p>
 <form method="post" action="${esc(action)}"><input type="hidden" name="manifest" value="${esc(JSON.stringify(manifest))}"><button class="btn main">Создать вход через GitHub</button></form></main></html>`,
     { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'set-cookie': await seal(env.DB, 'setup', { state }, 3600) } });
@@ -149,10 +149,10 @@ async function ensureWorkflow(env, me, repo, branch) {
     if (!text.startsWith(MARK)) throw new Oops(409, `В репозитории уже есть свой файл ${FILE}. Переименуйте его, и сборка заработает.`);
     sha = f.sha;
   } else if (r.status !== 404) throw new Oops(502, `Не удалось прочитать репозиторий (ошибка ${r.status}).`);
-  const put = await gh(env, me.t, path, { method: 'PUT', body: { message: 'VibeMac: файл сборки [skip ci]', content: b64(new TextEncoder().encode(WORKFLOW)), branch, sha } });
+  const put = await gh(env, me.t, path, { method: 'PUT', body: { message: 'Coder Verifure: файл сборки [skip ci]', content: b64(new TextEncoder().encode(WORKFLOW)), branch, sha } });
   if (put.ok) return true;
-  if (put.status === 403) throw new Oops(403, 'GitHub не дал добавить файл сборки. Проверьте, что у VibeMac есть доступ к этому репозиторию.');
-  if (put.status === 409 || put.status === 422) throw new Oops(409, `Ветка ${branch} защищена от прямых изменений. Разрешите их для VibeMac или временно снимите защиту.`);
+  if (put.status === 403) throw new Oops(403, 'GitHub не дал добавить файл сборки. Проверьте, что у Coder Verifure есть доступ к этому репозиторию.');
+  if (put.status === 409 || put.status === 422) throw new Oops(409, `Ветка ${branch} защищена от прямых изменений. Разрешите их для Coder Verifure или временно снимите защиту.`);
   throw new Oops(502, `Не удалось добавить файл сборки (ошибка ${put.status}).`);
 }
 
@@ -547,7 +547,7 @@ export default {
       const message = status === 500 ? 'Внутренняя ошибка сервиса. Попробуйте ещё раз.' : e.message;
       if (new URL(req.url).pathname.startsWith('/api/')) return json({ error: message }, status);
       if (/^\/mcp\/?$/.test(new URL(req.url).pathname)) return json({ jsonrpc: '2.0', id: null, error: { code: -32000, message } }, status);
-      return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VibeMac</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/plain.css"><main class="wrap narrow stack" style="align-content:start"><h1>Не получилось</h1><p>${esc(message)}</p><a class="btn" href="/">На главную</a></main></html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
+      return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Coder Verifure</title><link rel="icon" href="/logo-32.png"><link rel="stylesheet" href="/plain.css"><main class="wrap narrow stack" style="align-content:start"><h1>Не получилось</h1><p>${esc(message)}</p><a class="btn" href="/">На главную</a></main></html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
     }
   },
 };

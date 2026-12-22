@@ -20,7 +20,7 @@ export function Install({ id, name, close }: { id: string; name: string; close: 
   }, [id]); // eslint-disable-line
   const pick = (w: Way) => { const next = way === w ? '' : w; setWay(next); try { if (next) localStorage.setItem('install-way', next); } catch {} };
   const go = (scheme: string, app: string) => error ? <Problem error={error} retry={make} /> : !dev.phone ? <p className="text-warn">Откройте эту страницу на iPhone: кнопка установки работает там.</p> : <div className="grid gap-2">
-    <a href={link ? `${scheme}://install?url=${encodeURIComponent(link)}` : undefined} aria-disabled={!link} className="inline-flex items-center justify-center gap-2 rounded-lg min-h-12 px-4 font-semibold bg-lime text-[#10160a] aria-disabled:opacity-50"><Smartphone size={18} />{link ? `Установить через ${app}` : 'Готовим ссылку…'}</a>
+    <a href={link ? `${scheme}://install?url=${encodeURIComponent(link)}` : undefined} aria-disabled={!link} className="inline-flex items-center justify-center gap-2 rounded-lg min-h-12 px-4 font-semibold bg-lime text-[#17130c] aria-disabled:opacity-50"><Smartphone size={18} />{link ? `Установить через ${app}` : 'Готовим ссылку…'}</a>
     <p className="text-dim text-[13px]">Safari пишет «адрес недействителен»? Значит, {app} ещё не установлен на этом iPhone.</p></div>;
   const ways: [Way, string, string, React.ReactNode][] = [
     ['solo', 'Без компьютера', dev.ios && dev.ios < 27 ? `Нужна iOS 27, у вас ${dev.ios}` : 'Нужна iOS 27 и Wi-Fi', <>
@@ -51,5 +51,5 @@ export function Install({ id, name, close }: { id: string; name: string; close: 
     <div className="grid gap-2">{ways.map(([w, title, need, body]) => <section key={w} className={`rounded-lg border min-w-0 ${way === w ? 'border-lime/60' : 'border-line2'}`}>
       <button type="button" aria-expanded={way === w} onClick={() => pick(w)} className="w-full flex items-center gap-3 p-3.5 text-left"><span className="grid grow min-w-0"><span className="font-semibold">{title}</span><span className="text-dim text-[13px]">{need}</span></span><ChevronDown size={18} className={`shrink-0 text-dim transition-transform ${way === w ? 'rotate-180' : ''}`} /></button>
       {way === w && <div className="grid gap-4 px-3.5 pb-4">{body}</div>}</section>)}</div>
-    <p className="text-dim text-[13px]">С бесплатным Apple ID приложение работает 7 дней, потом его надо обновить. Одновременно можно держать 3 таких приложения, считая AltStore или SideStore. Лучше завести для установки отдельный Apple ID. Вы вводите его в этих программах, VibeMac его не видит.</p></Modal>;
+    <p className="text-dim text-[13px]">С бесплатным Apple ID приложение работает 7 дней, потом его надо обновить. Одновременно можно держать 3 таких приложения, считая AltStore или SideStore. Лучше завести для установки отдельный Apple ID. Вы вводите его в этих программах, Coder Verifure его не видит.</p></Modal>;
 }

@@ -1,11 +1,11 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, createContext, useContext, type ReactNode, type ButtonHTMLAttributes, type InputHTMLAttributes, type SelectHTMLAttributes } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Clock, Loader2, Upload, XCircle, CircleSlash, X, type LucideIcon } from 'lucide-react';
+import { Send, AlertTriangle, CheckCircle2, Clock, Loader2, Upload, XCircle, CircleSlash, X, type LucideIcon } from 'lucide-react';
 import { STATUS, ApiError, type Status } from '@/lib/api';
 
 const cx = (...a: (string | false | undefined | null)[]) => a.filter(Boolean).join(' ');
-const kinds = { main: 'bg-lime text-[#10160a] hover:bg-lime2 border-transparent font-semibold', plain: 'bg-card2 border-line2 hover:border-[#465048]', ghost: 'border-transparent text-dim hover:text-ink hover:bg-card2', danger: 'border-line2 text-bad hover:border-bad' };
+const kinds = { main: 'bg-lime text-[#17130c] hover:bg-lime2 border-transparent font-semibold', plain: 'bg-card2 border-line2 hover:border-[#56565f]', ghost: 'border-transparent text-dim hover:text-ink hover:bg-card2', danger: 'border-line2 text-bad hover:border-bad' };
 const base = 'inline-flex items-center justify-center gap-2 rounded-lg border px-3.5 min-h-10 text-sm transition-colors disabled:opacity-50 disabled:cursor-default whitespace-nowrap';
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { kind?: keyof typeof kinds; icon?: LucideIcon; busy?: boolean };
 export const Btn = ({ kind = 'plain', icon: I, busy, children, className, ...p }: BtnProps) => <button type="button" {...p} disabled={busy || p.disabled} className={cx(base, kinds[kind], className)}>{busy ? <Loader2 size={16} className="animate-spin" /> : I && <I size={16} />}{children}</button>;
@@ -21,7 +21,7 @@ export const Label = ({ label, hint, children }: { label: string; hint?: string;
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx('field', p.className)} />;
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx('field', p.className)} />;
 export const Toggle = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) => (
-  <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)} className="flex items-center justify-between gap-3 min-h-10 text-left"><span>{label}</span><span className={cx('w-10 h-6 rounded-full p-0.5 transition-colors shrink-0', on ? 'bg-lime' : 'bg-line2')}><span className={cx('block size-5 rounded-full transition-transform', on ? 'translate-x-4 bg-[#10160a]' : 'bg-dim')} /></span></button>);
+  <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)} className="flex items-center justify-between gap-3 min-h-10 text-left"><span>{label}</span><span className={cx('w-10 h-6 rounded-full p-0.5 transition-colors shrink-0', on ? 'bg-lime' : 'bg-line2')}><span className={cx('block size-5 rounded-full transition-transform', on ? 'translate-x-4 bg-[#17130c]' : 'bg-dim')} /></span></button>);
 export const Tabs = <T extends string>({ items, value, set }: { items: [T, string][]; value: T; set: (v: T) => void }) => (
   <div role="tablist" className="flex gap-1 border-b border-line overflow-x-auto overflow-y-hidden">{items.map(([k, t]) => <button key={k} role="tab" aria-selected={k === value} onClick={() => set(k)} className={cx('px-3 min-h-10 -mb-px border-b-2 whitespace-nowrap transition-colors', k === value ? 'border-lime text-ink' : 'border-transparent text-dim hover:text-ink')}>{t}</button>)}</div>);
 const look: Record<Status, [string, LucideIcon]> = { queued: ['text-info', Clock], running: ['text-warn', Loader2], success: ['text-good', CheckCircle2], failure: ['text-bad', XCircle], cancelled: ['text-dim', CircleSlash] };
@@ -67,4 +67,6 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
 export function useUrl(blob: Blob | null | undefined) { const [u, set] = useState(''); useEffect(() => { if (!blob) return set(''); const x = URL.createObjectURL(blob); set(x); return () => URL.revokeObjectURL(x); }, [blob]); return u; }
 export const Pic = ({ blob, alt, className }: { blob: Blob; alt: string; className?: string }) => { const u = useUrl(blob); return u ? <img src={u} alt={alt} className={className} /> : null; };
 export const Copy = ({ text, label = 'Скопировать' }: { text: string; label?: string }) => { const toast = useToast(); return <Btn onClick={() => navigator.clipboard.writeText(text).then(() => toast('Скопировано'), () => toast('Браузер не дал скопировать. Выделите текст вручную.', true))}>{label}</Btn>; };
+export const TG = 'https://t.me/verifure';
+export const Ask = ({ className }: { className?: string }) => <a href={TG} target="_blank" rel="noopener" className={cx(base, kinds.plain, 'min-h-11', className)}><Send size={16} />Написать в Telegram</a>;
 export { cx };

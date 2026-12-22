@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Check, Download, PackageCheck } from 'lucide-react';
 import { api, ago, size } from '@/lib/api';
 import { useMe } from '@/lib/me';
-import { Btn, Copy, Empty, LinkBtn, Page, Problem, Section, Skeleton, cx, useLoad, useToast } from '@/components/ui';
+import { Ask, Btn, Copy, Empty, LinkBtn, Page, Problem, Section, Skeleton, cx, useLoad, useToast } from '@/components/ui';
 import { NeedLogin } from '@/components/project';
 
 type F = { id: number; kind: string; size: number; created: number; expires: number; build: string; name: string };
@@ -72,7 +72,7 @@ const STEPS: { id: string; title: string; body: ReactNode }[] = [
     <Do><B>Не помогло или пишет iOS stopped a-Shell mini?</B> Закройте a-Shell mini совсем, откройте снова и вставьте эту команду. С ней a-Shell не засыпает, а сигнал идёт каждую секунду. Должна появиться строка «ГОТОВО 2». Код из 6 цифр смотрите в самой a-Shell mini.<div className="mt-2.5"><Cmd text={AWAKE} label="Скопировать команду" /></div></Do>
     <Do>Вернитесь в a-Shell mini. Установка продолжится сама.</Do></> },
   { id: 'sign', title: 'Войдите в Apple ID: тут ставится подпись', body: <>
-    <Do>siboot попросит почту и пароль Apple ID. Лучше взять <B>отдельный Apple ID</B>, не основной. Вводите данные только в siboot. VibeMac их не видит и никогда не спросит.</Do>
+    <Do>siboot попросит почту и пароль Apple ID. Лучше взять <B>отдельный Apple ID</B>, не основной. Вводите данные только в siboot. Coder Verifure их не видит и никогда не спросит.</Do>
     <Do>Введите код подтверждения от Apple. После этого siboot сам подпишет приложение и поставит его. Не сворачивайте a-Shell mini, пока он работает.</Do>
     <Do>Откройте Настройки, «Основные», «VPN и управление устройством». Нажмите на свой Apple ID и выберите «Доверять».</Do>
     <Do>Готово: приложение на экране «Домой». WireGuard можно выключить.</Do></> },
@@ -109,5 +109,6 @@ export default function InstallPage() {
       <ol className="card rows">{STEPS.map((s, i) => { const ok = done.includes(s.id), on = open === s.id; return <li key={s.id} id={s.id} className="scroll-mt-16"><button type="button" aria-expanded={on} onClick={() => setOpen(on ? '' : s.id)} className="w-full flex items-center gap-3 p-4 text-left"><span className={cx('size-7 shrink-0 rounded-full grid place-items-center text-[13px] font-semibold', ok ? 'bg-good text-bg' : on ? 'bg-lime text-bg' : 'border border-line2 text-dim')}>{ok ? <Check size={15} strokeWidth={3} aria-label="Готово" /> : i + 1}</span><span className="font-semibold">{s.title}</span></button>
         {on && <div className="px-4 pb-5 sm:pl-14 grid gap-5 min-w-0"><ul className="grid gap-5 list-disc pl-4 marker:text-dim min-w-0 [&>li]:min-w-0">{s.body}</ul><div><Btn kind={ok ? 'plain' : 'main'} className="min-h-11" icon={ok ? undefined : Check} onClick={() => mark(s.id)}>{ok ? 'Снять отметку' : i < STEPS.length - 1 ? 'Сделано, дальше' : 'Всё понятно'}</Btn></div></div>}</li>; })}</ol></Section>
     <Section title="Если появилась ошибка"><div className="card rows">{ERRORS.map(e => <div key={e.title} className="p-4 grid gap-2.5 justify-items-start"><h3 className="font-semibold">{e.title}</h3>{e.pic && <Pic n={e.pic} alt={`Так это выглядит: ${e.title}`} w={e.w} />}<p className="text-dim max-w-[62ch]">{e.why}</p><p className="max-w-[62ch]">{e.fix}</p></div>)}</div></Section>
+    <Section title="Не нашли свою ошибку?"><div className="card p-4 grid gap-3 justify-items-start"><p className="max-w-[62ch]">Пришлите скриншот в Telegram, поможем. Пароль и коды на нём закройте.</p><Ask /></div></Section>
     <Section title="Другие способы"><div id="other" className="card p-4 grid gap-3 justify-items-start scroll-mt-16"><p className="max-w-[62ch]">Есть Mac или Windows? Тогда проще <B>AltStore</B> или <B>Sideloadly</B>: они работают и на старых iOS, WireGuard не нужен. Откройте готовую сборку и нажмите «Установить на iPhone».</p><LinkBtn href="/builds/">Открыть сборки</LinkBtn></div></Section></Page>;
 }

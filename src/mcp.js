@@ -1,11 +1,11 @@
-// MCP-сервер VibeMac: даёт ИИ-агенту весь цикл «код → запуск на iPhone → снимок экрана → исправление».
+// MCP-сервер Coder Verifure: даёт ИИ-агенту весь цикл «код → запуск на iPhone → снимок экрана → исправление».
 import { Oops, gh, ghJson } from './github.js';
 import { listFiles, readFile, saveFiles, versions, restore, starter } from './code.js';
 import { whoIs, seen, cors } from './agents.js';
 
 const MODERN = '2026-07-28', LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'], K = 'io.modelcontextprotocol/';
-const INFO = { name: 'vibemac', title: 'VibeMac', version: '1.0.0', websiteUrl: 'https://vibemac.brootai.workers.dev' };
-const GUIDE = `VibeMac builds iOS apps on a real Mac (GitHub Actions) and runs them in the iOS Simulator. There is no local shell or Xcode: use only these tools.
+const INFO = { name: 'coder-verifure', title: 'Coder Verifure', version: '1.0.0', websiteUrl: 'https://vibemac.brootai.workers.dev' };
+const GUIDE = `Coder Verifure builds iOS apps on a real Mac (GitHub Actions) and runs them in the iOS Simulator. There is no local shell or Xcode: use only these tools.
 Work loop: list_projects → list_files / read_files → edit_files → run_app → get_run (repeat until finished) → get_screenshots and look at the images → fix and run again.
 Rules:
 - A run usually takes 3-10 minutes, sometimes longer when GitHub has no free Mac. Make all related edits first, then run once. Keep calling get_run with wait_seconds until status is success, failure or cancelled. Never start a second run while one is active.
@@ -23,7 +23,7 @@ const DEVICE = { type: 'object', description: 'Simulator settings', properties: 
 const READ = { readOnlyHint: true, openWorldHint: false }, WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const TOOLS = [
   { name: 'list_projects', title: 'Проекты', description: 'List the user\'s projects with their last run. Start here.', inputSchema: obj({}), annotations: READ },
-  { name: 'list_repos', title: 'Репозитории', description: 'List GitHub repositories the user has opened to VibeMac. Use before create_project.', inputSchema: obj({}), annotations: READ },
+  { name: 'list_repos', title: 'Репозитории', description: 'List GitHub repositories the user has opened to Coder Verifure. Use before create_project.', inputSchema: obj({}), annotations: READ },
   { name: 'list_files', title: 'Файлы проекта', description: 'List files of a project. Use filter to narrow by a part of the path.', inputSchema: obj({ project: PROJECT, filter: S('Case-insensitive part of the path') }, ['project']), annotations: READ },
   { name: 'read_files', title: 'Прочитать файлы', description: 'Read up to 12 text files at once.', inputSchema: obj({ project: PROJECT, paths: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 12 } }, ['project', 'paths']), annotations: READ },
   { name: 'search_code', title: 'Поиск по коду', description: 'Search text in the project code. Very recent edits may not be indexed yet; then use list_files and read_files.', inputSchema: obj({ project: PROJECT, query: S('Words or an identifier') }, ['project', 'query']), annotations: READ },
@@ -65,10 +65,10 @@ const base64 = buf => Buffer.from(buf).toString('base64'), text = b => (b ? new 
 const H = {
   async list_projects({ env, me, url }) {
     const l = (await env.DB.prepare('SELECT p.*, b.id run, b.status, b.created bc FROM projects p LEFT JOIN builds b ON b.id=(SELECT id FROM builds WHERE project_id=p.id ORDER BY created DESC LIMIT 1) WHERE p.user_id=? AND p.archived=0 ORDER BY COALESCE(b.created,p.updated) DESC').bind(me.id).all()).results;
-    if (!l.length) return say(`No projects yet. Call list_repos, then create_project. If the user has no suitable repository, ask them to create an empty one at https://github.com/new and open it to VibeMac.`);
+    if (!l.length) return say(`No projects yet. Call list_repos, then create_project. If the user has no suitable repository, ask them to create an empty one at https://github.com/new and open it to Coder Verifure.`);
     return say(l.map(p => { const s = JSON.parse(p.settings); return { id: p.id, name: s.name, repo: p.repo, type: s.mode === 'xcode' ? 'Swift (Xcode)' : s.mode === 'repo' ? 'website bundled into an app' : `website ${s.url}`, folder: s.root, last_run: p.run ? { id: p.run, status: p.status, at: iso(p.bc) } : null, studio: `${url.origin}/studio/?p=${p.id}` }; }));
   },
-  async list_repos({ env, me, D }) { const l = await D.repos(env, me); return say(l.length ? l.slice(0, 100) : 'No repositories are open to VibeMac. The user has to open at least one in VibeMac settings.'); },
+  async list_repos({ env, me, D }) { const l = await D.repos(env, me); return say(l.length ? l.slice(0, 100) : 'No repositories are open to Coder Verifure. The user has to open at least one in Coder Verifure settings.'); },
   async list_files({ env, me, a }) {
     const p = await project(env, me, a.project), d = await listFiles(env, me, p.repo), q = (a.filter || '').toLowerCase(), l = d.files.filter(f => f.path.toLowerCase().includes(q));
     const pb = d.files.find(f => /\.pbxproj$/.test(f.path)); let old = false;
@@ -190,7 +190,7 @@ export async function mcp(env, req, url, D) {
       if (!t) return fail(-32602, TOOLS.some(x => x.name === m.params?.name) ? 'This connection is read-only. The user can reconnect the agent with full access.' : `Unknown tool: ${m.params?.name}`);
       const wrong = check(t.inputSchema, a); if (wrong) return ok({ ...say(wrong), isError: true });
       try { const r = await H[t.name]({ env, me, a, D, url }); await seen(env, me); return ok(r); }
-      catch (e) { if (!(e instanceof Oops)) console.error(e.stack || e); return ok({ ...say(e instanceof Oops ? e.message : 'Internal error in VibeMac. Try again.'), isError: true }); }
+      catch (e) { if (!(e instanceof Oops)) console.error(e.stack || e); return ok({ ...say(e instanceof Oops ? e.message : 'Internal error in Coder Verifure. Try again.'), isError: true }); }
     }
     default: return fail(-32601, 'Method not found', modern ? 404 : 200);
   }

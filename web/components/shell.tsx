@@ -6,7 +6,7 @@ import { Bot, Hammer, PackageSearch, Image as Img, Wrench, FolderGit2, HardDrive
 import { api, ago, STATUS, type Build, type Project } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { TOOLS } from '@/lib/tools';
-import { cx, LinkBtn } from './ui';
+import { Ask, cx, LinkBtn } from './ui';
 
 const NAV: [string, string, LucideIcon][] = [['/', 'Проекты', FolderGit2], ['/builds', 'Запуски', Hammer], ['/install', 'Установка', Smartphone], ['/agents', 'ИИ-агенты', Bot], ['/ipa', 'Проверка IPA', PackageSearch], ['/screenshots', 'Скриншоты', Img], ['/toolkit', 'Инструменты', Wrench], ['/storage', 'Файлы', HardDrive], ['/settings', 'Настройки', Settings]];
 
@@ -30,7 +30,7 @@ function Notices() {
       const live = l.filter(b => b.status === 'queued' || b.status === 'running').slice(0, 3);
       const fresh = await Promise.all(live.map(b => api<Build>('/builds/' + b.id).catch(() => b)));
       const now = l.map(b => fresh.find(f => f.id === b.id) ?? b);
-      if (old.current && read('vm-notify') === '1' && 'Notification' in window && Notification.permission === 'granted') for (const b of now) { const was = old.current.get(b.id); if (was && was !== b.status && b.finished) { try { new Notification(`${b.name}: ${STATUS[b.status].toLowerCase()}`, { icon: '/icon.svg' }); } catch {} } }
+      if (old.current && read('vm-notify') === '1' && 'Notification' in window && Notification.permission === 'granted') for (const b of now) { const was = old.current.get(b.id); if (was && was !== b.status && b.finished) { try { new Notification(`${b.name}: ${STATUS[b.status].toLowerCase()}`, { icon: '/logo-180.png' }); } catch {} } }
       old.current = new Map(now.map(b => [b.id, b.status])); setList(now.filter(b => b.finished).slice(0, 12));
     }).catch(() => {});
     pull(); const t = setInterval(() => document.visibilityState === 'visible' && pull(), 45000); return () => clearInterval(t);
@@ -46,16 +46,16 @@ export default function Shell({ children }: { children: ReactNode }) {
   useEffect(() => setMenu(false), [path]);
   useEffect(() => { api<Cloud>('/cloud').then(setCloud, () => setCloud([])); const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setFind(true); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   const here = path === '/' ? NAV[0] : NAV.slice(1).find(n => path.startsWith(n[0])), actions = cloud?.find(c => c.name === 'Actions');
-  const side = <><Link href="/" className="flex items-center gap-2.5 px-2 min-h-10 font-semibold tracking-tight text-[15px]"><img src="/icon.svg" alt="" width={26} height={26} />VibeMac</Link>
+  const side = <><Link href="/" className="flex items-center gap-2.5 px-2 min-h-10 font-semibold tracking-tight text-[15px]"><img src="/logo-96.png" alt="" width={34} height={34} className="rounded-[9px] ring-1 ring-white/20" /><span className="show !leading-none text-[23px] pt-0.5">Coder Verifure</span></Link>
     <nav aria-label="Разделы" className="grid gap-0.5 mt-4">{[...NAV, ...(me?.user?.admin ? [['/admin', 'Админка', ShieldUser] as [string, string, LucideIcon]] : [])].map(([h, t, I]) => { const on = here?.[0] === h || (h !== '/' && path.startsWith(h)); return <Link key={h} href={h === '/' ? h : h + '/'} aria-current={on ? 'page' : undefined} className={cx('flex items-center gap-3 rounded-lg px-2.5 min-h-10 md:min-h-9 transition-colors', on ? 'bg-card2 text-ink' : 'text-dim hover:text-ink hover:bg-card')}><I size={17} className={on ? 'text-lime' : ''} />{t}</Link>; })}</nav>
-    <div className="mt-auto pt-4 border-t border-line grid gap-3">{me?.user ? <Link href="/settings/" className="flex items-center gap-3 px-2 rounded-lg min-h-11 hover:bg-card">{me.user.avatar ? <img src={me.user.avatar} alt="" width={30} height={30} className="rounded-full" /> : <span className="size-7 rounded-full bg-line2" />}<span className="min-w-0"><span className="block truncate font-medium">{me.user.login}</span><span className="block text-dim text-[13px]">Бесплатно</span></span></Link> : me && <LinkBtn href={me.ready ? '/login' : '/setup'} kind="main">{me.ready ? 'Войти через GitHub' : 'Запустить сервис'}</LinkBtn>}</div></>;
-  if (path.startsWith('/studio')) return <>{children}</>;
+    <div className="mt-auto pt-4 border-t border-line grid gap-3"><div className="grid gap-2 px-2"><p className="text-dim text-[13px]">Вопросы и помощь</p><Ask /></div>{me?.user ? <Link href="/settings/" className="flex items-center gap-3 px-2 rounded-lg min-h-11 hover:bg-card">{me.user.avatar ? <img src={me.user.avatar} alt="" width={30} height={30} className="rounded-full" /> : <span className="size-7 rounded-full bg-line2" />}<span className="min-w-0"><span className="block truncate font-medium">{me.user.login}</span><span className="block text-dim text-[13px]">Бесплатно</span></span></Link> : me && <LinkBtn href={me.ready ? '/login' : '/setup'} kind="main">{me.ready ? 'Войти через GitHub' : 'Запустить сервис'}</LinkBtn>}</div></>;
+  if (path.startsWith('/studio') || (path === '/' && !me?.user)) return <>{children}</>;
   return <div className="md:grid md:grid-cols-[232px_1fr] min-h-dvh">
     <aside className="hidden md:flex flex-col sticky top-0 h-dvh overflow-auto border-r border-line bg-bg2 p-3">{side}</aside>
     {menu && <div className="md:hidden fixed inset-0 z-40 bg-black/65" onClick={() => setMenu(false)}><aside onClick={e => e.stopPropagation()} className="enter flex flex-col w-72 max-w-[86vw] h-dvh overflow-auto border-r border-line bg-bg2 p-3 pt-[max(12px,env(safe-area-inset-top))]"><button aria-label="Закрыть меню" onClick={() => setMenu(false)} className="absolute left-[calc(min(288px,86vw)-48px)] p-2.5 text-dim"><X size={20} /></button>{side}</aside></div>}
     <div className="min-w-0 flex flex-col"><header className="sticky top-0 z-30 bg-bg/95 border-b border-line pt-[env(safe-area-inset-top)]"><div className="flex items-center gap-2 px-3 md:px-6 min-h-14">
       <button aria-label="Меню" onClick={() => setMenu(true)} className="md:hidden size-10 grid place-items-center text-dim"><Menu size={20} /></button>
-      <div className="flex items-center gap-1.5 min-w-0 text-dim"><span className="hidden sm:inline">VibeMac</span><ChevronRight size={14} className="hidden sm:inline" /><span className="text-ink truncate">{path.startsWith('/admin') ? 'Админка' : here?.[1]}</span></div>
+      <div className="flex items-center gap-1.5 min-w-0 text-dim"><span className="hidden sm:inline">Coder Verifure</span><ChevronRight size={14} className="hidden sm:inline" /><span className="text-ink truncate">{path.startsWith('/admin') ? 'Админка' : here?.[1]}</span></div>
       <div className="ml-auto flex items-center gap-1"><button onClick={() => setFind(true)} aria-label="Поиск" className="flex items-center gap-2 text-dim hover:text-ink rounded-lg min-h-10 px-2.5 lg:border border-line lg:bg-bg2 lg:w-56"><Search size={17} /><span className="hidden lg:inline">Поиск</span><kbd className="hidden lg:inline ml-auto font-sans text-[12px]">Ctrl K</kbd></button>
         {actions && <a href="https://www.githubstatus.com" target="_blank" rel="noopener" title="Состояние Mac на GitHub" className="hidden sm:flex items-center gap-2 px-2.5 min-h-10 text-dim hover:text-ink"><span className={cx('size-2 rounded-full', actions.ok ? 'bg-good' : 'bg-warn')} />GitHub {actions.ok ? 'работает' : 'со сбоями'}</a>}
         {me?.user && <Notices />}{me?.user?.avatar && <Link href="/settings/" aria-label="Настройки профиля" className="size-10 grid place-items-center"><img src={me.user.avatar} alt="" width={28} height={28} className="rounded-full" /></Link>}</div></div></header>
