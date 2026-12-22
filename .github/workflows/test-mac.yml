@@ -10,7 +10,7 @@ permissions:
 jobs:
   site:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       MB_MODE: repo
       MB_URL: ""
@@ -432,6 +432,7 @@ jobs:
       - name: Готовим копию для снимков
         if: ${{ !contains(env.MB_SIM, '"fast":true') && env.MB_MODE == 'xcode' }}
         continue-on-error: true
+        timeout-minutes: 25
         shell: bash
         run: |
           set -euo pipefail
@@ -636,7 +637,7 @@ jobs:
           git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "ci-$MB_MODE"
   swift:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       MB_MODE: xcode
       MB_URL: ""
@@ -1058,6 +1059,7 @@ jobs:
       - name: Готовим копию для снимков
         if: ${{ !contains(env.MB_SIM, '"fast":true') && env.MB_MODE == 'xcode' }}
         continue-on-error: true
+        timeout-minutes: 25
         shell: bash
         run: |
           set -euo pipefail

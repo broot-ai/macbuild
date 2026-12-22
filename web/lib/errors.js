@@ -29,11 +29,11 @@ const LIMIT = /recent account payments have failed|spending limit|exceeded .*(mi
 export function explain(log, conclusion) {
   if (LIMIT.test(log)) return { code: 'LIMIT', title: 'Закончились бесплатные минуты GitHub', text: 'Подождите начала нового месяца или сделайте репозиторий открытым: для открытых минуты Mac бесплатны.' };
   if (conclusion === 'no_runner') return { code: 'NO_RUNNER', title: 'У GitHub не нашлось свободного Mac', text: 'Сборка простояла в очереди, и GitHub её снял. С вашим проектом всё в порядке: запустите ещё раз чуть позже.' };
-  if (conclusion === 'timed_out') return { code: 'TIMEOUT', title: 'Сборка шла дольше 45 минут', text: 'Мы её остановили, чтобы не тратить ваши минуты. Попробуйте «По адресу сайта».' };
+  if (conclusion === 'timed_out') return { code: 'TIMEOUT', title: 'Сборка шла дольше часа', text: 'Мы её остановили, чтобы не тратить ваши минуты. Попробуйте «По адресу сайта».' };
   if (!log) return { code: 'NO_START', title: 'Mac не запустился', text: 'Чаще всего закончились бесплатные минуты GitHub или в репозитории выключен раздел Actions. Точная причина есть на странице сборки в GitHub.' };
   for (const [code, re, title, text] of RULES) if (re.test(log)) return { code, title, text };
   return { code: 'UNKNOWN', title: 'Причину не удалось определить', text: 'Скопируйте журнал ниже в свой ИИ и попросите объяснить ошибку.' };
 }
 
-const MORE = { LIMIT: 'Закончились минуты GitHub', NO_RUNNER: 'Не нашлось свободного Mac', TIMEOUT: 'Дольше 45 минут', NO_START: 'Mac не запустился', UNKNOWN: 'Причина не определена' };
+const MORE = { LIMIT: 'Закончились минуты GitHub', NO_RUNNER: 'Не нашлось свободного Mac', TIMEOUT: 'Дольше часа', NO_START: 'Mac не запустился', UNKNOWN: 'Причина не определена' };
 export const titleOf = code => RULES.find(r => r[0] === code)?.[2] || MORE[code] || code;

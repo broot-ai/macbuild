@@ -29,7 +29,7 @@ permissions:
 const FULL = `!contains(env.MB_SIM, '"fast":true')`;
 const job = (id, v, extra = '') => `  ${id}:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       MB_MODE: ${v.mode}
       MB_URL: ${v.url}
@@ -73,6 +73,7 @@ ${pad(read('boot.sh'), 10)}
       - name: Готовим копию для снимков
         if: \${{ ${FULL} && env.MB_MODE == 'xcode' }}
         continue-on-error: true
+        timeout-minutes: 25
         shell: bash
         run: |
 ${pad(read('sim.sh'), 10)}

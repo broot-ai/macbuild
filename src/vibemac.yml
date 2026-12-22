@@ -19,7 +19,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       MB_MODE: ${{ inputs.mode }}
       MB_URL: ${{ inputs.url }}
@@ -441,6 +441,7 @@ jobs:
       - name: Готовим копию для снимков
         if: ${{ !contains(env.MB_SIM, '"fast":true') && env.MB_MODE == 'xcode' }}
         continue-on-error: true
+        timeout-minutes: 25
         shell: bash
         run: |
           set -euo pipefail
