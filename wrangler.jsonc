@@ -1,0 +1,9 @@
+{
+  "name": "macbuild",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/setup*", "/login", "/auth/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "macbuild", "database_id": "43c2ec37-d644-4bc4-b0f1-60fdae5084a4" }],
+  "rules": [{ "type": "Text", "globs": ["**/*.yml"], "fallthrough": true }],
+  "vars": { "OWNER_GITHUB": "broot-ai" }
+}
