@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ["runner/**", "example/**", ".github/workflows/test-mac.yml"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: macos-latest
@@ -378,3 +378,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with: { name: macbuild-screens, path: "${{ runner.temp }}/mb/screens", if-no-files-found: ignore, retention-days: 7 }
+      - name: Кладём результат в ветку ci-result
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          T="$RUNNER_TEMP/mb"; R="$RUNNER_TEMP/result"; mkdir -p "$R"
+          cp "$T"/screens/* "$T/out/App.ipa" "$R/"
+          cd "$R" && git init -qb ci-result && git add . 
+          git -c user.name=macbuild -c user.email=macbuild@users.noreply.github.com commit -qm "Результат проверки"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" ci-result

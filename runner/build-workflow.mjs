@@ -70,5 +70,15 @@ const on = yml.indexOf('run-name:'), perm = yml.indexOf('permissions:');
 const test = ('# Создан из runner/build-workflow.mjs\nname: Проверка на Mac\non:\n  push:\n    branches: [main]\n    paths: ["runner/**", "example/**", ".github/workflows/test-mac.yml"]\n' + yml.slice(perm))
   .replace('${{ inputs.mode }}', 'repo').replace('${{ inputs.url }}', '""').replace('${{ inputs.app_name }}', 'Проверка')
   .replace('${{ inputs.bundle_id }}', 'app.macbuild.demo').replace('${{ inputs.root }}', 'example').replace("inputs.mode == 'repo'", 'true');
+const save = `      - name: Кладём результат в ветку ci-result
+        shell: bash
+        env: { GH_TOKEN: "\${{ github.token }}" }
+        run: |
+          T="$RUNNER_TEMP/mb"; R="$RUNNER_TEMP/result"; mkdir -p "$R"
+          cp "$T"/screens/* "$T/out/App.ipa" "$R/"
+          cd "$R" && git init -qb ci-result && git add . 
+          git -c user.name=macbuild -c user.email=macbuild@users.noreply.github.com commit -qm "Результат проверки"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" ci-result
+`;
 if (on < 0 || test.includes('inputs.')) throw new Error('Не удалось подготовить проверку');
-writeFileSync(new URL('../.github/workflows/test-mac.yml', here), test);
+writeFileSync(new URL('../.github/workflows/test-mac.yml', here), test.replace('contents: read', 'contents: write') + save);
