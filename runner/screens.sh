@@ -4,7 +4,6 @@ app=$(find "$T/sim" -maxdepth 1 -name '*.app' -print 2>/dev/null | head -n 1 || 
 [ -n "$app" ] || { echo "::warning::Копия для снимков не собралась, IPA готов"; exit 0; }
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
 note() { python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));d[sys.argv[2]]=True;json.dump(d,open(p,"w"),ensure_ascii=False)' "$S/info.json" "$1"; }
-start=$(date +%s); xcrun simctl bootstatus "$DEV" -b > /dev/null; echo "iPhone готов, ждали ещё $(( $(date +%s) - start )) с"
 xcrun simctl ui "$DEV" appearance "$LOOK" || true
 xcrun simctl ui "$DEV" content_size "$TEXT" || true
 xcrun simctl status_bar "$DEV" override --time "$CLOCK" --batteryState discharging --batteryLevel "$BATTERY" --dataNetwork "$NET" || true

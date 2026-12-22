@@ -316,6 +316,9 @@ async function buildState(env, me, id) {
     if (steps.some(s => s.name === 'Сохраняем IPA' && s.result === 'success')) out.files = await filesOf(env, me, base, ['ipa']);
   }
   else {
+    // Сборку, которая не уложилась в час, GitHub называет «остановленной»
+    const late = run.conclusion === 'cancelled' && job?.started_at && Date.parse(job.completed_at) - Date.parse(job.started_at) > 58 * 6e4;
+    if (late) run.conclusion = 'timed_out';
     out.status = run.conclusion === 'success' ? 'success' : run.conclusion === 'cancelled' ? 'cancelled' : 'failure';
     out.finished ||= Date.parse(run.updated_at);
     if (out.status === 'success') out.files = await filesOf(env, me, base);

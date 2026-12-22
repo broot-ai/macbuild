@@ -64,12 +64,6 @@ ${pad(read('app.sh'), 10)}
       - name: Сохраняем IPA
         uses: actions/upload-artifact@v6
         with: { name: "vibemac-ipa${v.suffix || ''}", path: "\${{ runner.temp }}/mb/out/App.ipa", if-no-files-found: error, retention-days: 14, compression-level: 0 }
-      - name: Включаем iPhone
-        if: \${{ ${FULL} }}
-        continue-on-error: true
-        shell: bash
-        run: |
-${pad(read('boot.sh'), 10)}
       - name: Готовим копию для снимков
         if: \${{ ${FULL} && env.MB_MODE == 'xcode' }}
         continue-on-error: true
@@ -77,6 +71,13 @@ ${pad(read('boot.sh'), 10)}
         shell: bash
         run: |
 ${pad(read('sim.sh'), 10)}
+      - name: Включаем iPhone
+        if: \${{ ${FULL} }}
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: bash
+        run: |
+${pad(read('boot.sh'), 10)}
       - name: Запускаем на iPhone
         if: \${{ ${FULL} }}
         continue-on-error: true

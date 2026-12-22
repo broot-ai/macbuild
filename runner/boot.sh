@@ -1,5 +1,5 @@
 set -uo pipefail
-# iPhone включается долго, поэтому начинаем сразу, пока собирается проект
+# Симулятор забирает почти всю мощность Mac, поэтому включаем его только после сборки
 T="$RUNNER_TEMP/mb"; mkdir -p "$T/screens"
 xcrun simctl list devices available -j > "$T/devices.json"
 # В команды попадают только проверенные значения
@@ -24,4 +24,5 @@ out = {"DEV": udid, "LOOK": "dark" if want.get("dark") else "light", "CLOCK": pi
 for k, x in out.items(): print(f"{k}={shlex.quote(x)}")
 PY
 . "$T/sim.env"; cat "$T/screens/info.json"; echo
-nohup sh -c "xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b" > "$T/boot.log" 2>&1 &
+xcrun simctl boot "$DEV" || true
+xcrun simctl bootstatus "$DEV" > "$T/boot.log" 2>&1 || { tail -n 5 "$T/boot.log"; xcrun simctl shutdown "$DEV" || true; sleep 3; xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" > /dev/null; }

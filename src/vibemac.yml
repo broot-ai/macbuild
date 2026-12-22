@@ -406,13 +406,29 @@ jobs:
       - name: Сохраняем IPA
         uses: actions/upload-artifact@v6
         with: { name: "vibemac-ipa", path: "${{ runner.temp }}/mb/out/App.ipa", if-no-files-found: error, retention-days: 14, compression-level: 0 }
+      - name: Готовим копию для снимков
+        if: ${{ !contains(env.MB_SIM, '"fast":true') && env.MB_MODE == 'xcode' }}
+        continue-on-error: true
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP/mb"; . "$T/project.sh"
+          # Копия нужна только для снимков: один процессор и без долгой оптимизации
+          xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf \
+            ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile GCC_OPTIMIZATION_LEVEL=0 build
+          app=$(find "$T/dd/Build/Products/$MB_CONFIG-iphonesimulator" -maxdepth 1 -name '*.app' -print | head -n 1)
+          mkdir -p "$T/sim"; cp -R "$app" "$T/sim/"
       - name: Включаем iPhone
         if: ${{ !contains(env.MB_SIM, '"fast":true') }}
         continue-on-error: true
+        timeout-minutes: 10
         shell: bash
         run: |
           set -uo pipefail
-          # iPhone включается долго, поэтому начинаем сразу, пока собирается проект
+          # Симулятор забирает почти всю мощность Mac, поэтому включаем его только после сборки
           T="$RUNNER_TEMP/mb"; mkdir -p "$T/screens"
           xcrun simctl list devices available -j > "$T/devices.json"
           # В команды попадают только проверенные значения
@@ -437,22 +453,8 @@ jobs:
           for k, x in out.items(): print(f"{k}={shlex.quote(x)}")
           PY
           . "$T/sim.env"; cat "$T/screens/info.json"; echo
-          nohup sh -c "xcrun simctl boot $DEV; xcrun simctl bootstatus $DEV -b" > "$T/boot.log" 2>&1 &
-      - name: Готовим копию для снимков
-        if: ${{ !contains(env.MB_SIM, '"fast":true') && env.MB_MODE == 'xcode' }}
-        continue-on-error: true
-        timeout-minutes: 25
-        shell: bash
-        run: |
-          set -euo pipefail
-          T="$RUNNER_TEMP/mb"; . "$T/project.sh"
-          # Копия нужна только для снимков: один процессор и без долгой оптимизации
-          xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=iOS Simulator" \
-            -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
-            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf \
-            ARCHS=arm64 SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile GCC_OPTIMIZATION_LEVEL=0 build
-          app=$(find "$T/dd/Build/Products/$MB_CONFIG-iphonesimulator" -maxdepth 1 -name '*.app' -print | head -n 1)
-          mkdir -p "$T/sim"; cp -R "$app" "$T/sim/"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" > "$T/boot.log" 2>&1 || { tail -n 5 "$T/boot.log"; xcrun simctl shutdown "$DEV" || true; sleep 3; xcrun simctl boot "$DEV"; xcrun simctl bootstatus "$DEV" > /dev/null; }
       - name: Запускаем на iPhone
         if: ${{ !contains(env.MB_SIM, '"fast":true') }}
         continue-on-error: true
@@ -576,7 +578,6 @@ jobs:
           [ -n "$app" ] || { echo "::warning::Копия для снимков не собралась, IPA готов"; exit 0; }
           bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           note() { python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));d[sys.argv[2]]=True;json.dump(d,open(p,"w"),ensure_ascii=False)' "$S/info.json" "$1"; }
-          start=$(date +%s); xcrun simctl bootstatus "$DEV" -b > /dev/null; echo "iPhone готов, ждали ещё $(( $(date +%s) - start )) с"
           xcrun simctl ui "$DEV" appearance "$LOOK" || true
           xcrun simctl ui "$DEV" content_size "$TEXT" || true
           xcrun simctl status_bar "$DEV" override --time "$CLOCK" --batteryState discharging --batteryLevel "$BATTERY" --dataNetwork "$NET" || true
