@@ -62,3 +62,13 @@ ${pad(read('screens.sh'), 10)}
         with: { name: macbuild-screens, path: "\${{ runner.temp }}/mb/screens", if-no-files-found: ignore, retention-days: 7 }
 `;
 writeFileSync(new URL('../src/macbuild.yml', here), yml);
+
+// Проверка самого сервиса: та же сборка на примере из папки example при изменении скриптов.
+import { mkdirSync } from 'node:fs';
+mkdirSync(new URL('../.github/workflows/', here), { recursive: true });
+const on = yml.indexOf('run-name:'), perm = yml.indexOf('permissions:');
+const test = ('# Создан из runner/build-workflow.mjs\nname: Проверка на Mac\non:\n  push:\n    branches: [main]\n    paths: ["runner/**", "example/**", ".github/workflows/test-mac.yml"]\n' + yml.slice(perm))
+  .replace('${{ inputs.mode }}', 'repo').replace('${{ inputs.url }}', '""').replace('${{ inputs.app_name }}', 'Проверка')
+  .replace('${{ inputs.bundle_id }}', 'app.macbuild.demo').replace('${{ inputs.root }}', 'example').replace("inputs.mode == 'repo'", 'true');
+if (on < 0 || test.includes('inputs.')) throw new Error('Не удалось подготовить проверку');
+writeFileSync(new URL('../.github/workflows/test-mac.yml', here), test);
