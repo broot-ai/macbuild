@@ -1,48 +1,50 @@
 set -euo pipefail
-T="$RUNNER_TEMP/mb"; S="$T/screens"; mkdir -p "$S"
+T="$RUNNER_TEMP/mb"; S="$T/screens"; . "$T/sim.env"
 app=$(find "$T/sim" -maxdepth 1 -name '*.app' -print | head -n 1)
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
-xcrun simctl list devices available -j > "$T/devices.json"
-# Настройки приходят от сервиса; в команды попадают только проверенные значения
-python3 - "$T/devices.json" "$S/info.json" > "$T/sim.env" <<'PY'
-import json, os, re, shlex, sys
-want = json.loads(os.environ.get("MB_SIM") or "{}")
-found = []
-for runtime, devices in json.load(open(sys.argv[1]))["devices"].items():
-    m = re.search(r"iOS-(\d+)-(\d+)", runtime)
-    if m:
-        for d in devices:
-            if d["name"].startswith("iPhone"):
-                v = (int(m[1]), int(m[2]))
-                found.append((d["name"] == want.get("device"), v, "Pro" in d["name"] and "Max" not in d["name"], d["name"], d["udid"]))
-if not found: sys.exit("Симулятор iPhone не найден")
-same, v, _, name, udid = max(found)
-json.dump({"device": name, "ios": "%d.%d" % v, "asked": want.get("device") or "", "matched": same or not want.get("device")}, open(sys.argv[2], "w"), ensure_ascii=False)
-pick = lambda k, rx, d: str(want.get(k)) if re.fullmatch(rx, str(want.get(k, ""))) else d
-out = {"DEV": udid, "LOOK": "dark" if want.get("dark") else "light", "CLOCK": pick("time", r"\d{1,2}:\d{2}", "9:41"),
-       "BATTERY": pick("battery", r"\d{1,3}", "100"), "PLACE": pick("place", r"-?\d{1,3}(\.\d+)?,-?\d{1,3}(\.\d+)?", ""),
-       "TEXT": "accessibility-large" if want.get("bigText") else "large", "NET": pick("net", r"wifi|4g|5g", "wifi")}
-for k, x in out.items(): print(f"{k}={shlex.quote(x)}")
-PY
-. "$T/sim.env"; cat "$S/info.json"; echo
-xcrun simctl boot "$DEV"
-xcrun simctl bootstatus "$DEV" -b > /dev/null
+note() { python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));d[sys.argv[2]]=True;json.dump(d,open(p,"w"),ensure_ascii=False)' "$S/info.json" "$1"; }
+start=$(date +%s); xcrun simctl bootstatus "$DEV" -b > /dev/null; echo "iPhone готов, ждали ещё $(( $(date +%s) - start )) с"
 xcrun simctl ui "$DEV" appearance "$LOOK" || true
 xcrun simctl ui "$DEV" content_size "$TEXT" || true
 xcrun simctl status_bar "$DEV" override --time "$CLOCK" --batteryState discharging --batteryLevel "$BATTERY" --dataNetwork "$NET" || true
 if [ -n "$PLACE" ]; then xcrun simctl location "$DEV" set "$PLACE" || true; fi
 xcrun simctl install "$DEV" "$app"
-xcrun simctl io "$DEV" recordVideo --codec h264 --force "$S/video.mp4" & rec=$!
-sleep 4
-xcrun simctl launch "$DEV" "$bundle" -MBTour
-sleep 7; xcrun simctl io "$DEV" screenshot "$S/1.png"
-sleep 6; xcrun simctl io "$DEV" screenshot "$S/2.png"
-sleep 6; xcrun simctl io "$DEV" screenshot "$S/3.png"
-if ! xcrun simctl spawn "$DEV" launchctl list | grep -q "$bundle"; then
-  echo "::warning::Приложение закрылось само"; python3 -c 'import json,sys;p=sys.argv[1];d=json.load(open(p));d["crashed"]=True;json.dump(d,open(p,"w"),ensure_ascii=False)' "$S/info.json"
-  crash=$(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -n 1 || true)
-  if [ -n "$crash" ]; then cp "$crash" "$S/crash.ips"; fi
+printf '%s' "${MB_FLOW:-[]}" > "$T/flow.json"
+steps=$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))))' "$T/flow.json")
+if [ "$steps" -gt 0 ]; then
+  command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+  mkdir -p "$T/flow/Host" "$T/flow/Flow"; cp "$T/Flow.swift" "$T/flow/Flow/"
+  printf 'import SwiftUI\n@main struct Host: App { var body: some Scene { WindowGroup { Text("") } } }\n' > "$T/flow/Host/Host.swift"
+  cat > "$T/flow/project.yml" <<'YML'
+name: Flow
+targets:
+  Host: { type: application, platform: iOS, deploymentTarget: "16.0", sources: [Host], settings: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: app.vibemac.flowhost } }
+  Flow: { type: bundle.ui-testing, platform: iOS, deploymentTarget: "16.0", sources: [Flow], dependencies: [{ target: Host }], settings: { GENERATE_INFOPLIST_FILE: YES, SWIFT_VERSION: "5.0", PRODUCT_BUNDLE_IDENTIFIER: app.vibemac.flow } }
+schemes:
+  Flow: { build: { targets: { Flow: [test] } }, test: { targets: [Flow] } }
+YML
+  (cd "$T/flow" && xcodegen generate -q && xcodebuild build-for-testing -project Flow.xcodeproj -scheme Flow -destination "id=$DEV" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO -quiet)
 fi
+xcrun simctl io "$DEV" recordVideo --codec h264 --force "$S/video.mp4" & rec=$!
+sleep 3
+xcrun simctl launch "$DEV" "$bundle" -MBTour
+sleep 6; xcrun simctl io "$DEV" screenshot "$S/1.png"
+if [ "$steps" -gt 0 ]; then
+  (cd "$T/flow" && TEST_RUNNER_VM_OUT="$S" TEST_RUNNER_VM_BUNDLE="$bundle" TEST_RUNNER_VM_FLOW="$T/flow.json" \
+    xcodebuild test-without-building -project Flow.xcodeproj -scheme Flow -destination "id=$DEV" -derivedDataPath dd 2>&1 | tail -n 40) || true
+  if [ -f "$S/flow.json" ]; then cat "$S/flow.json"; echo; else echo "::warning::Сценарий не выполнился"; note flowFailed; fi
+else
+  sleep 5; xcrun simctl io "$DEV" screenshot "$S/2.png"
+  sleep 5; xcrun simctl io "$DEV" screenshot "$S/3.png"
+fi
+running=$(xcrun simctl spawn "$DEV" launchctl list || true)
+crash=$(find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer "$T/flow.json" -print 2>/dev/null | xargs grep -l "\"$bundle\"" 2>/dev/null | head -n 1 || true)
+if [ -n "$crash" ]; then echo "::warning::Приложение закрылось само"; note crashed; cp "$crash" "$S/crash.ips"
+elif [ "$steps" -eq 0 ] && [[ "$running" != *"$bundle"* ]]; then echo "::warning::Приложение закрылось само"; note crashed; fi
 kill -INT "$rec"; wait "$rec" || true
-xcrun simctl shutdown "$DEV" || true
-ls -lh "$S"
+# Лёгкие копии для ИИ-агентов: им не нужны снимки по 3 МБ
+mkdir -p "$T/preview"
+for f in "$S"/*.png; do sips -s format jpeg -s formatOptions 70 -Z 1100 "$f" --out "$T/preview/$(basename "$f" .png).jpg" >/dev/null; done
+for f in info.json flow.json screen.txt; do if [ -f "$S/$f" ]; then cp "$S/$f" "$T/preview/"; fi; done
+if [ -f "$S/crash.ips" ]; then head -c 20000 "$S/crash.ips" > "$T/preview/crash.txt"; fi
+ls -lh "$S" "$T/preview"

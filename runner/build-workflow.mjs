@@ -5,7 +5,7 @@ const read = f => readFileSync(new URL(f, here), 'utf8').trimEnd();
 const pad = (s, n) => s.split('\n').map(l => (l ? ' '.repeat(n) + l : '')).join('\n');
 const put = f => `cat > "$T/${f}" <<'MB_EOF'\n${read(f)}\nMB_EOF`;
 const files = ['App.swift', 'icon.swift', 'plist.py'].map(put).join('\n');
-const head = `# vibemac:1 Файл создан сервисом VibeMac. Его можно удалить в любой момент.
+const head = `# vibemac:2 Файл создан сервисом VibeMac. Его можно удалить в любой момент.
 name: VibeMac
 run-name: VibeMac \${{ inputs.build_id }}
 on:
@@ -20,6 +20,7 @@ on:
       scheme: { description: Схема Xcode, required: false, type: string }
       configuration: { description: Debug или Release, required: false, type: string, default: Release }
       sim: { description: Настройки симулятора в JSON, required: false, type: string, default: "{}" }
+      flow: { description: Сценарий проверки в JSON, required: false, type: string, default: "[]" }
 permissions:
   contents: read
 `;
@@ -35,10 +36,16 @@ const job = (id, v, extra = '') => `  ${id}:
       MB_SCHEME: ${v.scheme}
       MB_CONFIG: ${v.configuration}
       MB_SIM: ${v.sim}
+      MB_FLOW: ${v.flow}
     steps:
       - name: Скачиваем код
         uses: actions/checkout@v6
         with: { persist-credentials: false }
+      - name: Включаем iPhone
+        continue-on-error: true
+        shell: bash
+        run: |
+${pad(read('boot.sh'), 10)}
       - name: Собираем проект Xcode
         if: env.MB_MODE == 'xcode'
         shell: bash
@@ -61,16 +68,21 @@ ${pad(read('app.sh'), 10)}
         with: { name: "vibemac-ipa${v.suffix || ''}", path: "\${{ runner.temp }}/mb/out/App.ipa", if-no-files-found: error, retention-days: 14, compression-level: 0 }
       - name: Запускаем на iPhone
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 15
         shell: bash
         run: |
+${pad(put('Flow.swift').replace('"$T/', '"$RUNNER_TEMP/mb/'), 10)}
 ${pad(read('screens.sh'), 10)}
       - name: Сохраняем скриншоты
         if: always()
         uses: actions/upload-artifact@v6
         with: { name: "vibemac-screens${v.suffix || ''}", path: "\${{ runner.temp }}/mb/screens", if-no-files-found: ignore, retention-days: 14 }
+      - name: Сохраняем превью
+        if: always()
+        uses: actions/upload-artifact@v6
+        with: { name: "vibemac-preview${v.suffix || ''}", path: "\${{ runner.temp }}/mb/preview", if-no-files-found: ignore, retention-days: 14, compression-level: 0 }
 ${extra}`;
-const names = ['mode', 'url', 'app_name', 'bundle_id', 'root', 'scheme', 'configuration', 'sim'];
+const names = ['mode', 'url', 'app_name', 'bundle_id', 'root', 'scheme', 'configuration', 'sim', 'flow'];
 writeFileSync(new URL('../src/vibemac.yml', here), head + 'jobs:\n' + job('build', Object.fromEntries(names.map(n => [n, `\${{ inputs.${n} }}`]))));
 
 // Проверка самого сервиса: сборка двух примеров из папки example.
@@ -79,12 +91,12 @@ const save = `      - name: Кладём результат в отдельну�
         env: { GH_TOKEN: "\${{ github.token }}" }
         run: |
           T="$RUNNER_TEMP/mb"; R="$RUNNER_TEMP/result"; mkdir -p "$R"
-          cp "$T"/screens/* "$T/out/App.ipa" "$R/"
+          cp -R "$T"/screens/* "$T/preview" "$T/out/App.ipa" "$R/"
           cd "$R" && git init -qb "ci-$MB_MODE" && git add .
           git -c user.name=vibemac -c user.email=vibemac@users.noreply.github.com commit -qm "Результат проверки"
           git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "ci-$MB_MODE"
 `;
-const base = { url: '""', bundle_id: 'app.vibemac.demo', scheme: '""', configuration: 'Release' };
+const base = { url: '""', bundle_id: 'app.vibemac.demo', scheme: '""', configuration: 'Release', flow: "'[]'" };
 mkdirSync(new URL('../.github/workflows/', here), { recursive: true });
 writeFileSync(new URL('../.github/workflows/test-mac.yml', here), `# Создан из runner/build-workflow.mjs
 name: Проверка на Mac
@@ -97,4 +109,4 @@ permissions:
   contents: write
 jobs:
 ` + job('site', { ...base, mode: 'repo', app_name: 'Проверка', root: 'example/site', sim: `'{"dark":true,"time":"10:20"}'`, suffix: '-site' }, save)
-  + job('swift', { ...base, mode: 'xcode', app_name: 'Demo', root: 'example/swift', sim: `'{"device":"iPhone 17"}'`, suffix: '-swift' }, save));
+  + job('swift', { ...base, mode: 'xcode', app_name: 'Demo', root: 'example/swift', sim: `'{}'`, flow: `'[{"tap":"Нажми меня"},{"tap":"Нажми меня"},{"see":"2"},{"shot":true},{"tap":"Такой кнопки нет"}]'`, suffix: '-swift' }, save));
