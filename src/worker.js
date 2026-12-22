@@ -368,7 +368,8 @@ async function serveIpa(env, sealed, req) {
   const p = e < 0 ? -1 : v.getUint32(e + 16, true) - base;
   if (p < 0 || v.getUint32(p, true) !== 0x02014b50) throw new Oops(502, 'Файл повреждён. Соберите приложение ещё раз.');
   const method = v.getUint16(p + 10, true), packed = v.getUint32(p + 20, true), size = v.getUint32(p + 24, true), at = v.getUint32(p + 42, true);
-  const headers = { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="app.ipa"', 'cache-control': 'private, no-store' };
+  const fine = encodeURIComponent((b.name || 'app').replace(/[\\/:*?"<>|]/g, '')).replace(/['()]/g, c => '%' + c.charCodeAt(0).toString(16));
+  const headers = { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="app.ipa"; filename*=UTF-8''${fine}.ipa`, 'cache-control': 'private, no-store' };
   const h = new DataView(await (await part(`bytes=${at}-${at + 29}`)).arrayBuffer()), start = at + 30 + h.getUint16(26, true) + h.getUint16(28, true);
   if (req.method === 'HEAD') return new Response(null, { headers: { ...headers, 'content-length': String(size) } });
   const body = (await part(`bytes=${start}-${start + packed - 1}`)).body;
@@ -376,12 +377,24 @@ async function serveIpa(env, sealed, req) {
   return new Response(typeof FixedLengthStream === 'function' ? out.pipeThrough(new FixedLengthStream(size)) : out, { headers });
 }
 
+async function bringBack(env, me, repo, run_id) {
+  const run = await ghJson(env, me.t, `/repos/${repo}/actions/runs/${run_id}`, 'Сборка'), id = /^VibeMac ([0-9a-f]{10})$/.exec(run.display_title)?.[1];
+  if (!id || run.conclusion !== 'success' || !run.path?.startsWith('.github/workflows/vibemac.yml') || run.triggering_actor?.id !== me.id) return null;
+  const p = await env.DB.prepare('SELECT id, settings FROM projects WHERE user_id=? AND repo=? ORDER BY updated DESC LIMIT 1').bind(me.id, repo).first(); if (!p) return null;
+  const s = JSON.parse(p.settings), b = { id, run_id, name: s.name || repo.split('/')[1] };
+  const put = await env.DB.prepare("INSERT OR IGNORE INTO builds (id,user_id,project_id,settings,repo,private,name,mode,run_id,status,created,finished) VALUES (?,?,?,?,?,?,?,?,?,'success',?,?)")
+    .bind(id, me.id, p.id, JSON.stringify({ scheme: s.scheme || '', configuration: s.configuration || 'Release', sim: s.sim || {}, flow: [] }), repo, run.repository?.private ? 1 : 0, b.name, s.mode || 'xcode', run_id, Date.parse(run.created_at), Date.parse(run.updated_at)).run();
+  return put.meta.changes ? b : null;
+}
 async function storage(env, me) {
-  const rows = (await env.DB.prepare('SELECT repo, MAX(created) c FROM builds WHERE user_id=? GROUP BY repo ORDER BY c DESC LIMIT 15').bind(me.id).all()).results;
+  const rows = (await env.DB.prepare('SELECT repo, MAX(c) c FROM (SELECT repo, created c FROM builds WHERE user_id=?1 UNION ALL SELECT repo, updated c FROM projects WHERE user_id=?1) GROUP BY repo ORDER BY c DESC LIMIT 15').bind(me.id).all()).results;
   const mine = new Map((await env.DB.prepare('SELECT id, run_id, name FROM builds WHERE user_id=? AND run_id IS NOT NULL ORDER BY created DESC LIMIT 500').bind(me.id).all()).results.map(b => [b.run_id, b]));
   const lists = await Promise.all(rows.map(async ({ repo }) => {
-    const r = await gh(env, me.t, `/repos/${repo}/actions/artifacts?per_page=100`);
-    return r.ok ? (await r.json()).artifacts.map(a => ({ ...a, repo })) : [];
+    const r = await gh(env, me.t, `/repos/${repo}/actions/artifacts?per_page=100`), all = r.ok ? (await r.json()).artifacts.map(a => ({ ...a, repo })) : [];
+    // Проект удалили и создали заново: его готовые сборки ещё лежат на GitHub, возвращаем их в историю
+    const lost = all.filter(a => !a.expired && a.name === 'vibemac-ipa' && a.workflow_run && !mine.has(a.workflow_run.id)).slice(0, 5);
+    await Promise.all(lost.map(async a => { const b = await bringBack(env, me, repo, a.workflow_run.id).catch(() => null); if (b) mine.set(b.run_id, b); }));
+    return all;
   }));
   return lists.flat().filter(a => !a.expired && mine.has(a.workflow_run?.id) && a.name.startsWith('vibemac-'))
     .map(a => ({ id: a.id, repo: a.repo, kind: a.name.slice(8), size: a.size_in_bytes, created: Date.parse(a.created_at), expires: Date.parse(a.expires_at), build: mine.get(a.workflow_run.id).id, name: mine.get(a.workflow_run.id).name }))

@@ -2,9 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Download, Smartphone } from 'lucide-react';
 import { api, downloadIpa } from '@/lib/api';
-import { Btn, Copy, Modal, Problem, useToast } from './ui';
+import { Btn, LinkBtn, Modal, Problem, useToast } from './ui';
 type Way = 'solo' | 'alt' | 'side' | 'cable';
-const SIBOOT = 'curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh | sh';
 const A = ({ href, children }: { href: string; children: React.ReactNode }) => <a className="underline underline-offset-2" href={href} target="_blank" rel="noopener">{children}</a>;
 const Steps = ({ children }: { children: React.ReactNode }) => <ol className="grid gap-3 list-decimal pl-5 marker:text-dim">{children}</ol>;
 const WG = 'https://apps.apple.com/app/id1441195209';
@@ -25,16 +24,8 @@ export function Install({ id, name, close }: { id: string; name: string; close: 
     <p className="text-dim text-[13px]">Safari пишет «адрес недействителен»? Значит, {app} ещё не установлен на этом iPhone.</p></div>;
   const ways: [Way, string, string, React.ReactNode][] = [
     ['solo', 'Без компьютера', dev.ios && dev.ios < 27 ? `Нужна iOS 27, у вас ${dev.ios}` : 'Нужна iOS 27 и Wi-Fi', <>
-      <p>Приложение подпишет и поставит siboot, бесплатная программа с открытым кодом. Она работает прямо на iPhone.</p>
-      <Steps>
-        <li>Поставьте из App Store <A href="https://apps.apple.com/app/id1543537943">a-Shell mini</A> и <A href={WG}>WireGuard</A>. В российском App Store a-Shell нет: возьмите способ с AltStore.</li>
-        <li>Вставьте команду в a-Shell mini и нажмите ввод. Откроется siboot.<div className="mt-2"><Copy text={SIBOOT} label="Скопировать команду" /></div></li>
-        <li>Если вверху написано Loopback off, нажмите Set up Loopback: siboot даст файл для WireGuard. Включите его там и вернитесь.</li>
-        <li>Скачайте приложение в Safari. Оно появится в «Файлах», в папке «Загрузки».<div className="mt-2">{error ? <Problem error={error} retry={make} /> : <a href={link || undefined} download="app.ipa" aria-disabled={!link} className="inline-flex items-center justify-center gap-2 rounded-lg min-h-11 px-4 font-semibold bg-lime text-[#10160a] aria-disabled:opacity-50"><Download size={16} />{link ? 'Скачать IPA' : 'Готовим файл…'}</a>}</div></li>
-        <li>В siboot на вкладке Install выберите Custom .ipa, нажмите Choose an IPA, укажите скачанный файл app.ipa и нажмите Install.</li>
-        <li>В первый раз нажмите Start pairing. Потом в Настройках откройте «Конфиденциальность и безопасность», «Режим разработчика» и внизу выберите Pair with siboot.</li>
-        <li>После установки откройте Настройки, «Основные», «VPN и управление устройством» и доверьтесь своему Apple ID.</li>
-      </Steps></>],
+      <p>Приложение подпишет и поставит siboot, бесплатная программа с открытым кодом. Она работает прямо на iPhone. Мы сделали подробную инструкцию с картинками кнопок.</p>
+      <LinkBtn kind="main" href={`/install/?id=${id}`} icon={Smartphone}>Скачать IPA и пройти шаги</LinkBtn></>],
     ['alt', 'AltStore', 'Mac или Windows в той же сети, без VPN', <>
       <p>Настраиваете один раз, дальше ставите приложения кнопкой на этой странице.</p>
       <Steps>

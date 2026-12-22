@@ -1,0 +1,108 @@
+'use client';
+import { useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { Check, Download, PackageCheck } from 'lucide-react';
+import { api, ago, size } from '@/lib/api';
+import { useMe } from '@/lib/me';
+import { Btn, Copy, Empty, LinkBtn, Page, Problem, Section, Skeleton, cx, useLoad, useToast } from '@/components/ui';
+import { NeedLogin } from '@/components/project';
+
+type F = { id: number; kind: string; size: number; created: number; expires: number; build: string; name: string };
+const RAW = 'curl -fsSL https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh | sh';
+const CDN = 'curl -fsSL https://cdn.jsdelivr.net/gh/FrizzleM/siboot@main/ashell/install.sh | sh';
+const KEY = 'install-done', load = (): string[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
+
+const Pic = ({ n, alt, w = 300 }: { n: string; alt: string; w?: number }) => <img src={`/howto/${n}.webp`} alt={alt} loading="lazy" style={{ width: w }} className="max-w-full h-auto rounded-lg border border-line2" />;
+const Do = ({ children, pic }: { children: ReactNode; pic?: ReactNode }) => <li className="pl-1"><div className="grid gap-2.5 justify-items-start"><div className="max-w-[62ch]">{children}</div>{pic}</div></li>;
+const B = ({ children }: { children: ReactNode }) => <b className="font-semibold">{children}</b>;
+const A = ({ href, children }: { href: string; children: ReactNode }) => <a className="underline underline-offset-2" href={href} target="_blank" rel="noopener">{children}</a>;
+const Cmd = ({ text, label }: { text: string; label: string }) => <div className="w-full grid gap-2 justify-items-start"><pre className="code w-full select-all">{text}</pre><Copy text={text} label={label} /></div>;
+
+function Files() {
+  const pick = useSearchParams().get('id'), toast = useToast(), { data, error, reload } = useLoad(() => api<F[]>('/storage'), []), [busy, setBusy] = useState('');
+  const get = async (id: string) => { setBusy(id); try { location.href = (await api<{ url: string }>(`/builds/${id}/link`, {})).url; toast('Подтвердите загрузку в Safari'); } catch (e) { toast((e as Error).message, true); } setTimeout(() => setBusy(''), 1500); };
+  if (error) return <Problem error={error} retry={reload} />;
+  if (!data) return <Skeleton n={1} h={76} />;
+  const list = data.filter(f => f.kind === 'ipa').sort((a, b) => +(b.build === pick) - +(a.build === pick)).slice(0, 6);
+  if (!list.length) return <Empty icon={PackageCheck} title="Готовых приложений пока нет" text="Запустите сборку проекта. Когда она закончится без ошибок, IPA появится здесь."><LinkBtn kind="main" href="/builds/">Перейти к сборкам</LinkBtn></Empty>;
+  return <div className="card rows">{list.map((f, i) => <div key={f.id} className="p-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-center"><Link href={`/builds/?id=${f.build}`} className="min-w-0"><span className="block font-semibold truncate">{f.name}.ipa</span><span className="block text-dim text-[13px]">{size(f.size)}, собрано {ago(f.created)}, хранится ещё {Math.max(0, Math.ceil((f.expires - Date.now()) / 864e5))} дн.</span></Link><Btn kind={i ? 'plain' : 'main'} className="min-h-11" icon={Download} busy={busy === f.build} onClick={() => get(f.build)}>Скачать IPA</Btn></div>)}</div>;
+}
+
+const STEPS: { id: string; title: string; body: ReactNode }[] = [
+  { id: 'prep', title: 'Подготовьте iPhone', body: <>
+    <Do>Проверьте версию: Настройки, «Основные», «Об этом устройстве». Нужна <B>iOS 27</B>. На более старой возьмите <A href="#other">другой способ</A>.</Do>
+    <Do>Подключитесь к <B>Wi-Fi</B>. Через мобильную сеть установка не пойдёт.</Do>
+    <Do>Поставьте из App Store <A href="https://apps.apple.com/app/id1543537943">a-Shell mini</A> (это окно для команд) и <A href="https://apps.apple.com/app/id1441195209">WireGuard</A> (через него установщик подключится к вашему же iPhone). В российском App Store a-Shell mini нет, нужен Apple ID другой страны.</Do>
+    <Do>Выключите музыку и режим энергосбережения. С ними iPhone может усыпить a-Shell посреди установки.</Do></> },
+  { id: 'file', title: 'Скачайте IPA', body: <>
+    <Do>Нажмите «Скачать IPA» в начале этой страницы и подтвердите загрузку.</Do>
+    <Do>Файл появится в приложении «Файлы», в папке «Загрузки». Имя такое же, как у вашего приложения.</Do>
+    <Do>Скачивайте сейчас, до шага 4. Там включится WireGuard, и ваш обычный VPN отключится.</Do></> },
+  { id: 'cmd', title: 'Вставьте команду в a-Shell mini', body: <>
+    <Do>Скопируйте команду. Она скачает и запустит siboot, бесплатный установщик с открытым кодом.<div className="mt-2.5"><Cmd text={RAW} label="Скопировать команду" /></div></Do>
+    <Do pic={<Pic n="paste" alt="Панель a-Shell mini, значок вставки четвёртый слева" w={420} />}>Откройте a-Shell mini. Вставьте команду: удерживайте палец на пустом месте и выберите «Вставить» или нажмите четвёртый значок над клавиатурой.</Do>
+    <Do>Нажмите на клавиатуре <B>ввод</B> и подождите. Когда внизу появится Press Return, нажмите ввод ещё раз.</Do>
+    <Do pic={<><Pic n="allow-text" alt="Вопрос о доступе a-Shell mini к локальным сетям" /><Pic n="allow-btn" alt="Кнопка «Разрешить»" /></>}>iPhone спросит про локальные сети. Нажмите <B>«Разрешить»</B>, иначе он не найдёт siboot.</Do>
+    <Do>Команда не сработала совсем? Возьмите запасную, она качает с другого сервера.<div className="mt-2.5"><Cmd text={CDN} label="Скопировать запасную" /></div></Do>
+    <Do>В следующий раз команда не нужна: откройте a-Shell mini, наберите <code className="code !p-1 !inline">siboot</code> и нажмите ввод.</Do></> },
+  { id: 'loop', title: 'Включите Loopback', body: <>
+    <Do pic={<><Pic n="loop-off" alt="Красная точка, Loopback off" w={190} /><Pic n="loop-setup" alt="Кнопка Set up Loopback" w={240} /></>}>Если под названием siboot горит красная точка, нажмите <B>Set up Loopback</B>.</Do>
+    <Do pic={<Pic n="loop-save" alt="Кнопка Save Loopback.conf" w={240} />}>Нажмите <B>Save Loopback.conf</B>. Внизу появится надпись Saved in Files.</Do>
+    <Do pic={<Pic n="wg-plus" alt="Плюс в правом верхнем углу WireGuard" w={260} />}>Откройте WireGuard и нажмите <B>плюс</B> справа вверху. Выберите создание из файла или архива.</Do>
+    <Do>Откройте «На iPhone», a-Shell mini, siboot и выберите <B>Loopback.conf</B>.</Do>
+    <Do pic={<Pic n="wg-allow" alt="WireGuard просит разрешение, нужна нижняя серая кнопка" />}>Нажмите <B>«Разрешить»</B>. Это нижняя, серая кнопка.</Do>
+    <Do pic={<Pic n="loop-on" alt="Зелёная точка, Loopback on" w={190} />}>Включите переключатель Loopback и сразу вернитесь в a-Shell mini. Точка должна стать зелёной.</Do>
+    <Do pic={<Pic n="check" alt="Кнопка Check again" w={260} />}>Всё ещё красная? Нажмите <B>Check again</B>. Не закрывайте a-Shell mini: без неё Loopback не работает.</Do></> },
+  { id: 'ipa', title: 'Выберите свой IPA', body: <>
+    <Do pic={<Pic n="menu" alt="Список программ в siboot, Custom .ipa в самом низу" />}>На вкладке Install нажмите на верхнюю строку. В списке выберите последний пункт, <B>Custom .ipa</B>.</Do>
+    <Do pic={<Pic n="custom" alt="Выбран Custom .ipa, ниже кнопка Choose an IPA" />}>Нажмите <B>Choose an IPA</B> и укажите файл из папки «Загрузки».</Do>
+    <Do>Проверьте название. Под строкой Custom .ipa siboot пишет, какое приложение внутри. Если там чужое имя, нажмите Choose another IPA.</Do>
+    <Do>Нажмите синюю кнопку <B>Install</B> внизу.</Do></> },
+  { id: 'pair', title: 'Свяжите iPhone с siboot', body: <>
+    <Do pic={<Pic n="pair" alt="Синяя кнопка Start pairing" />}>Нажмите <B>Start pairing</B>. Это нужно один раз.</Do>
+    <Do pic={<Pic n="pip" alt="Кнопка Show Picture in Picture" />}>Появится маленькое плавающее окошко. <B>Не закрывайте его и не убирайте за край</B>: в нём будет код. Если окошка нет, нажмите Show Picture in Picture.</Do>
+    <Do>Откройте Настройки, «Конфиденциальность и безопасность», «Режим разработчика». Если режим выключен, включите его и перезагрузите iPhone, потом повторите шаги с 4-го.</Do>
+    <Do>Пролистайте в самый низ и нажмите <B>Pair with siboot</B>. Строки нет? Выйдите назад и откройте «Режим разработчика» ещё раз.</Do>
+    <Do>Введите код-пароль iPhone, а затем 6 цифр из плавающего окошка.</Do>
+    <Do>Вернитесь в a-Shell mini. Установка продолжится сама.</Do></> },
+  { id: 'sign', title: 'Войдите в Apple ID: тут ставится подпись', body: <>
+    <Do>siboot попросит почту и пароль Apple ID. Лучше взять <B>отдельный Apple ID</B>, не основной. Вводите данные только в siboot. VibeMac их не видит и никогда не спросит.</Do>
+    <Do>Введите код подтверждения от Apple. После этого siboot сам подпишет приложение и поставит его. Не сворачивайте a-Shell mini, пока он работает.</Do>
+    <Do>Откройте Настройки, «Основные», «VPN и управление устройством». Нажмите на свой Apple ID и выберите «Доверять».</Do>
+    <Do>Готово: приложение на экране «Домой». WireGuard можно выключить.</Do></> },
+  { id: 'week', title: 'Обновляйте раз в 7 дней', body: <>
+    <Do>Так устроен бесплатный Apple ID: через 7 дней приложение перестаёт открываться. Данные в нём остаются, удалять его не надо.</Do>
+    <Do>Подключитесь к Wi-Fi и включите Loopback. Откройте a-Shell mini, наберите <code className="code !p-1 !inline">siboot</code> и обновите приложение на вкладке My apps.</Do>
+    <Do>Одновременно можно держать 3 таких приложения. Больше позволяет только платный аккаунт Apple, 99 $ в год.</Do></> },
+];
+
+const ERRORS: { pic?: string; w?: number; title: string; why: string; fix: ReactNode }[] = [
+  { pic: 'invalid', title: 'Safari: адрес недействителен', why: 'Кнопка открывает AltStore или SideStore, а их на iPhone нет.', fix: 'Сначала установите выбранную программу или идите по шагам выше: там она не нужна.' },
+  { title: 'LocalDevVPN нет в App Store', why: 'Apple убрала его 10 декабря 2026 года во всех странах.', fix: 'Его заменяет WireGuard с файлом Loopback.conf, это шаг 4.' },
+  { pic: 'curl', w: 420, title: 'curl: (35) SSL_ERROR_SYSCALL', why: 'Сеть оборвала связь с GitHub.', fix: 'Ничего не делайте: siboot сам возьмёт файл с другого сервера. Если всё остановилось, вставьте запасную команду из шага 3.' },
+  { pic: 'loop-off', w: 190, title: 'Loopback off', why: 'WireGuard выключен, или его отключил другой VPN. iPhone держит только один VPN.', fix: 'Откройте WireGuard, включите Loopback, вернитесь и нажмите Check again.' },
+  { title: 'Couldn’t download… TLS failed', why: 'siboot не смог сам скачать файл по ссылке: сеть оборвала соединение.', fix: 'Не вставляйте ссылку. Скачайте IPA в Safari и выберите файл через Choose an IPA.' },
+  { pic: 'slept', w: 360, title: 'iOS stopped a-Shell mini', why: 'Плавающего окошка не было или его закрыли, и iPhone усыпил a-Shell.', fix: 'Выключите музыку, нажмите Show Picture in Picture и идите в Настройки, не закрывая окошко.' },
+  { title: 'Нет строки Pair with siboot', why: 'iPhone не видит siboot.', fix: 'Откройте «Режим разработчика» заново. Проверьте Wi-Fi и доступ: «Конфиденциальность и безопасность», «Локальная сеть», a-Shell mini. Не помогло: перезагрузите iPhone и повторите с шага 4.' },
+  { title: 'Wrong code', why: 'Код введён неверно, на каждую попытку он новый.', fix: 'Снова нажмите Pair with siboot и введите свежие 6 цифр. Всего есть 3 попытки.' },
+  { title: 'Couldn’t reach this iPhone', why: 'Loopback отключился по дороге.', fix: 'Выключите и включите Loopback в WireGuard, вернитесь в a-Shell mini и повторите Install.' },
+  { title: 'Не входит в Apple ID', why: 'Неверный пароль, нет кода подтверждения или сбой у Apple.', fix: 'Проверьте, что этот Apple ID входит на account.apple.com. При ошибке 503 подождите и попробуйте позже.' },
+  { title: 'Ненадёжный разработчик', why: 'iPhone ещё не доверяет вашей подписи.', fix: 'Настройки, «Основные», «VPN и управление устройством», ваш Apple ID, «Доверять».' },
+  { title: 'Приложение перестало открываться', why: 'Прошло 7 дней, подпись закончилась.', fix: 'Обновите его в siboot, вкладка My apps. Не удаляйте: пропадут данные.' },
+];
+
+export default function InstallPage() {
+  const me = useMe(), [done, setDone] = useState<string[]>([]), [open, setOpen] = useState('');
+  useEffect(() => { const d = load(); setDone(d); setOpen(STEPS.find(s => !d.includes(s.id))?.id ?? ''); }, []);
+  const mark = (id: string) => { const on = done.includes(id), d = on ? done.filter(x => x !== id) : [...done, id]; setDone(d); try { localStorage.setItem(KEY, JSON.stringify(d)); } catch {}
+    if (!on) { const next = STEPS.find(s => !d.includes(s.id))?.id ?? ''; setOpen(next); if (next) setTimeout(() => document.getElementById(next)?.scrollIntoView({ block: 'start' }), 50); } };
+  return <Page title="Установка на iPhone" text="Скачайте готовый IPA и пройдите шаги. Компьютер и платный аккаунт Apple не нужны.">
+    <Section title="Готовые приложения">{!me ? <Skeleton n={1} h={76} /> : me.user ? <Files /> : <NeedLogin what="Здесь появятся IPA ваших проектов. Инструкцию можно читать без входа." />}</Section>
+    <Section title="По шагам" actions={!!done.length && <button className="text-dim underline min-h-10" onClick={() => { setDone([]); setOpen(STEPS[0].id); try { localStorage.removeItem(KEY); } catch {} }}>Начать заново</button>}>
+      <p className="text-dim max-w-[62ch]">Первый раз займёт время, дальше хватит шагов 2, 4 и 5. Отмечайте пройденное: страница запомнит, где вы остановились.</p>
+      <ol className="card rows">{STEPS.map((s, i) => { const ok = done.includes(s.id), on = open === s.id; return <li key={s.id} id={s.id} className="scroll-mt-16"><button type="button" aria-expanded={on} onClick={() => setOpen(on ? '' : s.id)} className="w-full flex items-center gap-3 p-4 text-left"><span className={cx('size-7 shrink-0 rounded-full grid place-items-center text-[13px] font-semibold', ok ? 'bg-good text-bg' : on ? 'bg-lime text-bg' : 'border border-line2 text-dim')}>{ok ? <Check size={15} strokeWidth={3} aria-label="Готово" /> : i + 1}</span><span className="font-semibold">{s.title}</span></button>
+        {on && <div className="px-4 pb-5 sm:pl-14 grid gap-5 min-w-0"><ul className="grid gap-5 list-disc pl-4 marker:text-dim min-w-0 [&>li]:min-w-0">{s.body}</ul><div><Btn kind={ok ? 'plain' : 'main'} className="min-h-11" icon={ok ? undefined : Check} onClick={() => mark(s.id)}>{ok ? 'Снять отметку' : i < STEPS.length - 1 ? 'Сделано, дальше' : 'Всё понятно'}</Btn></div></div>}</li>; })}</ol></Section>
+    <Section title="Если появилась ошибка"><div className="card rows">{ERRORS.map(e => <div key={e.title} className="p-4 grid gap-2.5 justify-items-start"><h3 className="font-semibold">{e.title}</h3>{e.pic && <Pic n={e.pic} alt={`Так это выглядит: ${e.title}`} w={e.w} />}<p className="text-dim max-w-[62ch]">{e.why}</p><p className="max-w-[62ch]">{e.fix}</p></div>)}</div></Section>
+    <Section title="Другие способы"><div id="other" className="card p-4 grid gap-3 justify-items-start scroll-mt-16"><p className="max-w-[62ch]">Есть Mac или Windows? Тогда проще <B>AltStore</B> или <B>Sideloadly</B>: они работают и на старых iOS, WireGuard не нужен. Откройте готовую сборку и нажмите «Установить на iPhone».</p><LinkBtn href="/builds/">Открыть сборки</LinkBtn></div></Section></Page>;
+}

@@ -12,7 +12,7 @@ xcrun simctl install "$DEV" "$app"
 printf '%s' "${MB_FLOW:-[]}" > "$T/flow.json"
 steps=$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))))' "$T/flow.json")
 if [ "$steps" -gt 0 ]; then
-  command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+#XCODEGEN
   mkdir -p "$T/flow/Host" "$T/flow/Flow"; cp "$T/Flow.swift" "$T/flow/Flow/"
   printf 'import SwiftUI\n@main struct Host: App { var body: some Scene { WindowGroup { Text("") } } }\n' > "$T/flow/Host/Host.swift"
   cat > "$T/flow/project.yml" <<'YML'

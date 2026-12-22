@@ -36,6 +36,15 @@ with sync_playwright() as p:
     for w,h in [(390,844),(1440,900)]:
         g.set_viewport_size({'width':w,'height':h}); g.goto(B+'/agents/'); g.wait_for_selector('text=Подключённые'); g.wait_for_timeout(500); g.screenshot(path=f'{O}/agents-{w}.png',full_page=True); print('агенты',w,g.evaluate('document.documentElement.scrollWidth-innerWidth'))
         g.goto(f'{B}/builds/?id='+c.request.get(B+'/api/builds').json()[0]['id']); g.wait_for_selector('img[src="/iphone.png"]'); g.wait_for_timeout(600); print('запуск',w,g.evaluate(JS))
+    for w,h in [(320,640),(390,844),(1440,900)]:
+        g.set_viewport_size({'width':w,'height':h}); g.goto(B+'/install/'); g.wait_for_selector('text=Скачать IPA'); g.evaluate("localStorage.removeItem('install-done')"); g.reload(); g.wait_for_selector('text=Скачать IPA')
+        for i in range(8):
+            q=g.locator('ol > li > button').nth(i)
+            if q.get_attribute('aria-expanded')!='true': q.click()
+            g.evaluate("document.querySelectorAll('img').forEach(i=>i.loading='eager')"); g.wait_for_timeout(250); broken=g.evaluate("[...document.images].filter(i=>!i.complete||!i.naturalWidth).map(i=>i.src)"); over=g.evaluate('document.documentElement.scrollWidth-innerWidth')
+            if broken or over>0: bad+=1; print('установка-раздел',w,i,broken,over)
+            if w!=320: g.screenshot(path=f'{O}/sec-{w}-{i}.png',full_page=True)
+        g.locator('ol > li > button').nth(0).click(); g.click('text=Сделано, дальше'); g.reload(); g.wait_for_selector('[aria-label="Готово"]'); print('отметки помнит',w)
     k=b.new_context().new_page()
     for w,h in [(390,844),(932,430),(1440,900)]: k.set_viewport_size({'width':w,'height':h}); k.goto(B); k.wait_for_selector('img[src="/iphone.png"]'); k.wait_for_timeout(300); k.screenshot(path=f'{O}/guest-{w}.png'); print('главная',w,k.evaluate('document.documentElement.scrollWidth-innerWidth'))
     print('ПРОБЛЕМ',bad,'ошибки',errs)

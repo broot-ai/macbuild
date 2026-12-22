@@ -1,7 +1,8 @@
 // Собирает один файл vibemac.yml из скриптов этой папки: пользователь видит всё, что запускается.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 const here = new URL('.', import.meta.url);
-const read = f => readFileSync(new URL(f, here), 'utf8').trimEnd();
+const text = f => readFileSync(new URL(f, here), 'utf8').trimEnd();
+const read = f => text(f).replace('#XCODEGEN', () => pad(text('xcodegen.sh'), 2));
 const pad = (s, n) => s.split('\n').map(l => (l ? ' '.repeat(n) + l : '')).join('\n');
 const put = f => `cat > "$T/${f}" <<'MB_EOF'\n${read(f)}\nMB_EOF`;
 const files = ['App.swift', 'icon.swift', 'plist.py'].map(put).join('\n');

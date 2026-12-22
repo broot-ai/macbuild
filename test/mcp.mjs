@@ -63,4 +63,11 @@ await fetch(M + '/_ghexp?s=60'); const two = await connect('read', 'Читате
 is('только чтение', (await two.c.listTools()).tools.length, 10); is('правка запрещена', await two.call('edit_files', { project: id, message: 'x', files: [{ path: 'a', content: 'x' }] }).then(() => 'пропустил', () => 'отказ'), 'отказ');
 const many = await Promise.all([1, 2, 3, 4].map(() => two.call('list_projects'))); is('продление GitHub без гонки', [many.filter(x => !x.err).length, (await (await fetch(M + '/_ghexp?s=28800')).json()).length].join(), '4,1');
 const mine = await (await hop(B + '/api/agents')).json(); is('список агентов', mine.map(a => a.mode).sort().join(), 'read,write'); await hop(B + '/api/agents/delete', { method: 'POST', body: JSON.stringify({ id: mine.find(a => a.mode === 'read').id }), headers: { origin: B, 'content-type': 'application/json' } }); is('отключение сразу', (await raw('tools/list', {}, {}, two.store.t.access_token))[0], 401);
+console.log('Возврат сборок');
+const send = async (u, b) => (await hop(B + u, { method: 'POST', body: JSON.stringify(b), headers: { origin: B, 'content-type': 'application/json' } })).json();
+await fetch(M + '/_set?s=ok'); const was = (await (await hop(B + '/api/storage')).json()).find(f => f.kind === 'ipa'); is('IPA в файлах', !!was, true);
+await send('/api/projects/delete', { id }); is('после удаления проекта пусто', (await (await hop(B + '/api/builds')).json()).some(x => x.id === was?.build), false);
+await send('/api/projects', { repo: 'broot-ai/dalia', name: 'Снова', mode: 'xcode' });
+for (let i = 0; i < 3; i++) await hop(B + '/api/storage');
+const back = (await (await hop(B + '/api/storage')).json()).find(f => f.kind === 'ipa'); is('сборка вернулась', [back?.build === was?.build, back?.name].join(), 'true,Снова'); is('и открывается', (await (await hop(B + '/api/builds/' + back?.build)).json()).status, 'success');
 console.log(bad ? `ПРОБЛЕМ: ${bad}` : 'ВСЁ ПРОШЛО'); process.exit(0);

@@ -8,7 +8,7 @@ proj=$(look '*.xcodeproj')
 if [ -z "$proj" ]; then
   spec=$(look project.yml)
   [ -n "$spec" ] || fail MB_NO_XCODE "Не найден проект Xcode (.xcodeproj или project.yml)"
-  command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+#XCODEGEN
   (cd "$(dirname "$spec")" && xcodegen generate)
   proj=$(look '*.xcodeproj')
 fi
