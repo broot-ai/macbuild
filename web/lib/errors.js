@@ -1,5 +1,13 @@
 // Частые причины падения сборки простыми словами. Порядок важен: сверху самые точные.
 const RULES = [
+  ['MB_NO_XCODE', /##\[error\]\[MB_NO_XCODE\]/, 'Проект Xcode не найден', 'В репозитории нет файла .xcodeproj или project.yml. Проверьте папку проекта или выберите сборку из сайта.'],
+  ['MB_SCHEME', /##\[error\]\[MB_SCHEME\]/, 'Нет такой схемы', 'Схема (это набор настроек сборки в Xcode) не найдена. Список доступных есть в журнале, строка «Схемы».'],
+  ['MB_NO_APP', /##\[error\]\[MB_NO_APP\]/, 'Схема собирает не приложение', 'Похоже, выбрана схема библиотеки или расширения. Укажите схему самого приложения.'],
+  ['SWIFT_MODULE', /error: (no such module|unable to find module dependency)/i, 'Не хватает библиотеки Swift', 'Код подключает модуль, которого нет в проекте. Добавьте пакет через Swift Package Manager или уберите строку import.'],
+  ['SWIFT_PKG', /Could not resolve package dependencies|xcodebuild: error: .*package/i, 'Не загрузились пакеты Swift', 'Проверьте адреса и версии в Package Dependencies. Закрытые пакеты без доступа не скачаются.'],
+  ['SWIFT_SCOPE', /error: cannot find ('|type).* in scope/, 'Код использует то, чего нет', 'Частая причина: новый файл не добавлен в проект Xcode или в имени опечатка. Имя видно в журнале.'],
+  ['SWIFT', /\.swift:\d+:\d+: error:/, 'Ошибка в коде Swift', 'Скопируйте строки со словом error из журнала в свой ИИ и попросите исправить.'],
+  ['SIGN', /requires a (development team|provisioning profile)|No signing certificate/, 'Проект требует подпись', 'Мы собираем без подписи, но один из модулей настаивает на ней. Поставьте в проекте Automatic signing.'],
   ['MB_ROOT', /##\[error\]\[MB_ROOT\]/, 'Папка проекта не найдена', 'Проверьте поле «Папка проекта». Если сайт лежит в корне репозитория, оставьте его пустым.'],
   ['MB_NO_INDEX', /##\[error\]\[MB_NO_INDEX\]/, 'Не нашли готовый сайт', 'Мы искали index.html в папках dist, build, out, docs, public и в корне. Если проект лежит глубже, укажите папку. Если сайту нужен сервер (Next.js с сервером, PHP), выберите «По адресу сайта».'],
   ['PEER', /ERESOLVE|unable to resolve dependency tree/, 'Библиотеки конфликтуют между собой', 'Попросите ИИ, в котором делаете проект: «исправь конфликт зависимостей ERESOLVE в package.json и обнови package-lock.json».'],
@@ -11,14 +19,19 @@ const RULES = [
   ['MEMORY', /heap out of memory/, 'Сборке не хватило памяти', 'Проект слишком тяжёлый для сборки. Выберите «По адресу сайта».'],
   ['MB_INSTALL', /##\[error\]\[MB_INSTALL\]/, 'Не установились библиотеки проекта', 'Скопируйте журнал ниже в свой ИИ и попросите исправить package.json.'],
   ['MB_BUILD', /##\[error\]\[MB_BUILD\]/, 'Сайт не собрался', 'Ошибка в коде самого сайта. Скопируйте журнал ниже в свой ИИ и попросите исправить.'],
-  ['MB_SWIFT', /##\[error\]\[MB_SWIFT\]/, 'Ошибка на стороне MacBuild', 'С вашим проектом всё в порядке, не собралась наша оболочка. Напишите владельцу сервиса.'],
+  ['MB_XCODE', /##\[error\]\[MB_XCODE\]/, 'Xcode не собрал проект', 'Скопируйте журнал в свой ИИ и попросите исправить.'],
+  ['MB_SWIFT', /##\[error\]\[MB_SWIFT\]/, 'Ошибка на стороне VibeMac', 'С вашим проектом всё в порядке, не собралась наша оболочка. Напишите владельцу сервиса.'],
 ];
 const LIMIT = /recent account payments have failed|spending limit|exceeded .*(minutes|included)/i;
 
 export function explain(log, conclusion) {
   if (LIMIT.test(log)) return { code: 'LIMIT', title: 'Закончились бесплатные минуты GitHub', text: 'Подождите начала нового месяца или сделайте репозиторий открытым: для открытых минуты Mac бесплатны.' };
-  if (conclusion === 'timed_out') return { code: 'TIMEOUT', title: 'Сборка шла дольше 30 минут', text: 'Мы её остановили, чтобы не тратить ваши минуты. Попробуйте «По адресу сайта».' };
+  if (conclusion === 'no_runner') return { code: 'NO_RUNNER', title: 'У GitHub не нашлось свободного Mac', text: 'Сборка простояла в очереди, и GitHub её снял. С вашим проектом всё в порядке: запустите ещё раз чуть позже.' };
+  if (conclusion === 'timed_out') return { code: 'TIMEOUT', title: 'Сборка шла дольше 45 минут', text: 'Мы её остановили, чтобы не тратить ваши минуты. Попробуйте «По адресу сайта».' };
   if (!log) return { code: 'NO_START', title: 'Mac не запустился', text: 'Чаще всего закончились бесплатные минуты GitHub или в репозитории выключен раздел Actions. Точная причина есть на странице сборки в GitHub.' };
   for (const [code, re, title, text] of RULES) if (re.test(log)) return { code, title, text };
   return { code: 'UNKNOWN', title: 'Причину не удалось определить', text: 'Скопируйте журнал ниже в свой ИИ и попросите объяснить ошибку.' };
 }
+
+const MORE = { LIMIT: 'Закончились минуты GitHub', NO_RUNNER: 'Не нашлось свободного Mac', TIMEOUT: 'Дольше 45 минут', NO_START: 'Mac не запустился', UNKNOWN: 'Причина не определена' };
+export const titleOf = code => RULES.find(r => r[0] === code)?.[2] || MORE[code] || code;

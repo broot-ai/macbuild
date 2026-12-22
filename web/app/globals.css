@@ -1,0 +1,25 @@
+@import "tailwindcss";
+@theme {
+  --color-bg:#080909; --color-bg2:#0c0e0d; --color-bg3:#111412; --color-card:#141715; --color-card2:#181c19;
+  --color-line:#252b27; --color-line2:#303731; --color-ink:#f5f7f5; --color-dim:#929a94; --color-lime:#b7f36b; --color-lime2:#a4e65b;
+  --color-good:#75d99a; --color-bad:#ff626c; --color-warn:#f3c66b; --color-info:#77b7ff;
+  --font-sans:"Inter Variable",-apple-system,"SF Pro Text",system-ui,sans-serif; --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@layer base{
+  html{color-scheme:dark;background:var(--color-bg)} body{color:var(--color-ink);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  button:not(:disabled),summary,select{cursor:pointer} ::selection{background:#b7f36b44}
+  :focus-visible{outline:2px solid var(--color-lime);outline-offset:2px}
+  h1{font-size:22px;font-weight:650;letter-spacing:-.02em;line-height:1.25;text-wrap:balance} h2{font-size:15px;font-weight:600;letter-spacing:-.01em}
+  @media(max-width:767px){input,select,textarea{font-size:16px!important}}
+}
+@layer components{
+  .field{width:100%;min-height:40px;border:1px solid var(--color-line2);background:var(--color-bg2);border-radius:8px;padding:8px 12px;color:var(--color-ink)}
+  .field::placeholder{color:#7d857f} .field:hover{border-color:#414a43}
+  .card{border:1px solid var(--color-line);background:var(--color-card);border-radius:10px}
+  .rows>*{border-top:1px solid var(--color-line)} .rows>*:first-child{border-top:0}
+  .code{font:12.5px/1.55 var(--font-mono);background:var(--color-bg2);border:1px solid var(--color-line);border-radius:8px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px}
+}
+.enter{animation:enter .18s ease-out}@keyframes enter{from{opacity:0;transform:translateY(4px)}}
+.skeleton{background:var(--color-card2);border-radius:8px;animation:sk 1.3s ease-in-out infinite alternate}@keyframes sk{to{opacity:.45}}
+.live{animation:live 1.4s ease-in-out infinite}@keyframes live{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -1,0 +1,36 @@
+export class ApiError extends Error { constructor(message: string, public status: number) { super(message); } }
+export async function api<T = any>(path: string, body?: unknown): Promise<T> {
+  let r: Response;
+  try { r = await fetch('/api' + path, body !== undefined ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined); }
+  catch { throw new ApiError('Нет связи с сервисом. Проверьте интернет.', 0); }
+  const d = await r.json().catch(() => ({ error: 'Сервис ответил непонятно. Попробуйте ещё раз.' }));
+  if (!r.ok) throw new ApiError(d.error, r.status);
+  return d;
+}
+export type Status = 'queued' | 'running' | 'success' | 'failure' | 'cancelled';
+export type Sim = { device?: string; time?: string; battery?: string; net?: string; place?: string; dark?: boolean; bigText?: boolean };
+export type Project = { id: string; repo: string; name: string; mode: 'xcode' | 'repo' | 'url'; url: string; root: string; bundle: string; scheme: string; configuration: string; sim: Sim; archived: boolean; created: number; updated: number; last: { id: string; status: Status; created: number } | null };
+export type Build = { id: string; project: string; repo: string; name: string; mode: string; status: Status; error: string | null; created: number; finished: number | null; scheme?: string; configuration?: string; sim?: Sim };
+export type BuildFull = Build & { steps: { name: string; status: string; result: string | null }[]; started?: string; link?: string; files?: Record<string, number>; why?: { code: string; title: string; text: string }; log?: string };
+export const STATUS: Record<Status, string> = { queued: 'В очереди', running: 'Собирается', success: 'Готово', failure: 'Ошибка', cancelled: 'Остановлена' };
+export const MODE: Record<string, string> = { xcode: 'Xcode', repo: 'Сайт из репозитория', url: 'Сайт по адресу' };
+export const ago = (t: number) => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'только что' : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.floor(m / 60)} ч назад` : new Date(t).toLocaleDateString('ru'); };
+export const size = (n: number) => n < 1024 ? `${n} Б` : n < 1048576 ? `${(n / 1024).toFixed(0)} КБ` : `${(n / 1048576).toFixed(1).replace('.', ',')} МБ`;
+export function save(data: Blob, name: string) {
+  const a = document.createElement('a'), u = URL.createObjectURL(data);
+  a.href = u; a.download = name.replace(/[\\/:*?"<>|]/g, ''); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 3e4);
+}
+export async function artifact(id: string, kind: 'ipa' | 'screens') {
+  const { readZip } = await import('./zip');
+  const r = await fetch(`/api/builds/${id}/${kind}`);
+  if (!r.ok) throw new ApiError((await r.json().catch(() => ({}))).error || 'Файл не скачался. Попробуйте ещё раз.', r.status);
+  return readZip(await r.blob());
+}
+export async function downloadIpa(id: string, name: string) { const e = (await artifact(id, 'ipa')).find(x => x.name.endsWith('.ipa')); if (!e) throw new Error('В архиве нет IPA.'); save(new Blob([await e.data()]), `${name}.ipa`); }
+export type Shots = { images: { name: string; blob: Blob }[]; video: Blob | null; crash: Blob | null; info: { device: string; ios: string; matched: boolean; asked: string; crashed?: boolean } | null };
+export async function loadShots(id: string): Promise<Shots> {
+  const z = await artifact(id, 'screens'), get = async (n: string, type: string) => { const e = z.find(x => x.name === n); return e ? new Blob([await e.data()], { type }) : null; };
+  const images = await Promise.all(z.filter(e => /^\d+\.png$/.test(e.name)).sort((a, b) => a.name.localeCompare(b.name)).map(async e => ({ name: e.name, blob: new Blob([await e.data()], { type: 'image/png' }) })));
+  const info = await get('info.json', 'application/json');
+  return { images, video: await get('video.mp4', 'video/mp4'), crash: await get('crash.ips', 'text/plain'), info: info ? JSON.parse(await info.text()) : null };
+}
