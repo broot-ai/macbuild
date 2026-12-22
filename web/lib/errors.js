@@ -37,3 +37,18 @@ export function explain(log, conclusion) {
 
 const MORE = { LIMIT: 'Закончились минуты GitHub', NO_RUNNER: 'Не нашлось свободного Mac', TIMEOUT: 'Дольше часа', NO_START: 'Mac не запустился', UNKNOWN: 'Причина не определена' };
 export const titleOf = code => RULES.find(r => r[0] === code)?.[2] || MORE[code] || code;
+
+// Делит журнал GitHub на шаги: каждый начинается строкой «##[group]Run …», текст самого скрипта прячем
+export function splitLog(log, names) {
+  const own = names.filter(n => !/^(Set up job|Complete job|Post )/.test(n)), out = {}; let at = -1, head = false;
+  for (const raw of log.split('\n')) {
+    const x = raw.replace(/^\uFEFF?\d{4}-\S+Z ?/, '').replace(/\u001b\[[\d;]*m/g, '').trimEnd();
+    if (x.startsWith('##[group]Run ')) { at++; head = true; if (own[at]) out[own[at]] = []; continue; }
+    if (x.startsWith('Post job cleanup')) at = own.length;
+    if (head) { if (x === '##[endgroup]') head = false; continue; }
+    const to = out[own[at]]; if (!to || !x.trim() || x === '##[endgroup]') continue;
+    to.push(x.replace(/^##\[(?:group|command|debug)\]/, '').replace(/^##\[(error|warning)\]/, (_, k) => k === 'error' ? 'Ошибка: ' : 'Внимание: ').slice(0, 600));
+  }
+  for (const k of Object.keys(out)) if (out[k].length > 300) out[k] = [`… ещё строк выше: ${out[k].length - 300}`, ...out[k].slice(-300)];
+  return out;
+}

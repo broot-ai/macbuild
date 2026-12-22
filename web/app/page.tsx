@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Archive, Ellipsis, FolderGit2, Pencil, Play, Plus, Send, Smartphone, Trash2 } from 'lucide-react';
-import { api, ago, MODE, type Project } from '@/lib/api';
+import { api, ago, MODE, STATUS, type Project } from '@/lib/api';
 import { useMe } from '@/lib/me';
-import { Ask, Badge, Btn, Input, LinkBtn, Modal, Page, Problem, Skeleton, TG, useLoad, useToast } from '@/components/ui';
+import { Ask, Btn, Input, LinkBtn, Modal, Page, Problem, Skeleton, StatusDot, TG, useLoad, useToast } from '@/components/ui';
 import { ProjectForm } from '@/components/project';
 import { Phone } from '@/components/phone';
 
@@ -27,7 +27,7 @@ function Guest() {
 function Card({ p, reload }: { p: Project; reload: () => void }) {
   const toast = useToast(), [menu, setMenu] = useState(false), [edit, setEdit] = useState(false), [del, setDel] = useState(false), [busy, setBusy] = useState(false);
   const act = async (f: () => Promise<unknown>) => { setBusy(true); try { await f(); setMenu(false); setDel(false); reload(); } catch (e) { toast((e as Error).message, true); } setBusy(false); };
-  return <div className="flex items-center pr-2 hover:bg-card2 transition-colors"><Link href={`/studio/?p=${p.id}`} className="flex flex-1 min-w-0 items-center gap-3 pl-4 py-3.5"><span aria-hidden className="size-10 rounded-[10px] bg-bg2 border border-line2 grid place-items-center font-semibold text-lime shrink-0">{p.name[0]?.toUpperCase()}</span><span className="min-w-0 flex-1"><span className="block font-medium truncate">{p.name}</span><span className="block text-dim text-[13px] truncate">{p.last ? `Запуск ${ago(p.last.created)}` : MODE[p.mode] === 'Xcode' ? 'Swift, ещё не запускали' : `${MODE[p.mode]}, ещё не запускали`}</span></span>{p.last && <Badge status={p.last.status} />}</Link>
+  return <div className="flex items-center pr-2 hover:bg-card2 transition-colors"><Link href={`/studio/?p=${p.id}`} className="flex flex-1 min-w-0 items-center gap-3 pl-4 py-3.5"><StatusDot s={p.last?.status ?? 'wait'} /><span className="min-w-0 flex-1"><span className="block text-[18px] font-semibold truncate">{p.name}</span><span className="block text-dim truncate">{p.last ? `${STATUS[p.last.status]}, запуск ${ago(p.last.created)}` : MODE[p.mode] === 'Xcode' ? 'Swift, ещё не запускали' : `${MODE[p.mode]}, ещё не запускали`}</span></span></Link>
     <Btn kind="ghost" aria-label={`Действия: ${p.name}`} icon={Ellipsis} onClick={() => setMenu(true)} />
     {menu && !edit && !del && <Modal title={p.name} close={() => setMenu(false)}><p className="text-dim break-all">{p.repo}</p><div className="grid gap-2"><Btn icon={Pencil} onClick={() => setEdit(true)}>Настройки проекта</Btn><LinkBtn href={`/builds/?project=${p.id}`} icon={Play}>Все запуски</LinkBtn><Btn icon={Archive} busy={busy} onClick={() => act(async () => { await api('/projects', { ...p, archived: !p.archived }); toast(p.archived ? 'Проект снова в списке' : 'Проект в архиве'); })}>{p.archived ? 'Вернуть из архива' : 'В архив'}</Btn><Btn kind="danger" icon={Trash2} onClick={() => setDel(true)}>Удалить</Btn></div></Modal>}
     {edit && <ProjectForm project={p} close={() => { setEdit(false); setMenu(false); }} done={() => { setEdit(false); setMenu(false); reload(); }} />}

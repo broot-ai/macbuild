@@ -3,7 +3,7 @@ import { Oops, unb64, okRepo, api, web, gh, ghJson } from './github.js';
 import { head, listFiles, readFile, saveFiles, versions, restore, starter, findIssues } from './code.js';
 import { AGENT_SQL, metadata, register, authorize, finish, token, revoke } from './agents.js';
 import { mcp } from './mcp.js';
-import { explain } from '../web/lib/errors.js';
+import { explain, splitLog } from '../web/lib/errors.js';
 
 const FILE = '.github/workflows/vibemac.yml';
 const MARK = '# vibemac:';
@@ -272,12 +272,14 @@ async function dispatch(env, me, repo, branch, id, f) {
   }
 }
 
+// Номер запуска внутри проекта, как #5 на GitHub
+const NUM = '(SELECT COUNT(*) FROM builds x WHERE x.user_id=b.user_id AND x.project_id=b.project_id AND x.created<=b.created) num';
 const myBuild = async (env, me, id) => {
-  const b = await env.DB.prepare('SELECT * FROM builds WHERE id=? AND user_id=?').bind(id, me.id).first();
+  const b = await env.DB.prepare(`SELECT *, ${NUM} FROM builds b WHERE id=? AND user_id=?`).bind(id, me.id).first();
   if (!b) throw new Oops(404, 'Сборка не найдена.');
   return b;
 };
-const show = b => ({ id: b.id, agent: b.agent, project: b.project_id, ...JSON.parse(b.settings || '{}'), repo: b.repo, name: b.name, mode: b.mode, status: b.status, error: b.error, created: b.created, finished: b.finished });
+const show = b => ({ id: b.id, num: b.num, agent: b.agent, project: b.project_id, ...JSON.parse(b.settings || '{}'), repo: b.repo, name: b.name, mode: b.mode, status: b.status, error: b.error, created: b.created, finished: b.finished });
 
 const noMac = (run, job) => run.conclusion === 'failure' && !!job && !job.steps?.length && Date.parse(run.updated_at) - Date.parse(run.run_started_at || run.created_at) > 6e5;
 const filesOf = async (env, me, base, only) => {
@@ -301,7 +303,7 @@ async function buildState(env, me, id) {
   const [run, { jobs }] = await Promise.all([ghJson(env, me.t, base, 'Сборка'), ghJson(env, me.t, `${base}/jobs`, 'Шаги')]);
   const job = jobs[0];
   const known = new Set([...WORKFLOW.matchAll(/^ {6}- name: (.+)$/gm)].map(m => m[1]));
-  const steps = (job?.steps || []).filter(s => known.has(s.name)).map(s => ({ name: s.name, status: s.status, result: s.conclusion }));
+  const steps = (job?.steps || []).filter(s => known.has(s.name)).map(s => ({ name: s.name, status: s.status, result: s.conclusion, from: Date.parse(s.started_at) || null, to: Date.parse(s.completed_at) || null }));
   const out = { ...show(b), steps, started: job?.started_at, link: `${web_}/${b.repo}/actions/runs/${b.run_id}` };
   // GitHub 15 минут не находил свободный Mac и снял сборку: сами встаём в очередь ещё раз, не больше двух раз
   let again = false;
@@ -339,6 +341,16 @@ async function buildState(env, me, id) {
   return out;
 }
 
+// Журнал по шагам. GitHub отдаёт его одним куском и только после конца сборки
+async function stepLogs(env, me, id) {
+  const b = await myBuild(env, me, id);
+  if (!b.run_id) return { ready: false };
+  const job = (await ghJson(env, me.t, `/repos/${b.repo}/actions/runs/${b.run_id}/jobs`, 'Шаги')).jobs[0];
+  if (job?.status !== 'completed') return { ready: false };
+  const r = await gh(env, me.t, `/repos/${b.repo}/actions/jobs/${job.id}/logs`);
+  if (!r.ok) return { ready: false, gone: true };
+  return { ready: true, steps: splitLog((await r.text()).slice(-3e6), (job.steps || []).filter(s => s.conclusion !== 'skipped').map(s => s.name)) };
+}
 async function stop(env, me, id) {
   const b = await myBuild(env, me, id);
   if (!b.run_id) throw new Oops(409, 'Запуск ещё не начался. Подождите несколько секунд.');
@@ -534,11 +546,12 @@ async function route(req, env) {
   }
   if (p === '/api/repos') return json(await repos(env, me));
   if (p === '/api/builds' && post) return json(await startBuild(env, me, body));
-  if (p === '/api/builds') return json((await env.DB.prepare('SELECT * FROM builds WHERE user_id=? ORDER BY created DESC LIMIT 50').bind(me.id).all()).results.map(show));
-  let m = p.match(/^\/api\/builds\/([0-9a-f]{10})(?:\/(cancel|ipa|screens|preview|link))?$/);
+  if (p === '/api/builds') return json((await env.DB.prepare(`SELECT *, ${NUM} FROM builds b WHERE user_id=? ORDER BY created DESC LIMIT 50`).bind(me.id).all()).results.map(show));
+  let m = p.match(/^\/api\/builds\/([0-9a-f]{10})(?:\/(cancel|ipa|screens|preview|link|log))?$/);
   if (m) {
     if (!m[2]) return json(await buildState(env, me, m[1]));
     if (m[2] === 'link') { if (!post) throw new Oops(405, 'Не найдено.'); return json(await installLink(env, me, m[1], url.origin)); }
+    if (m[2] === 'log') return json(await stepLogs(env, me, m[1]));
     if (m[2] !== 'cancel') return file(env, me, m[1], m[2]);
     if (post) { await stop(env, me, m[1]); return json({ ok: true }); }
   }

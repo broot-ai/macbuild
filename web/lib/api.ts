@@ -13,12 +13,13 @@ export type Step = { tap?: string; type?: string; see?: string; gone?: string; s
 export type FlowResult = { ok: boolean; error?: string; shot?: string; end?: boolean };
 export type Agent = { id: string; name: string; host: string; mode: 'read' | 'write'; created: number; used: number; calls: number };
 export type Project = { id: string; repo: string; name: string; mode: 'xcode' | 'repo' | 'url'; url: string; root: string; bundle: string; scheme: string; configuration: string; sim: Sim; flow?: Step[]; archived: boolean; created: number; updated: number; last: { id: string; status: Status; created: number } | null };
-export type Build = { id: string; project: string; repo: string; name: string; mode: string; status: Status; error: string | null; created: number; finished: number | null; scheme?: string; configuration?: string; sim?: Sim; flow?: Step[]; agent?: string | null };
+export type Build = { id: string; num?: number; project: string; repo: string; name: string; mode: string; status: Status; error: string | null; created: number; finished: number | null; scheme?: string; configuration?: string; sim?: Sim; flow?: Step[]; agent?: string | null };
 export type Issue = { path: string; line: number; col: number; level: 'error' | 'warning'; text: string };
-export type BuildFull = Build & { steps: { name: string; status: string; result: string | null }[]; started?: string; attempt?: number; link?: string; files?: Record<string, number>; why?: { code: string; title: string; text: string }; log?: string; issues?: Issue[] };
+export type BuildFull = Build & { steps: { name: string; status: string; result: string | null; from?: number | null; to?: number | null }[]; started?: string; attempt?: number; link?: string; files?: Record<string, number>; why?: { code: string; title: string; text: string }; log?: string; issues?: Issue[] };
 export const STATUS: Record<Status, string> = { queued: 'В очереди', running: 'Собирается', success: 'Готово', failure: 'Ошибка', cancelled: 'Остановлена' };
 export const MODE: Record<string, string> = { xcode: 'Xcode', repo: 'Сайт из репозитория', url: 'Сайт по адресу' };
 export const ago = (t: number) => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'только что' : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.floor(m / 60)} ч назад` : new Date(t).toLocaleDateString('ru'); };
+export const spent = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} с` : s < 3600 ? `${Math.floor(s / 60)} мин ${s % 60} с` : `${Math.floor(s / 3600)} ч ${Math.floor(s % 3600 / 60)} мин`; };
 export const size = (n: number) => n < 1024 ? `${n} Б` : n < 1048576 ? `${(n / 1024).toFixed(0)} КБ` : `${(n / 1048576).toFixed(1).replace('.', ',')} МБ`;
 export function save(data: Blob, name: string) {
   const a = document.createElement('a'), u = URL.createObjectURL(data);
