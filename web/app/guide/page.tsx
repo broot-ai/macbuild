@@ -85,14 +85,19 @@ function Body({ id }: { id: string }) {
         <li>Впишите имя вместе с расширением, вставьте код.</li>
         <li>Нажмите <B>Commit changes…</B>, оставьте «Commit directly to the main branch» и ещё раз <B>Commit changes</B>.</li></Steps></Section>
       <Note title="Как создать папку">Отдельно папка не создаётся. Напишите её в имени файла через косую черту: <Mono>App/Views/Home.swift</Mono>. Папки появятся сами.</Note></>;
-    case 'upload': return <><Steps>
-        <li>Код в ZIP? Сначала распакуйте его: в «Файлах» на iPhone просто нажмите на архив. <B>GitHub сам ZIP не распаковывает</B>, и Mac его не соберёт.</li>
+    case 'upload': return <><Section title="ZIP: самый простой путь"><Steps>
+        <li>Откройте проект и внизу нажмите <B>«Код»</B>.</li>
+        <li>Нажмите на строку с именем файла вверху, затем <B>«Загрузить ZIP»</B>.</li>
+        <li>Выберите архив. Покажем, сколько файлов добавится и что заменим.</li>
+        <li>Нажмите «Загрузить в проект». Файлы сами встанут в свои папки.</li></Steps>
+        <p className="text-dim">Репозиторий ещё пустой? Нажмите «Новый проект», выберите его и пункт «У меня есть ZIP».</p></Section>
+      <Section title="Отдельные файлы через GitHub"><Steps>
         <li>Откройте репозиторий в Safari и зайдите в папку, куда нужны файлы.</li>
         <li>Нажмите <B>три точки</B> справа от кнопки Code. На компьютере это кнопка Add file.<GitRow /></li>
         <li>Выберите <B>Upload files</B>, затем <B>choose your files</B> и отметьте файлы.</li>
-        <li>Дождитесь загрузки и нажмите <B>Commit changes</B>.</li></Steps>
-      <Section title="Важные ограничения"><ul className="card p-4 pl-8 grid gap-2 list-disc marker:text-dim"><li>До 100 файлов за раз, каждый не больше 25 МБ.</li><li>С компьютера можно перетащить целую папку. С iPhone проще загружать файлы по папкам.</li><li>Не загружайте <Mono>node_modules</Mono>, <Mono>Pods</Mono> и <Mono>DerivedData</Mono>: Mac скачает и создаст их сам.</li></ul></Section>
-      <Note title="Файлов много, а под рукой только iPhone?">Подключите <Link className="underline text-ink" href="/agents/">ИИ-агента</Link>: он сам разложит код по папкам. Или вставьте ответ ИИ в студии, файлы создадутся сами.</Note></>;
+        <li>Дождитесь загрузки и нажмите <B>Commit changes</B>.</li></Steps></Section>
+      <Section title="Важные ограничения"><ul className="card p-4 pl-8 grid gap-2 list-disc marker:text-dim"><li>ZIP: до 1500 файлов, каждый до 20 МБ, всего до 80 МБ.</li><li>Папки <Mono>node_modules</Mono>, <Mono>Pods</Mono> и <Mono>DerivedData</Mono> пропустим: Mac создаст их сам.</li><li>Файлы с ключами вроде <Mono>.env</Mono> и <Mono>.p12</Mono> не загрузим: на GitHub их хранить опасно.</li><li>Через GitHub: до 100 файлов за раз, каждый до 25 МБ. ZIP там не распакуется.</li></ul></Section>
+    </>;
     case 'edit': return <><Section title="Изменить"><Steps>
         <li>Откройте проект, нажмите «Код» и выберите файл.<Way p={['ваш проект', 'Код', 'строка с файлом']} /></li>
         <li>Меняйте текст. Рядом с именем появится «не сохранено».</li>
@@ -128,7 +133,7 @@ function Body({ id }: { id: string }) {
       <Section title="Частые причины"><div className="card rows">{[['Проект Xcode не найден', 'Нет project.yml или .xcodeproj, либо неверно указана папка проекта.'], ['Код использует то, чего нет', 'Опечатка в имени, или новый файл не попал в проект Xcode.'], ['Код ссылается на файл, которого нет', 'Файл не загрузили, или в имени другие большие и маленькие буквы. Button и button для Mac разные.'], ['Закончились бесплатные минуты', 'Сделайте репозиторий открытым или подождите нового месяца.']].map(([t, d]) => <p key={t} className="p-4"><B>{t}</B><span className="block text-dim">{d}</span></p>)}</div></Section></>;
     case 'wait': return <><p>Mac даёт GitHub, и бесплатных на всех не хватает. Пока Mac не выдали, сборка стоит в очереди.</p><ul className="card p-4 pl-8 grid gap-2.5 list-disc marker:text-dim">
         <li>Обычно ждать 5–10 минут, в часы пик дольше.</li>
-        <li>Если за 15 минут Mac не нашёлся, GitHub снимает сборку. Мы поставим её в очередь ещё раз, до двух раз. Для этого оставьте страницу открытой.</li>
+        <li>Если за 15 минут Mac не нашёлся, GitHub снимает сборку. Мы поставим её в очередь ещё раз, до двух раз. Для этого оставьте страницу открытой или включите сообщения в Telegram в <Link className="underline text-ink" href="/settings/">настройках</Link>.</li>
         <li>Когда Mac уже работает, страницу можно закрыть.</li>
         <li>Не нажимайте «Запустить» много раз: у проекта всё равно идёт одна сборка.</li>
         <li>Проверьте, нет ли сбоя у GitHub, на <Out href="https://www.githubstatus.com">странице состояния</Out>, строка Actions.</li></ul></>;

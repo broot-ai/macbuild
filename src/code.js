@@ -1,5 +1,5 @@
 // Работа с кодом проекта через GitHub: чтение, сохранение без потери чужих правок, история.
-import { Oops, gh, ghJson, unb64, okRepo } from './github.js';
+import { Oops, api as apiOf, gh, ghJson, unb64, okRepo } from './github.js';
 const TEXT = /\.(swift|m|mm|h|c|cpp|metal|js|jsx|ts|tsx|mjs|cjs|vue|svelte|astro|html?|css|scss|sass|less|json|ya?ml|toml|md|txt|xml|plist|entitlements|strings|xcstrings|xcprivacy|pbxproj|xcscheme|xcconfig|storyboard|xib|svg|sh|py|rb|podspec|env\.example|gitignore|resolved)$|(^|\/)(Podfile|Gemfile|Dockerfile|Makefile|LICENSE|README)$/i;
 const SKIP = /(^|\/)(node_modules|Pods|\.git|DerivedData|\.build|\.next|dist|build)\//;
 const MAX_FILE = 600000;
@@ -82,6 +82,39 @@ export async function restore(env, me, repo, sha) {
   const old = await ghJson(env, me.t, `/repos/${repo}/git/commits/${sha}`, 'Версия');
   await commit(env, me, repo, h, old.tree.sha, `Возврат к версии «${old.message.split('\n')[0].slice(0, 100)}»`);
   return listFiles(env, me, repo);
+}
+
+// ---------- загрузка ZIP ----------
+// Архив распаковывает браузер. Сюда приходят готовые файлы: текст пачками, остальное по одному
+const FIRST = 'README.md';
+export async function importBlob(env, me, repo, req) {
+  if (!okRepo(repo)) throw new Oops(400, 'Выберите репозиторий.');
+  if (+req.headers.get('content-length') > 28e6) throw new Oops(400, 'Файл больше 20 МБ.');
+  const r = await fetch(`${apiOf(env)}/repos/${repo}/git/blobs`, { method: 'POST', body: req.body, headers: { accept: 'application/vnd.github+json', 'content-type': 'application/json', 'user-agent': 'VibeMac', 'x-github-api-version': '2022-11-28', authorization: `Bearer ${me.t}` } });
+  if (r.status === 401) throw new Oops(401, 'Вход устарел. Войдите через GitHub ещё раз.');
+  if (r.status === 429 || (r.status === 403 && (r.headers.get('retry-after') || r.headers.get('x-ratelimit-remaining') === '0'))) throw new Oops(429, 'GitHub просит подождать минуту: слишком много файлов сразу.');
+  if (!r.ok) throw new Oops(r.status === 403 || r.status === 404 ? 403 : 502, r.status === 403 || r.status === 404 ? 'GitHub не дал записать файлы. Проверьте доступ к этому репозиторию.' : `GitHub не принял файл (ошибка ${r.status}).`);
+  return { sha: (await r.json()).sha };
+}
+export async function importFiles(env, me, body) {
+  const repo = body.repo, files = Array.isArray(body.files) ? body.files : [];
+  if (!okRepo(repo)) throw new Oops(400, 'Выберите репозиторий.');
+  if (!files.length || files.length > 400) throw new Oops(400, 'Неверная пачка файлов.');
+  for (const f of files) {
+    if (!okPath(f.path) || /^\.github\/workflows\//i.test(f.path)) throw new Oops(400, `Неверный путь файла: ${String(f.path).slice(0, 80)}`);
+    if (!(typeof f.text === 'string' || /^[0-9a-f]{40}$/.test(f.sha || ''))) throw new Oops(400, 'Неверное содержимое файла.');
+  }
+  let h = await head(env, me, repo);
+  if (!h.sha) {
+    const r = await gh(env, me.t, `/repos/${repo}/contents/${FIRST}`, { method: 'PUT', body: { message: 'Новый проект', content: b64u(`# ${repo.split('/')[1]}\n`) } });
+    if (!r.ok) throw new Oops(r.status === 403 ? 403 : 502, 'GitHub не дал записать файлы. Проверьте доступ Coder Verifure к этому репозиторию.');
+    h = await head(env, me, repo);
+  }
+  // Пачки складываются в одно дерево, а версия создаётся одна, в самом конце
+  if (body.tree && (!/^[0-9a-f]{40}$/.test(body.tree) || body.head !== h.sha)) throw new Oops(409, 'Пока шла загрузка, код на GitHub изменился. Загрузите архив ещё раз.');
+  const t = await send(env, me, `/repos/${repo}/git/trees`, 'POST', { base_tree: body.tree || h.sha, tree: files.map(f => ({ path: f.path, mode: '100644', type: 'blob', ...(f.sha ? { sha: f.sha } : { content: f.text }) })) }, 'Загрузка');
+  if (body.last) await commit(env, me, repo, h, t.sha, `Загружен архив ${String(body.name || 'ZIP').replace(/[\u0000-\u001f]/g, '').slice(0, 80)}`);
+  return { head: h.sha, tree: t.sha };
 }
 
 const b64u = t => { let s = ''; for (const b of new TextEncoder().encode(t)) s += String.fromCharCode(b); return btoa(s); };

@@ -7,7 +7,7 @@ const commitOf = (tree, parents, message) => { const h = SH(tree + parents + mes
 const swiftUI = readFileSync(new URL('../example/swift/App/MainApp.swift', import.meta.url), 'utf8');
 refs['broot-ai/dalia'] = commitOf(treeOf({ 'ios/Demo.xcodeproj/project.pbxproj': blob('// старый проект'), 'ios/Demo/DemoApp.swift': blob(swiftUI), 'ios/Demo/ContentView.swift': blob('import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        Foo()\n    }\n}\n'), 'README.md': blob('# Demo') }), [], 'Первая версия');
 let zipKind = 'ipa.zip', ghNow = 'gr0', ghExp = 28800; const ghRefresh = [];
-let file = null, runs = [], polls = 0, scenario = 'ok', dispatchTries = 0, tries = 1; const seen = [];
+let file = null, runs = [], polls = 0, scenario = 'ok', dispatchTries = 0, tries = 1; const seen = [], tg = [], blobTries = [];
 execSync(`rm -rf /tmp/mk && mkdir -p /tmp/mk && cd /tmp/mk && head -c 300000 /dev/urandom > App.ipa && python3 -c "
 from PIL import Image, ImageDraw
 for i,c in enumerate(['#cde','#edc','#ced'],1): im=Image.new('RGB',(1206,2622),c); d=ImageDraw.Draw(im); d.rectangle((90,300,700,380),fill='#234'); [d.rounded_rectangle((60,520+k*250,1146,730+k*250),40,fill='#fff') for k in range(8)]; im.save(f'{i}.png')" && zip -q0 ipa.zip App.ipa && zip -q ipa9.zip App.ipa && echo '{"device":"iPhone 17","ios":"26.5","asked":"","matched":true}' > info.json && echo '[{"ok":true},{"ok":false,"error":"Нет кнопки","shot":"3.png"}]' > flow.json && echo 'кнопка: Нажми меня' > screen.txt && zip -q s.zip 1.png 2.png 3.png info.json flow.json screen.txt && for i in 1 2 3; do python3 -c "from PIL import Image;Image.open('$i.png').resize((506,1100)).save('$i.jpg')"; done && zip -q0 p.zip 1.jpg 2.jpg 3.jpg info.json flow.json screen.txt`);
@@ -23,6 +23,9 @@ http.createServer(async (q, s) => {
   if (p === '/blob') { const f = readFileSync('/tmp/mk/' + u.searchParams.get('f')), r = q.headers.range?.match(/bytes=(\d*)-(\d*)/); if (!r) { s.writeHead(200); return s.end(f); } const st = r[1] ? +r[1] : Math.max(0, f.length - +r[2]), en = r[1] ? Math.min(+r[2], f.length - 1) : f.length - 1; s.writeHead(206, { 'content-range': `bytes ${st}-${en}/${f.length}`, 'content-length': en - st + 1 }); return s.end(f.subarray(st, en + 1)); }
   if (p === '/_zip') { zipKind = u.searchParams.get('f'); return j(1); }
   if (p === '/_seen') return j({ seen, file: file && Buffer.from(file, 'base64').toString().slice(0, 20), runs });
+  // Telegram: запоминаем всё, что бот отправил
+  if (p === '/_tg') return j(tg);
+  if (p.startsWith('/bot')) { const [, , how] = p.split('/'); tg.push({ how, ...(body ? JSON.parse(body) : {}) }); return p.startsWith('/bot111111:') ? j({ ok: true, result: how === 'getMe' ? { username: 'verifure_test_bot' } : true }) : j({ ok: false, error_code: 401 }, 401); }
   if (p === '/users/broot-ai') return j({ type: 'User' });
   if (p === '/login/oauth/authorize') { s.writeHead(302, { location: u.searchParams.get('redirect_uri') + '?code=c&state=' + u.searchParams.get('state') }); return s.end(); }
   if (p === '/login/oauth/access_token') { const d = JSON.parse(body); if (d.grant_type === 'refresh_token') { ghRefresh.push(d.refresh_token); if (d.refresh_token !== ghNow) return j({ error: 'bad_refresh_token' }); ghNow = 'gr' + ghRefresh.length; return j({ access_token: 'tok', expires_in: 28800, refresh_token: ghNow }); } ghNow = 'gr0'; return j({ access_token: 'tok', expires_in: ghExp, refresh_token: ghNow }); }
@@ -39,7 +42,8 @@ http.createServer(async (q, s) => {
     if (p === '/repos/broot-ai/_edit') return;
     if (at === 'git/ref/heads/main') return refs[R] ? j({ object: { sha: refs[R] } }) : j({}, 409);
     if (at.startsWith('git/trees/') ) { const id = at.slice(10), c = commits[id === 'main' ? refs[R] : id]; return c ? j({ tree: asTree(trees[c.tree]), truncated: false }) : j({}, 404); }
-    if (at === 'git/trees') { const m = { ...trees[commits[D.base_tree].tree] }; for (const f of D.tree) { if (f.content === undefined) delete m[f.path]; else m[f.path] = blob(f.content); } return j({ sha: treeOf(m) }, 201); }
+    if (at === 'git/blobs') { blobTries.push(q.headers['content-length'] ?? 'поток'); return j({ sha: blob(Buffer.from(D.content, 'base64').toString('latin1')) }, 201); }
+    if (at === 'git/trees') { const m = { ...trees[commits[D.base_tree]?.tree ?? D.base_tree] }; for (const f of D.tree) { if (f.sha) m[f.path] = f.sha; else if (f.content === undefined) delete m[f.path]; else m[f.path] = blob(f.content); } return j({ sha: treeOf(m) }, 201); }
     if (at.startsWith('git/blobs/')) { const t = blobs[at.slice(10)]; return j({ size: t.length, content: Buffer.from(t).toString('base64') }); }
     if (at === 'git/commits') return j({ sha: commitOf(D.tree, D.parents, D.message) }, 201);
     if (at.startsWith('git/commits/')) { const c = commits[at.slice(12)]; return j({ tree: { sha: c.tree }, message: c.message }); }

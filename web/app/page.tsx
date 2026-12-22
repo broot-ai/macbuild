@@ -2,12 +2,13 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Archive, BookOpen, ChevronRight, Ellipsis, FolderGit2, Pencil, Play, Plus, Send, Smartphone, Trash2 } from 'lucide-react';
+import { Archive, BookOpen, Ellipsis, Pencil, Play, Plus, Send, Smartphone, Trash2 } from 'lucide-react';
 import { api, ago, MODE, STATUS, type Project } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { Ask, Btn, Input, LinkBtn, Modal, Page, Problem, Skeleton, Mark, TG, useLoad, useToast } from '@/components/ui';
 import { ProjectForm } from '@/components/project';
 import { Phone } from '@/components/phone';
+import { Path } from '@/components/path';
 
 const LOOP: [string, string][] = [['Откройте код из GitHub', 'Swift или сайт. Если кода ещё нет, добавим стартовое приложение.'], ['Нажмите «Запустить»', 'Настоящий Mac соберёт проект и откроет его на iPhone. Вы увидите видео и снимки экрана.'], ['Подключите своего ИИ-агента', 'Claude, ChatGPT, Cursor и другие сами правят код, запускают его и смотрят на снимки экрана.'], ['Или отдайте ошибку вручную', 'Соберём для ChatGPT или Claude точную задачу: ошибка, строка, нужные файлы.'], ['Вставьте ответ', 'Код сам встанет в нужные файлы. Если ИИ прислал обрывок, предупредим до того, как он сломает проект.'], ['Поставьте на свой iPhone', 'Приложение подписывается вашим бесплатным Apple ID. На iOS 27 можно обойтись без компьютера.'], ['Стало хуже? Верните версию', 'Каждое сохранение можно откатить одним нажатием.']];
 function Guest() {
@@ -41,9 +42,9 @@ export default function Home() {
   if (error) return <Problem error={error} retry={reload} />;
   if (!data) return <Skeleton n={4} h={68} />;
   const list = data.filter(p => p.archived === old && `${p.name} ${p.repo}`.toLowerCase().includes(q.toLowerCase())), arch = data.filter(p => p.archived).length;
-  return <Page title={old ? 'Архив' : 'Проекты'} actions={<>{(arch > 0 || old) && <Btn kind="ghost" onClick={() => setOld(!old)}>{old ? 'К проектам' : `Архив (${arch})`}</Btn>}<Btn kind="main" icon={Plus} onClick={() => setMake(true)}>Новый проект</Btn></>}>
+  return <Page title={old ? 'Архив' : 'Проекты'} actions={<>{(arch > 0 || old) && <Btn kind="ghost" onClick={() => setOld(!old)}>{old ? 'К проектам' : `Архив (${arch})`}</Btn>}{!!data.length && <Btn kind="main" icon={Plus} onClick={() => setMake(true)}>Новый проект</Btn>}</>}>
+    {!old && <Path list={data.filter(p => !p.archived)} make={() => setMake(true)} />}
     {data.length > 6 && <Input type="search" aria-label="Найти проект" placeholder="Найти проект" value={q} onChange={e => setQ(e.target.value)} className="sm:max-w-xs" />}
-    {list.length ? <ul className="card rows overflow-hidden">{list.map(p => <Card key={p.id} p={p} reload={reload} />)}</ul> : data.length ? <p className="text-dim">Здесь пусто.</p> : <div className="card p-6 md:p-8 grid gap-3 justify-items-start"><FolderGit2 size={24} className="text-lime" /><h2 className="!text-lg">Откройте первый проект</h2><p className="text-dim max-w-[56ch]">Выберите репозиторий с кодом. Если кода ещё нет, подойдёт пустой: мы добавим рабочее приложение, и вы сразу увидите его на iPhone.</p><Btn kind="main" icon={Plus} onClick={() => setMake(true)}>Новый проект</Btn></div>}
-    <Link href="/guide/" className="card p-4 flex items-center gap-3.5 hover:bg-card2 transition-colors"><BookOpen size={22} aria-hidden className="text-lime shrink-0" /><span className="min-w-0"><span className="block font-semibold">Инструкции</span><span className="block text-dim text-[14.5px]">Репозиторий, файлы, IPA: куда нажимать</span></span><ChevronRight size={18} aria-hidden className="ml-auto text-line2 shrink-0" /></Link>
+    {list.length ? <ul className="card rows overflow-hidden">{list.map(p => <Card key={p.id} p={p} reload={reload} />)}</ul> : data.length ? <p className="text-dim">Здесь пусто.</p> : null}
     {make && <ProjectForm close={() => { setMake(false); if (params.size) router.replace('/'); }} done={id => router.push(`/studio/?p=${id}`)} />}</Page>;
 }

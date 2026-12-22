@@ -1,8 +1,10 @@
 import WORKFLOW from './vibemac.yml';
 import { Oops, unb64, okRepo, api, web, gh, ghJson } from './github.js';
-import { head, listFiles, readFile, saveFiles, versions, restore, starter, findIssues } from './code.js';
+import { head, listFiles, readFile, saveFiles, versions, restore, starter, importBlob, importFiles, findIssues } from './code.js';
 import { AGENT_SQL, metadata, register, authorize, finish, token, revoke } from './agents.js';
 import { mcp } from './mcp.js';
+import { TG_SQL, tgState, setBot, linkUser, hook, watch, tick, forget } from './telegram.js';
+import { blocker } from '../web/lib/check.js';
 import { explain, splitLog } from '../web/lib/errors.js';
 
 const FILE = '.github/workflows/vibemac.yml';
@@ -26,7 +28,7 @@ const b64 = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b);
 let ready;
 async function init(db) {
   ready ??= db.batch([
-    AGENT_SQL,
+    AGENT_SQL, ...TG_SQL,
     `CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, login TEXT, avatar TEXT, first INTEGER, last INTEGER, blocked INTEGER DEFAULT 0)`,
     `CREATE TABLE IF NOT EXISTS builds (id TEXT PRIMARY KEY, user_id INTEGER, project_id TEXT, settings TEXT, repo TEXT, private INTEGER, name TEXT, mode TEXT, run_id INTEGER, status TEXT, error TEXT, created INTEGER, finished INTEGER)`,
@@ -66,6 +68,17 @@ async function open(db, purpose, req) {
     return d.exp > Date.now() ? d : null;
   } catch { return null; }
 }
+// То же шифрование, но не для cookie: ссылки на установку, ключ бота, временный доступ для слежения за сборкой
+const urlSafe = u8 => b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+async function pack(db, purpose, data) {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(purpose) }, await key(db), new TextEncoder().encode(JSON.stringify(data))));
+  const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12); return urlSafe(all);
+}
+async function unpack(db, purpose, s) {
+  const raw = unb64(s.replace(/-/g, '+').replace(/_/g, '/'));
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12), additionalData: new TextEncoder().encode(purpose) }, await key(db), raw.slice(12))));
+}
+const K = { pack, unpack, rand };
 const drop = purpose => `__Host-${purpose}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 
 // ---------- GitHub ----------
@@ -247,11 +260,18 @@ async function startBuild(env, me, body) {
   const repo = await ghJson(env, me.t, `/repos/${f.repo}`, 'Репозиторий');
   if (!repo.permissions?.push) throw new Oops(403, 'У вас нет права менять этот репозиторий.');
   const branch = repo.default_branch;
+  // Явные ошибки видны сразу, ждать ради них Mac не нужно
+  if (f.mode !== 'url') {
+    const t = await gh(env, me.t, `/repos/${f.repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`), d = t.ok ? await t.json() : null;
+    const why = d ? !d.truncated && blocker(d.tree.filter(x => x.type === 'blob').map(x => x.path), f) : (t.status === 404 || t.status === 409) && blocker([], { ...f, root: '' });
+    if (why) throw new Oops(400, why);
+  }
   const id = rand(5);
   const put = await env.DB.prepare(`INSERT INTO builds (id,user_id,project_id,settings,repo,private,name,mode,status,created,agent) SELECT ?,?,?,?,?,?,?,?,'queued',?,? WHERE NOT EXISTS (SELECT 1 FROM builds WHERE project_id=? AND status IN ('queued','running'))`)
     .bind(id, me.id, p.id, JSON.stringify({ scheme: f.scheme, configuration: f.configuration, sim: f.sim, flow: f.flow }), repo.full_name, repo.private ? 1 : 0, f.name, f.mode, Date.now(), me.agent ?? null, p.id).run();
   if (!put.meta.changes) return { id: (await env.DB.prepare("SELECT id FROM builds WHERE project_id=? AND status IN ('queued','running') LIMIT 1").bind(p.id).first())?.id ?? id, same: true };
   try { await dispatch(env, me, repo, branch, id, f); } catch (e) { await env.DB.prepare('DELETE FROM builds WHERE id=?').bind(id).run(); throw e; }
+  await watch(env, K, me, id).catch(e => console.error('watch', e.message));
   return { id };
 }
 async function dispatch(env, me, repo, branch, id, f) {
@@ -370,18 +390,15 @@ async function file(env, me, id, name) {
 
 // ---------- установка на iPhone ----------
 // Временная ссылка: внутри неё зашифрован доступ, поэтому AltStore, SideStore и siboot могут скачать IPA без входа
-const urlSafe = u8 => b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 async function installLink(env, me, id, origin) {
   const b = await myBuild(env, me, id);
   if (b.status !== 'success' && !(b.status === 'running' && (await buildState(env, me, id)).files?.ipa)) throw new Oops(409, 'Файл ещё не готов. Дождитесь шага «Сохраняем IPA».');
-  const until = Date.now() + 20 * 6e4, iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('install') }, await key(env.DB), new TextEncoder().encode(JSON.stringify({ t: me.t, u: me.id, b: id, exp: until }))));
-  const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
-  return { url: `${origin}/i/${urlSafe(all)}/app.ipa`, until };
+  const until = Date.now() + 20 * 6e4;
+  return { url: `${origin}/i/${await pack(env.DB, 'install', { t: me.t, u: me.id, b: id, exp: until })}/app.ipa`, until };
 }
 async function serveIpa(env, sealed, req) {
   let d;
-  try { const raw = unb64(sealed.replace(/-/g, '+').replace(/_/g, '/')); d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12), additionalData: new TextEncoder().encode('install') }, await key(env.DB), raw.slice(12)))); } catch { throw new Oops(404, 'Неверная ссылка.'); }
+  try { d = await unpack(env.DB, 'install', sealed); } catch { throw new Oops(404, 'Неверная ссылка.'); }
   if (d.exp < Date.now()) throw new Oops(410, 'Ссылка устарела. Нажмите «Установить на iPhone» ещё раз.');
   if ((await env.DB.prepare('SELECT blocked FROM users WHERE id=?').bind(d.u).first())?.blocked) throw new Oops(403, 'Доступ закрыт.');
   const me = { t: d.t, id: d.u }, b = await myBuild(env, me, d.b);
@@ -502,6 +519,7 @@ async function route(req, env) {
   if (p === '/setup/done') return setupDone(env, url, req);
   if (p === '/login') return login(env, url);
   if (p === '/auth/callback') return callback(env, url, req);
+  if (p === '/api/tg' && post) return json(await hook(env, K, req));
   if (post && req.headers.get('origin') !== url.origin) throw new Oops(403, 'Запрос с чужого сайта.');
   if (p === '/api/logout' && post) return json({ ok: true }, 200, { 'set-cookie': drop('me') });
 
@@ -510,12 +528,14 @@ async function route(req, env) {
   if (p === '/api/me') {
     if (!me) return json({ ready: !!app, user: null });
     const isAdmin = (await getConf(env.DB, 'admin')) === String(me.id);
-    return json({ ready: !!app, user: { login: me.login, avatar: me.avatar, admin: isAdmin }, install: `${web(env)}/apps/${JSON.parse(app).slug}/installations/new` });
+    return json({ ready: !!app, user: { login: me.login, avatar: me.avatar, admin: isAdmin }, tg: await tgState(env, me.id), install: `${web(env)}/apps/${JSON.parse(app).slug}/installations/new` });
   }
   if (p === '/api/cloud') return json(await cloud(), 200, { 'cache-control': 'public, max-age=60' });
   if (!me) throw new Oops(401, 'Войдите через GitHub.');
   if ((await env.DB.prepare('SELECT blocked FROM users WHERE id=?').bind(me.id).first())?.blocked) throw new Oops(403, 'Доступ к сервису закрыт владельцем.');
 
+  // Картинки и другие файлы из ZIP идут на GitHub насквозь, сервер их не разбирает
+  if (p === '/api/code/blob' && post) return json(await importBlob(env, me, url.searchParams.get('repo'), req));
   const body = post ? await req.json().catch(() => ({})) : null;
   if (p === '/api/aasa') return json(await aasa(url.searchParams.get('host')));
   if (p === '/api/detect') return json(await detect(env, me, url.searchParams.get('repo')));
@@ -525,6 +545,9 @@ async function route(req, env) {
     return json({ ok: true });
   }
   if (p === '/api/starter' && post) return json(await starter(env, me, body));
+  if (p === '/api/code/import' && post) return json(await importFiles(env, me, body));
+  if (p === '/api/telegram/link' && post) return json(await linkUser(env, K, me.id));
+  if (p === '/api/telegram/off' && post) { await forget(env, me.id); return json({ ok: true }); }
   if (p.startsWith('/api/code/')) {
     const pr = await env.DB.prepare('SELECT repo FROM projects WHERE id=? AND user_id=?').bind(String(post ? body.project : url.searchParams.get('project')), me.id).first();
     if (!pr) throw new Oops(404, 'Проект не найден.');
@@ -540,7 +563,7 @@ async function route(req, env) {
   if (p === '/api/storage') return json(await storage(env, me));
   if (p === '/api/storage/delete' && post) return json(await dropFile(env, me, body));
   if (p === '/api/account/delete' && post) {
-    await env.DB.batch(['builds', 'projects', 'agents'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id=?`).bind(me.id)));
+    await env.DB.batch(['builds', 'projects', 'agents', 'tg', 'watch', 'remind'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id=?`).bind(me.id)));
     if ((await getConf(env.DB, 'admin')) !== String(me.id)) await env.DB.prepare('DELETE FROM users WHERE id=? AND blocked=0').bind(me.id).run();
     return json({ ok: true }, 200, { 'set-cookie': drop('me') });
   }
@@ -558,6 +581,7 @@ async function route(req, env) {
   if (p.startsWith('/api/admin')) {
     if ((await getConf(env.DB, 'admin')) !== String(me.id)) throw new Oops(403, 'Только для владельца.');
     if (p === '/api/admin') return json(await admin(env));
+    if (p === '/api/admin/telegram' && post) return json(await setBot(env, K, url.origin, body));
     if (p === '/api/admin/block' && post) {
       const b = body;
       if (b.id === me.id) throw new Oops(400, 'Себя закрыть нельзя.');
@@ -569,6 +593,7 @@ async function route(req, env) {
 }
 
 export default {
+  async scheduled(_, env, ctx) { ctx.waitUntil(init(env.DB).then(() => tick(env, K, buildState)).catch(e => console.error(e.stack || e))); },
   async fetch(req, env) {
     try { return await route(req, env); } catch (e) {
       const status = e instanceof Oops ? e.status : 500;

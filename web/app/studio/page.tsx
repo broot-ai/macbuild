@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { Check, Code2, Download, FolderTree, History, Loader2, Play, Save, Settings2, Smartphone, Sparkles, ListChecks, Square, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { api, ApiError, ago, downloadIpa, loadShots, save, type Build, type BuildFull, type Code, type Issue, type Project, type Shots, type Sim, type Step } from '@/lib/api';
 import type { Change } from '@/lib/ai';
+import { minIos } from '@/lib/check';
 import { useMe } from '@/lib/me';
 import { Btn, LinkBtn, Modal, Pic, Problem, Skeleton, useLoad, useToast, useUrl, cx } from '@/components/ui';
 import { NeedLogin, SimFields } from '@/components/project';
@@ -55,6 +56,10 @@ function Work({ p }: { p: Project }) {
     const pb = code.data.files.find(f => /\.pbxproj$/.test(f.path)); if (p.mode === 'xcode' && pb?.text && !code.data.files.some(f => /(^|\/)project\.yml$/.test(f.path))) load(pb.path).then(x => setFixed(!x.includes('PBXFileSystemSynchronizedRootGroup')), () => {});
   }, [code.data]); // eslint-disable-line
 
+  // С какой iOS приложение запустится: лучше узнать до сборки, а не после неё
+  const [ios, setIos] = useState<string | null>(null);
+  useEffect(() => { if (p.mode !== 'xcode' || !code.data) return; const f = code.data.files.find(x => /(^|\/)project\.yml$/.test(x.path)) ?? code.data.files.find(x => /\.pbxproj$/.test(x.path)); if (f?.text) load(f.path).then(t => setIos(minIos(t)), () => {}); }, [code.data]); // eslint-disable-line
+
   useEffect(() => { api<Build[]>('/builds').then(l => { const x = l.find(y => y.project === p.id); if (x) setBid(x.id); }, () => {}); }, [p.id]);
   useEffect(() => {
     if (!bid) return; let on = true, t: ReturnType<typeof setTimeout>;
@@ -83,7 +88,7 @@ function Work({ p }: { p: Project }) {
   const why = b?.status === 'failure' ? b.why : undefined;
 
   if (code.error && !code.data) return <div className="p-4"><Problem error={code.error} retry={code.reload} /></div>;
-  const treeBox = code.data ? <Files files={files} open={open} drafts={new Set(Object.keys(drafts))} bad={new Set(issues.filter(i => i.level === 'error').map(i => i.path))} fixed={fixed} pick={x => pick(x)} make={(path, t) => { keep({ ...ref.current.drafts, [path]: { text: t, was: null } }); setTree(false); setErr(undefined); setOpen(path); setView('code'); }} /> : <div className="p-3"><Skeleton n={8} h={20} /></div>;
+  const treeBox = code.data ? <Files repo={p.repo} zipped={() => { setTree(false); setOpen(''); setErr(undefined); code.reload(); setTick(x => x + 1); setStale(true); toast('Архив загружен'); }} files={files} open={open} drafts={new Set(Object.keys(drafts))} bad={new Set(issues.filter(i => i.level === 'error').map(i => i.path))} fixed={fixed} pick={x => pick(x)} make={(path, t) => { keep({ ...ref.current.drafts, [path]: { text: t, was: null } }); setTree(false); setErr(undefined); setOpen(path); setView('code'); }} /> : <div className="p-3"><Skeleton n={8} h={20} /></div>;
   const aiBox = code.data ? <Ai name={p.name} mode={p.mode} files={files} open={open} issues={issues} fixed={fixed} load={load} apply={apply} /> : <Skeleton />;
   const versionBox = <Versions project={p.id} tick={tick} done={() => { keep({}); setOpen(''); code.reload(); setTick(x => x + 1); setStale(true); }} />;
   const issueBox = <Issues list={issues} pick={i => files.some(f => f.path === i.path) ? pick(i.path, i.line) : toast('Этого файла нет в репозитории: ошибка в библиотеке.', true)} ask={ask} title={why?.title} text={why?.text} log={b?.log} />;
@@ -95,6 +100,7 @@ function Work({ p }: { p: Project }) {
   const controls = <div className="grid gap-3 justify-items-center content-center w-full">{frameTabs}{b?.files?.ipa && <Btn kind="main" icon={Smartphone} onClick={() => setInst(true)}>Установить на iPhone</Btn>}
     {shots?.info && <p className="text-dim text-[13px] text-center">{shots.info.device}, iOS {shots.info.ios}{b?.agent ? `, запустил ${b.agent}` : ''}</p>}
     <div className="flex flex-wrap justify-center gap-2"><Btn icon={Settings2} onClick={() => setSimOpen(true)}>iPhone</Btn><Btn icon={ListChecks} onClick={() => setFlowEdit(flow)}>Сценарий{flow.length ? ` (${flow.length})` : ''}</Btn>{b?.files?.ipa && <Btn icon={Download} busy={busy === 'ipa'} onClick={() => act('ipa', () => downloadIpa(b.id, b.name))}>IPA</Btn>}{shots && !!shots.images.length && <LinkBtn href={`/screenshots/?build=${b!.id}`}>App Store</LinkBtn>}</div>
+    {ios && <p className={cx('text-[13px] text-center', +ios >= 26 ? 'text-warn' : 'text-dim')}>Приложению нужна iOS {ios} или новее</p>}
     {shots?.info?.crashed && <div role="alert" className="card alarm p-3 w-full"><p className="text-bad font-medium">Приложение само закрылось после запуска</p>{shots.crash && <div className="flex flex-wrap gap-2 mt-2"><Btn onClick={() => save(shots.crash!, 'crash.ips')}>Скачать отчёт</Btn><LinkBtn href="/toolkit/?tool=crash">Разобрать причину</LinkBtn></div>}</div>}
     {shots?.info?.flowFailed && <p className="text-warn text-center">Сценарий не удалось выполнить. Снимки сделаны сразу после запуска.</p>}
     {shots?.flow && !!b?.flow?.length && <FlowReport flow={b.flow} result={shots.flow} screen={shots.screen} pick={shotTo} />}</div>;

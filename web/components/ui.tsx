@@ -21,7 +21,7 @@ export const Label = ({ label, hint, children }: { label: string; hint?: string;
 export const Input = (p: InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={cx('field', p.className)} />;
 export const Select = (p: SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={cx('field', p.className)} />;
 export const Toggle = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) => (
-  <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)} className="flex items-center justify-between gap-3 min-h-10 text-left"><span>{label}</span><span className={cx('w-10 h-6 rounded-full p-0.5 transition-colors shrink-0', on ? 'bg-lime' : 'bg-line2')}><span className={cx('block size-5 rounded-full transition-transform', on ? 'translate-x-4 bg-dark' : 'bg-dim')} /></span></button>);
+  <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)} className="w-full flex items-center justify-between gap-3 min-h-10 text-left"><span>{label}</span><span className={cx('w-10 h-6 rounded-full p-0.5 transition-colors shrink-0', on ? 'bg-lime' : 'bg-line2')}><span className={cx('block size-5 rounded-full transition-transform', on ? 'translate-x-4 bg-dark' : 'bg-dim')} /></span></button>);
 export const Tabs = <T extends string>({ items, value, set }: { items: [T, string][]; value: T; set: (v: T) => void }) => (
   <div role="tablist" className="flex gap-1 overflow-x-auto [scrollbar-width:none] rounded-[14px] bg-card border border-line p-1 max-w-full w-fit">{items.map(([k, t]) => <button key={k} role="tab" aria-selected={k === value} onClick={() => set(k)} className={cx('px-3.5 min-h-10 rounded-[10px] font-medium whitespace-nowrap transition-colors', k === value ? 'bg-card2 text-ink' : 'text-dim hover:text-ink')}>{t}</button>)}</div>);
 export type Dot = Status | 'wait' | 'done' | 'skip';
@@ -65,7 +65,7 @@ export const useToast = () => useContext(Toasts);
 export function ToastBox({ children }: { children: ReactNode }) {
   const [list, setList] = useState<{ id: number; t: string; bad?: boolean }[]>([]);
   const push = useCallback((t: string, bad?: boolean) => { const id = Math.random(); setList(l => [...l.slice(-2), { id, t, bad }]); setTimeout(() => setList(l => l.filter(x => x.id !== id)), bad ? 7000 : 3500); }, []);
-  return <Toasts.Provider value={push}>{children}<div role="status" className="fixed z-50 bottom-26 md:bottom-4 right-4 left-4 sm:left-auto grid gap-2 sm:w-80">{list.map(x => <div key={x.id} className={cx('enter card bg-card2 shadow-2xl px-4 py-3 font-medium', x.bad && 'alarm')}>{x.t}</div>)}</div></Toasts.Provider>;
+  return <Toasts.Provider value={push}>{children}<div role="status" className="fixed z-50 bottom-24 md:bottom-4 right-4 left-4 sm:left-auto grid gap-2 sm:w-80">{list.map(x => <div key={x.id} className={cx('enter card bg-card2 shadow-2xl px-4 py-3 font-medium', x.bad && 'alarm')}>{x.t}</div>)}</div></Toasts.Provider>;
 }
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T>(), [error, setError] = useState<unknown>(), [n, setN] = useState(0), last = useRef(fn); last.current = fn;

@@ -13,7 +13,7 @@ with sync_playwright() as p:
     g.goto(B); g.wait_for_selector('h1'); shot('guest-d')
     g.goto(B+'/setup'); st=g.get_attribute('form','action').split('state=')[1]; g.goto(f'{B}/setup/done?code=x&state={st}'); g.wait_for_selector('text=Откройте первый проект')
     # старт с нуля
-    g.click('button:has-text("Новый проект") >> nth=0'); g.wait_for_selector('dialog select'); g.select_option('dialog select >> nth=0','broot-ai/new-app'); g.wait_for_selector('text=Начнём с чистого'); g.fill('dialog input >> nth=0','Мой "трекер"'); shot('form'); g.click('text=Создать приложение'); g.wait_for_selector('.cm-content'); print('старт:',list(get('/_repo?r=new-app'))); print(get('/_repo?r=new-app')['project.yml'][250:420])
+    g.click('button:has-text("Новый проект") >> nth=0'); g.wait_for_selector('dialog select'); g.select_option('dialog select >> nth=0','broot-ai/new-app'); g.wait_for_selector('text=Чистое приложение'); g.fill('dialog input >> nth=0','Мой "трекер"'); shot('form'); g.click('text=Создать приложение'); g.wait_for_selector('.cm-content'); print('старт:',list(get('/_repo?r=new-app'))); print(get('/_repo?r=new-app')['project.yml'][250:420])
     # существующий проект
     g.goto(B); g.click('button:has-text("Новый проект")'); g.wait_for_selector('dialog select'); g.select_option('dialog select >> nth=0','broot-ai/dalia'); g.wait_for_selector('text=Нашли проект Xcode'); g.click('text=Открыть в студии'); g.wait_for_selector('.cm-content >> text=ContentView'); shot('empty-d'); url=g.url
     # правка и черновик переживает перезагрузку

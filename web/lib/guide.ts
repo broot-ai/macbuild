@@ -12,7 +12,7 @@ export const GUIDE: [string, Topic[]][] = [
   ['Файлы и код', [
     { id: 'files', title: 'Какие файлы нужны', hint: 'Из чего состоит приложение' },
     { id: 'new', title: 'Создать файл или папку', hint: 'В студии и на GitHub' },
-    { id: 'upload', title: 'Загрузить готовый код', hint: 'С iPhone или компьютера, что делать с ZIP' },
+    { id: 'upload', title: 'Загрузить готовый код', hint: 'ZIP или отдельные файлы' },
     { id: 'edit', title: 'Изменить и удалить файл', hint: 'И как не потерять правки' },
     { id: 'ai', title: 'Писать код с ИИ', hint: 'ChatGPT, Claude и другие' },
     { id: 'name', title: 'Название и иконка', hint: 'Что видно на экране «Домой»' },
