@@ -9,8 +9,11 @@ export async function api<T = any>(path: string, body?: unknown): Promise<T> {
 }
 export type Status = 'queued' | 'running' | 'success' | 'failure' | 'cancelled';
 export type Sim = { device?: string; time?: string; battery?: string; net?: string; place?: string; dark?: boolean; bigText?: boolean };
-export type Project = { id: string; repo: string; name: string; mode: 'xcode' | 'repo' | 'url'; url: string; root: string; bundle: string; scheme: string; configuration: string; sim: Sim; archived: boolean; created: number; updated: number; last: { id: string; status: Status; created: number } | null };
-export type Build = { id: string; project: string; repo: string; name: string; mode: string; status: Status; error: string | null; created: number; finished: number | null; scheme?: string; configuration?: string; sim?: Sim };
+export type Step = { tap?: string; type?: string; see?: string; gone?: string; swipe?: 'up' | 'down' | 'left' | 'right'; wait?: number; back?: boolean; shot?: boolean };
+export type FlowResult = { ok: boolean; error?: string; shot?: string; end?: boolean };
+export type Agent = { id: string; name: string; host: string; mode: 'read' | 'write'; created: number; used: number; calls: number };
+export type Project = { id: string; repo: string; name: string; mode: 'xcode' | 'repo' | 'url'; url: string; root: string; bundle: string; scheme: string; configuration: string; sim: Sim; flow?: Step[]; archived: boolean; created: number; updated: number; last: { id: string; status: Status; created: number } | null };
+export type Build = { id: string; project: string; repo: string; name: string; mode: string; status: Status; error: string | null; created: number; finished: number | null; scheme?: string; configuration?: string; sim?: Sim; flow?: Step[]; agent?: string | null };
 export type Issue = { path: string; line: number; col: number; level: 'error' | 'warning'; text: string };
 export type BuildFull = Build & { steps: { name: string; status: string; result: string | null }[]; started?: string; link?: string; files?: Record<string, number>; why?: { code: string; title: string; text: string }; log?: string; issues?: Issue[] };
 export const STATUS: Record<Status, string> = { queued: 'В очереди', running: 'Собирается', success: 'Готово', failure: 'Ошибка', cancelled: 'Остановлена' };
@@ -28,12 +31,12 @@ export async function artifact(id: string, kind: 'ipa' | 'screens') {
   return readZip(await r.blob());
 }
 export async function downloadIpa(id: string, name: string) { const e = (await artifact(id, 'ipa')).find(x => x.name.endsWith('.ipa')); if (!e) throw new Error('В архиве нет IPA.'); save(new Blob([await e.data()]), `${name}.ipa`); }
-export type Shots = { images: { name: string; blob: Blob }[]; video: Blob | null; crash: Blob | null; info: { device: string; ios: string; matched: boolean; asked: string; crashed?: boolean } | null };
+export type Shots = { images: { name: string; blob: Blob }[]; video: Blob | null; crash: Blob | null; info: { device: string; ios: string; matched: boolean; asked: string; crashed?: boolean; flowFailed?: boolean } | null; flow: FlowResult[] | null; screen: string };
 export async function loadShots(id: string): Promise<Shots> {
   const z = await artifact(id, 'screens'), get = async (n: string, type: string) => { const e = z.find(x => x.name === n); return e ? new Blob([await e.data()], { type }) : null; };
-  const images = await Promise.all(z.filter(e => /^\d+\.png$/.test(e.name)).sort((a, b) => a.name.localeCompare(b.name)).map(async e => ({ name: e.name, blob: new Blob([await e.data()], { type: 'image/png' }) })));
-  const info = await get('info.json', 'application/json');
-  return { images, video: await get('video.mp4', 'video/mp4'), crash: await get('crash.ips', 'text/plain'), info: info ? JSON.parse(await info.text()) : null };
+  const images = await Promise.all(z.filter(e => /^\d+\.png$/.test(e.name)).sort((a, b) => parseInt(a.name) - parseInt(b.name)).map(async e => ({ name: e.name, blob: new Blob([await e.data()], { type: 'image/png' }) })));
+  const info = await get('info.json', 'application/json'), flow = await get('flow.json', 'application/json'), screen = await get('screen.txt', 'text/plain');
+  return { images, video: await get('video.mp4', 'video/mp4'), crash: await get('crash.ips', 'text/plain'), info: info ? JSON.parse(await info.text()) : null, flow: flow ? JSON.parse(await flow.text()) : null, screen: screen ? await screen.text() : '' };
 }
 export type CodeFile = { path: string; sha: string; size: number; text: boolean };
 export type Code = { branch: string; head: string | null; cut: boolean; files: CodeFile[] };

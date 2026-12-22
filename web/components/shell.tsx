@@ -2,13 +2,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Hammer, PackageSearch, Image as Img, Wrench, FolderGit2, HardDrive, Settings, ShieldUser, Search, Bell, Menu, X, ChevronRight, type LucideIcon } from 'lucide-react';
+import { Bot, Hammer, PackageSearch, Image as Img, Wrench, FolderGit2, HardDrive, Settings, ShieldUser, Search, Bell, Menu, X, ChevronRight, type LucideIcon } from 'lucide-react';
 import { api, ago, STATUS, type Build, type Project } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { TOOLS } from '@/lib/tools';
 import { cx, LinkBtn } from './ui';
 
-const NAV: [string, string, LucideIcon][] = [['/', 'Проекты', FolderGit2], ['/builds', 'Запуски', Hammer], ['/ipa', 'Проверка IPA', PackageSearch], ['/screenshots', 'Скриншоты', Img], ['/toolkit', 'Инструменты', Wrench], ['/storage', 'Файлы', HardDrive], ['/settings', 'Настройки', Settings]];
+const NAV: [string, string, LucideIcon][] = [['/', 'Проекты', FolderGit2], ['/builds', 'Запуски', Hammer], ['/agents', 'ИИ-агенты', Bot], ['/ipa', 'Проверка IPA', PackageSearch], ['/screenshots', 'Скриншоты', Img], ['/toolkit', 'Инструменты', Wrench], ['/storage', 'Файлы', HardDrive], ['/settings', 'Настройки', Settings]];
 
 function Palette({ close }: { close: () => void }) {
   const [q, setQ] = useState(''), [data, setData] = useState<{ p: Project[]; b: Build[] }>({ p: [], b: [] }), [at, setAt] = useState(0), me = useMe(), router = useRouter(), ref = useRef<HTMLDialogElement>(null);

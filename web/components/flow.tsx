@@ -1,0 +1,21 @@
+'use client';
+import { useState } from 'react';
+import { ArrowDown, ArrowUp, Check, Plus, Trash2, X } from 'lucide-react';
+import type { FlowResult, Step } from '@/lib/api';
+import { Btn, Input, Select, cx } from './ui';
+const KIND: [keyof Step, string, string][] = [['tap', 'Нажать', 'Текст на кнопке'], ['type', 'Напечатать', 'Что ввести'], ['see', 'Проверить, что есть', 'Текст на экране'], ['gone', 'Проверить, что исчезло', 'Текст на экране'], ['swipe', 'Провести пальцем', ''], ['wait', 'Подождать, секунд', '2'], ['back', 'Вернуться назад', ''], ['shot', 'Снять экран', '']];
+const kindOf = (s: Step) => (Object.keys(s)[0] as keyof Step) ?? 'tap', SIDE: Record<string, string> = { up: 'вверх', down: 'вниз', left: 'влево', right: 'вправо' };
+export const stepText = (s: Step) => { const k = kindOf(s), v = s[k]; return `${KIND.find(x => x[0] === k)?.[1]}${k === 'back' || k === 'shot' ? '' : k === 'swipe' ? ` ${SIDE[String(v)]}` : `: ${v}`}`; };
+export function FlowEditor({ flow, set }: { flow: Step[]; set: (f: Step[]) => void }) {
+  const up = (i: number, s: Step) => set(flow.map((x, k) => (k === i ? s : x))), move = (i: number, d: number) => { const f = [...flow], [x] = f.splice(i, 1); f.splice(i + d, 0, x); set(f); };
+  const start = (k: keyof Step): Step => ({ [k]: k === 'swipe' ? 'up' : k === 'wait' ? 2 : k === 'back' || k === 'shot' ? true : '' });
+  return <div className="grid gap-3"><ol className="grid gap-2">{flow.map((s, i) => { const k = kindOf(s), hint = KIND.find(x => x[0] === k)![2]; return <li key={i} className="grid grid-cols-[1fr_auto] gap-2 border-b border-line pb-2"><div className="grid gap-2 sm:grid-cols-2 min-w-0"><Select aria-label={`Шаг ${i + 1}`} value={k} onChange={e => up(i, start(e.target.value as keyof Step))}>{KIND.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</Select>
+    {k === 'swipe' ? <Select aria-label="Направление" value={s.swipe} onChange={e => up(i, { swipe: e.target.value as Step['swipe'] })}>{Object.entries(SIDE).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</Select> : k === 'wait' ? <Input aria-label="Секунды" type="number" min={0} max={15} value={s.wait} onChange={e => up(i, { wait: +e.target.value })} /> : hint && <Input aria-label={hint} placeholder={hint} value={String(s[k] ?? '')} onChange={e => up(i, { [k]: e.target.value })} />}</div>
+    <div className="flex items-start"><button type="button" aria-label="Выше" disabled={!i} onClick={() => move(i, -1)} className="p-2.5 text-dim disabled:opacity-30"><ArrowUp size={16} /></button><button type="button" aria-label="Ниже" disabled={i === flow.length - 1} onClick={() => move(i, 1)} className="p-2.5 text-dim disabled:opacity-30"><ArrowDown size={16} /></button><button type="button" aria-label="Удалить шаг" onClick={() => set(flow.filter((_, x) => x !== i))} className="p-2.5 text-dim hover:text-bad"><Trash2 size={16} /></button></div></li>; })}</ol>
+    {flow.length < 30 && <Btn icon={Plus} className="justify-self-start" onClick={() => set([...flow, { tap: '' }])}>Добавить шаг</Btn>}</div>;
+}
+export function FlowReport({ flow, result, screen, pick }: { flow: Step[]; result: FlowResult[]; screen: string; pick: (shot: string) => void }) {
+  const [open, setOpen] = useState(false), real = result.filter(r => !r.end), bad = real.find(r => !r.ok);
+  return <div className="w-full grid gap-2 text-left"><p className={cx('font-medium', bad ? 'text-bad' : 'text-good')}>{bad ? 'Сценарий не прошёл' : 'Сценарий прошёл'}</p><ol className="card rows">{flow.map((s, i) => { const r = real[i]; return <li key={i}><button disabled={!r?.shot} onClick={() => r?.shot && pick(r.shot)} className="w-full flex gap-2.5 px-3 py-2 text-left"><span className="mt-0.5 shrink-0">{!r ? <span className="block size-4" /> : r.ok ? <Check size={16} className="text-good" /> : <X size={16} className="text-bad" />}</span><span className={cx('min-w-0 break-words', !r && 'text-dim')}>{stepText(s)}{r?.error && <span className="block text-bad">{r.error}</span>}{r?.shot && <span className="block text-dim text-[13px]">Показать снимок</span>}</span></button></li>; })}</ol>
+    {screen && <><Btn kind="ghost" className="justify-self-start -ml-3" onClick={() => setOpen(!open)}>{open ? 'Скрыть, что на экране' : 'Что есть на последнем экране'}</Btn>{open && <pre tabIndex={0} className="code">{screen}</pre>}</>}</div>;
+}

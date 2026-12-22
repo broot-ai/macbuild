@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* desk: хватает места для трёх колонок. side: телефон на боку, мало высоты */
+@custom-variant desk (@media (min-width: 900px) and (min-height: 540px));
+@custom-variant side (@media (orientation: landscape) and (max-height: 539px));
 @theme {
   --color-bg:#080909; --color-bg2:#0c0e0d; --color-bg3:#111412; --color-card:#141715; --color-card2:#181c19;
   --color-line:#252b27; --color-line2:#303731; --color-ink:#f5f7f5; --color-dim:#929a94; --color-lime:#b7f36b; --color-lime2:#a4e65b;

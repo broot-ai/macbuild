@@ -6,21 +6,24 @@ const blob = t => { const h = SH('b' + t); blobs[h] = t; return h; }, treeOf = m
 const commitOf = (tree, parents, message) => { const h = SH(tree + parents + message + Math.random()); commits[h] = { sha: h, tree, parents, message, at: new Date().toISOString() }; return h; };
 const swiftUI = readFileSync(new URL('../example/swift/App/MainApp.swift', import.meta.url), 'utf8');
 refs['broot-ai/dalia'] = commitOf(treeOf({ 'ios/Demo.xcodeproj/project.pbxproj': blob('// старый проект'), 'ios/Demo/DemoApp.swift': blob(swiftUI), 'ios/Demo/ContentView.swift': blob('import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        Foo()\n    }\n}\n'), 'README.md': blob('# Demo') }), [], 'Первая версия');
+let ghNow = 'gr0', ghExp = 28800; const ghRefresh = [];
 let file = null, runs = [], polls = 0, scenario = 'ok', dispatchTries = 0; const seen = [];
 execSync(`rm -rf /tmp/mk && mkdir -p /tmp/mk && cd /tmp/mk && head -c 300000 /dev/urandom > App.ipa && python3 -c "
 from PIL import Image, ImageDraw
-for i,c in enumerate(['#cde','#edc','#ced'],1): im=Image.new('RGB',(1206,2622),c); d=ImageDraw.Draw(im); d.rectangle((90,300,700,380),fill='#234'); [d.rounded_rectangle((60,520+k*250,1146,730+k*250),40,fill='#fff') for k in range(8)]; im.save(f'{i}.png')" && zip -q0 ipa.zip App.ipa && echo '{"device":"iPhone 17","ios":"26.5","asked":"","matched":true}' > info.json && zip -q s.zip 1.png 2.png 3.png info.json`);
+for i,c in enumerate(['#cde','#edc','#ced'],1): im=Image.new('RGB',(1206,2622),c); d=ImageDraw.Draw(im); d.rectangle((90,300,700,380),fill='#234'); [d.rounded_rectangle((60,520+k*250,1146,730+k*250),40,fill='#fff') for k in range(8)]; im.save(f'{i}.png')" && zip -q0 ipa.zip App.ipa && echo '{"device":"iPhone 17","ios":"26.5","asked":"","matched":true}' > info.json && echo '[{"ok":true},{"ok":false,"error":"Нет кнопки","shot":"3.png"}]' > flow.json && echo 'кнопка: Нажми меня' > screen.txt && zip -q s.zip 1.png 2.png 3.png info.json flow.json screen.txt && for i in 1 2 3; do python3 -c "from PIL import Image;Image.open('$i.png').resize((506,1100)).save('$i.jpg')"; done && zip -q0 p.zip 1.jpg 2.jpg 3.jpg info.json flow.json screen.txt`);
 http.createServer(async (q, s) => {
   let body = ''; for await (const c of q) body += c; const u = new URL(q.url, 'http://x'), p = u.pathname;
   const j = (d, c = 200) => { s.writeHead(c, { 'content-type': 'application/json' }); s.end(JSON.stringify(d)); };
   seen.push(q.method + ' ' + p);
   if (p === '/_set') { scenario = u.searchParams.get('s'); polls = 0; return j(1); }
+  if (p === '/_ghexp') { ghExp = +u.searchParams.get('s'); return j(ghRefresh); }
+  if (p === '/search/code') return j({ items: [{ path: 'ios/Demo/ContentView.swift', text_matches: [{ fragment: 'Foo()' }] }] });
   if (p === '/_push') { const R = 'broot-ai/dalia', m = { ...trees[commits[refs[R]].tree] }; m['ios/Demo/ContentView.swift'] = blob('// чужая правка'); refs[R] = commitOf(treeOf(m), [refs[R]], 'Чужая правка'); return j(1); }
   if (p === '/_repo') { const c = commits[refs['broot-ai/' + u.searchParams.get('r')]]; return j(Object.fromEntries(Object.entries(trees[c.tree]).map(([k, h]) => [k, blobs[h]]))); }
   if (p === '/_seen') return j({ seen, file: file && Buffer.from(file, 'base64').toString().slice(0, 20), runs });
   if (p === '/users/broot-ai') return j({ type: 'User' });
   if (p === '/login/oauth/authorize') { s.writeHead(302, { location: u.searchParams.get('redirect_uri') + '?code=c&state=' + u.searchParams.get('state') }); return s.end(); }
-  if (p === '/login/oauth/access_token') return j({ access_token: 'tok', expires_in: 28800 });
+  if (p === '/login/oauth/access_token') { const d = JSON.parse(body); if (d.grant_type === 'refresh_token') { ghRefresh.push(d.refresh_token); if (d.refresh_token !== ghNow) return j({ error: 'bad_refresh_token' }); ghNow = 'gr' + ghRefresh.length; return j({ access_token: 'tok', expires_in: 28800, refresh_token: ghNow }); } ghNow = 'gr0'; return j({ access_token: 'tok', expires_in: ghExp, refresh_token: ghNow }); }
   if (p.startsWith('/app-manifests/')) return j({ slug: 'mb', client_id: 'i', client_secret: 's', owner: { login: 'broot-ai' } }, 201);
   if (q.headers.authorization !== 'Bearer tok') return j({}, 401);
   if (p === '/user') return j({ id: 7, login: 'broot-ai', avatar_url: '' });
@@ -44,17 +47,17 @@ http.createServer(async (q, s) => {
     if (at.startsWith('contents/') && q.method === 'PUT') { const m = refs[R] ? { ...trees[commits[refs[R]].tree] } : {}; m[at.slice(9)] = blob(Buffer.from(D.content, 'base64').toString()); refs[R] = commitOf(treeOf(m), refs[R] ? [refs[R]] : [], D.message); return j({}, 201); }
     if (at.startsWith('contents/')) { const h = refs[R] && trees[commits[refs[R]].tree][at.slice(9)]; return h ? j({ content: Buffer.from(blobs[h]).toString('base64'), sha: h }) : j({}, 404); }
   }
-  if (p === '/repos/broot-ai/dalia/actions/artifacts') return j({ artifacts: runs.slice(0, 1).flatMap(r => [{ id: 1, name: 'vibemac-ipa', size_in_bytes: 3e5 }, { id: 2, name: 'vibemac-screens', size_in_bytes: 2e4 }].map(a => ({ ...a, workflow_run: { id: r.id }, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 14 * 864e5).toISOString() }))) });
+  if (p === '/repos/broot-ai/dalia/actions/artifacts') return j({ artifacts: runs.slice(0, 1).flatMap(r => [{ id: 1, name: 'vibemac-ipa', size_in_bytes: 3e5 }, { id: 2, name: 'vibemac-screens', size_in_bytes: 2e4 }, { id: 3, name: 'vibemac-preview', size_in_bytes: 2e4 }].map(a => ({ ...a, workflow_run: { id: r.id }, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 14 * 864e5).toISOString() }))) });
   if (q.method === 'DELETE') { s.writeHead(204); return s.end(); }
   if (p.includes('/contents/')) { if (q.method === 'PUT') { file = JSON.parse(body).content; return j({}, 201); } return file ? j({ content: file, sha: 'a' }) : j({}, 404); }
   if (p.endsWith('/dispatches')) { if (++dispatchTries < 3) return j({}, 404); runs.unshift({ id: 100 + runs.length, inputs: JSON.parse(body).inputs, display_title: 'VibeMac ' + JSON.parse(body).inputs.build_id }); s.writeHead(204); return s.end(); }
   if (p.endsWith('vibemac.yml/runs')) return j({ workflow_runs: runs });
-  const done = polls > 1, bad = scenario === 'bad';
+  const done = polls > (scenario === 'hold' ? 1e9 : 1), bad = scenario === 'bad';
   if (/runs\/\d+$/.test(p)) { polls++; return j({ status: done ? 'completed' : 'in_progress', conclusion: done ? (bad ? 'failure' : 'success') : null, updated_at: new Date().toISOString() }); }
-  if (p.endsWith('/jobs')) { const n = ['Set up job', 'Скачиваем код', 'Собираем проект Xcode', 'Сохраняем IPA', 'Запускаем на iPhone', 'Сохраняем скриншоты'];
+  if (p.endsWith('/jobs')) { const n = ['Set up job', 'Скачиваем код', 'Включаем iPhone', 'Собираем проект Xcode', 'Сохраняем IPA', 'Запускаем на iPhone', 'Сохраняем скриншоты'];
     return j({ jobs: [{ id: 5, status: done ? 'completed' : 'in_progress', started_at: new Date(Date.now() - 3e5).toISOString(), steps: n.map((name, i) => done ? { name, status: 'completed', conclusion: bad ? (i < 2 ? 'success' : i === 2 ? 'failure' : 'skipped') : 'success' } : { name, status: i < 2 ? 'completed' : i === 2 ? 'in_progress' : 'queued', conclusion: i < 2 ? 'success' : null }) }] }); }
-  if (p.endsWith('/artifacts')) return j({ artifacts: [{ id: 1, name: 'vibemac-ipa', size_in_bytes: 3e5 }, { id: 2, name: 'vibemac-screens', size_in_bytes: 2e4 }] });
-  if (p.endsWith('/zip')) { s.writeHead(200); return s.end(readFileSync(p.includes('/1/') ? '/tmp/mk/ipa.zip' : '/tmp/mk/s.zip')); }
+  if (p.endsWith('/artifacts')) return j({ artifacts: [{ id: 1, name: 'vibemac-ipa', size_in_bytes: 3e5 }, { id: 2, name: 'vibemac-screens', size_in_bytes: 2e4 }, { id: 3, name: 'vibemac-preview', size_in_bytes: 2e4 }] });
+  if (p.endsWith('/zip')) { s.writeHead(200); return s.end(readFileSync(p.includes('/1/') ? '/tmp/mk/ipa.zip' : p.includes('/3/') ? '/tmp/mk/p.zip' : '/tmp/mk/s.zip')); }
   if (p.endsWith('/logs')) { s.writeHead(200); return s.end("2026-12-22T10:00:00.1Z ##[group]Run set -e\n2026-12-22T10:00:01.1Z /Users/runner/work/dalia/dalia/ios/Demo/ContentView.swift:5:9: error: cannot find 'Foo' in scope\n2026-12-22T10:00:02.1Z ##[error][MB_XCODE] Xcode не собрал проект\n"); }
   j({}, 404);
 }).listen(8899);

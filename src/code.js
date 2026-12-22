@@ -6,7 +6,7 @@ const MAX_FILE = 600000;
 const okPath = p => typeof p === 'string' && p.length < 400 && !/[\u0000-\u001f\\]/.test(p) && !p.startsWith('/') && !p.split('/').some(x => !x || x === '.' || x === '..');
 const enc = p => p.split('/').map(encodeURIComponent).join('/');
 
-async function head(env, me, repo) {
+export async function head(env, me, repo) {
   const r = await ghJson(env, me.t, `/repos/${repo}`, 'Репозиторий'), branch = r.default_branch;
   const ref = await gh(env, me.t, `/repos/${repo}/git/ref/heads/${enc(branch)}`);
   if (ref.status === 404 || ref.status === 409) return { branch, sha: null };

@@ -4,11 +4,11 @@ export const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 export const okRepo = s => /^[\w.-]+\/[\w.-]+$/.test(s || '') && !s.split('/').some(p => /^\.+$/.test(p));
 export const api = env => env.GH_API || 'https://api.github.com';
 export const web = env => env.GH_WEB || 'https://github.com';
-export async function gh(env, token, path, init = {}) {
+export async function gh(env, token, path, { accept, ...init } = {}) {
   const r = await fetch(api(env) + path, {
     ...init,
     headers: {
-      accept: 'application/vnd.github+json', 'user-agent': 'VibeMac', 'x-github-api-version': '2022-11-28',
+      accept: accept || 'application/vnd.github+json', 'user-agent': 'VibeMac', 'x-github-api-version': '2022-11-28',
       ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.body ? { 'content-type': 'application/json' } : {}),
     },
     body: init.body ? JSON.stringify(init.body) : undefined,

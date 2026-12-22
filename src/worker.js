@@ -1,6 +1,8 @@
 import WORKFLOW from './vibemac.yml';
 import { Oops, unb64, okRepo, api, web, gh, ghJson } from './github.js';
-import { listFiles, readFile, saveFiles, versions, restore, starter, findIssues } from './code.js';
+import { head, listFiles, readFile, saveFiles, versions, restore, starter, findIssues } from './code.js';
+import { AGENT_SQL, metadata, register, authorize, finish, token, revoke } from './agents.js';
+import { mcp } from './mcp.js';
 import { explain } from '../web/lib/errors.js';
 
 const FILE = '.github/workflows/vibemac.yml';
@@ -24,13 +26,18 @@ const b64 = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b);
 let ready;
 async function init(db) {
   ready ??= db.batch([
+    AGENT_SQL,
     `CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, login TEXT, avatar TEXT, first INTEGER, last INTEGER, blocked INTEGER DEFAULT 0)`,
     `CREATE TABLE IF NOT EXISTS builds (id TEXT PRIMARY KEY, user_id INTEGER, project_id TEXT, settings TEXT, repo TEXT, private INTEGER, name TEXT, mode TEXT, run_id INTEGER, status TEXT, error TEXT, created INTEGER, finished INTEGER)`,
     `CREATE INDEX IF NOT EXISTS builds_user ON builds (user_id, created)`,
     `CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, user_id INTEGER, repo TEXT, settings TEXT, archived INTEGER DEFAULT 0, created INTEGER, updated INTEGER, UNIQUE(user_id, repo, id))`,
     `CREATE INDEX IF NOT EXISTS projects_user ON projects (user_id, updated)`,
-  ].map(q => db.prepare(q))).catch(e => { ready = null; throw e; });
+  ].map(q => db.prepare(q))).then(async () => {
+    // Сборки уже есть в базе, поэтому новый столбец добавляем отдельно
+    const cols = (await db.prepare('PRAGMA table_info(builds)').all()).results.map(c => c.name);
+    if (!cols.includes('agent')) await db.prepare('ALTER TABLE builds ADD COLUMN agent TEXT').run();
+  }).catch(e => { ready = null; throw e; });
   await ready;
 }
 const getConf = async (db, k) => (await db.prepare('SELECT v FROM config WHERE k=?').bind(k).first())?.v;
@@ -93,10 +100,10 @@ async function setupDone(env, url, req) {
   return go('/login', [await seal(env.DB, 'setup', { owner: true }, 900)]);
 }
 const getApp = async env => { const a = await getConf(env.DB, 'app'); if (!a) throw new Oops(503, 'Сервис ещё не настроен. Владельцу нужно открыть /setup.'); return JSON.parse(a); };
-async function login(env, url) {
+async function login(env, url, agent) {
   const app = await getApp(env), state = rand(16);
   const q = new URLSearchParams({ client_id: app.client_id, redirect_uri: `${url.origin}/auth/callback`, state });
-  return go(`${web(env)}/login/oauth/authorize?${q}`, [await seal(env.DB, 'oauth', { state }, 900)]);
+  return go(`${web(env)}/login/oauth/authorize?${q}`, [await seal(env.DB, 'oauth', { state, agent }, 900), ...(agent ? [drop('ask')] : [])]);
 }
 async function callback(env, url, req) {
   const app = await getApp(env), s = await open(env.DB, 'oauth', req);
@@ -112,6 +119,10 @@ async function callback(env, url, req) {
   const now = Date.now();
   await env.DB.prepare('INSERT INTO users (id,login,avatar,first,last) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET login=excluded.login, avatar=excluded.avatar, last=excluded.last')
     .bind(u.id, u.login, u.avatar_url, now, now).run();
+  if (s.agent) {
+    if ((await env.DB.prepare('SELECT blocked FROM users WHERE id=?').bind(u.id).first())?.blocked) throw new Oops(403, 'Доступ к сервису закрыт владельцем.');
+    return go(await finish(env, url.origin, s.agent, t, u), [drop('oauth')]);
+  }
   if ((await open(env.DB, 'setup', req))?.owner) await env.DB.prepare('INSERT OR IGNORE INTO config (k,v) VALUES (?,?)').bind('admin', String(u.id)).run();
   const life = Math.min(t.expires_in || 28800, 28800) - 60;
   return go('/', [await seal(env.DB, 'me', { t: t.access_token, id: u.id, login: u.login, avatar: u.avatar_url }, life), drop('oauth'), drop('setup')]);
@@ -145,6 +156,19 @@ async function ensureWorkflow(env, me, repo, branch) {
   throw new Oops(502, `Не удалось добавить файл сборки (ошибка ${put.status}).`);
 }
 
+const STEPS = { tap: 's', type: 's', see: 's', gone: 's', swipe: /^(up|down|left|right)$/, wait: 'n', back: 'b', shot: 'b' };
+function readFlow(l) {
+  if (l === undefined || l === null) return [];
+  if (!Array.isArray(l) || l.length > 30) throw new Oops(400, 'В сценарии может быть до 30 шагов.');
+  return l.map((s, i) => {
+    const ks = Object.keys(s || {}).filter(k => s[k] !== undefined && s[k] !== ''), k = ks[0], t = STEPS[k], bad = m => { throw new Oops(400, `Сценарий, шаг ${i + 1}: ${m}`); };
+    if (ks.length !== 1 || !t) bad('нужно ровно одно действие.');
+    if (t === 's' && (typeof s[k] !== 'string' || !s[k].trim() || s[k].length > 200)) bad('напишите текст до 200 символов.');
+    if (t instanceof RegExp && !t.test(s[k])) bad('неверное направление.');
+    if (t === 'n' && !(typeof s[k] === 'number' && s[k] >= 0 && s[k] <= 15)) bad('пауза от 0 до 15 секунд.');
+    return { [k]: t === 'b' ? true : s[k] };
+  });
+}
 const SIM = { device: /^iPhone [\w ]{1,24}$/, time: /^\d{1,2}:\d{2}$/, battery: /^(100|\d{1,2})$/, net: /^(wifi|4g|5g)$/, place: /^-?\d{1,3}(\.\d{1,8})?,-?\d{1,3}(\.\d{1,8})?$/ };
 function readForm(b) {
   const name = String(b.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 30);
@@ -170,7 +194,8 @@ function readForm(b) {
     sim[k] = v;
   }
   for (const k of ['dark', 'bigText']) if (b.sim?.[k]) sim[k] = true;
-  return { name, mode, url, root, bundle, scheme, configuration: b.configuration === 'Debug' ? 'Debug' : 'Release', sim, repo: b.repo };
+  const flow = readFlow(b.flow);
+  return { name, mode, url, root, bundle, scheme, flow, configuration: b.configuration === 'Debug' ? 'Debug' : 'Release', sim, repo: b.repo };
 }
 
 // ---------- проекты ----------
@@ -213,19 +238,29 @@ async function startBuild(env, me, body) {
   const p = await env.DB.prepare('SELECT * FROM projects WHERE id=? AND user_id=?').bind(String(body.project || ''), me.id).first();
   if (!p) throw new Oops(404, 'Проект не найден.');
   const saved = JSON.parse(p.settings);
-  const f = readForm({ ...saved, repo: p.repo, configuration: body.configuration || saved.configuration, scheme: body.scheme ?? saved.scheme, sim: body.sim || saved.sim });
+  const f = readForm({ ...saved, repo: p.repo, configuration: body.configuration || saved.configuration, scheme: body.scheme ?? saved.scheme, sim: body.sim || saved.sim, flow: body.flow ?? saved.flow });
+  // Двойное нажатие не должно создавать второй запуск
+  const live = await env.DB.prepare("SELECT id, created FROM builds WHERE project_id=? AND user_id=? AND status IN ('queued','running') ORDER BY created DESC LIMIT 1").bind(p.id, me.id).first();
+  if (live) { const now = await buildState(env, me, live.id).catch(() => null); if (!now || now.status === 'queued' || now.status === 'running') return { id: live.id, same: true }; }
   const n = await env.DB.prepare('SELECT COUNT(*) c FROM builds WHERE user_id=? AND created>?').bind(me.id, Date.now() - 864e5).first();
   if (n.c >= DAY_LIMIT) throw new Oops(429, `Не больше ${DAY_LIMIT} сборок в сутки. Продолжите завтра.`);
   const repo = await ghJson(env, me.t, `/repos/${f.repo}`, 'Репозиторий');
   if (!repo.permissions?.push) throw new Oops(403, 'У вас нет права менять этот репозиторий.');
   const branch = repo.default_branch;
-  await ensureWorkflow(env, me, repo.full_name, branch);
   const id = rand(5);
+  const put = await env.DB.prepare(`INSERT INTO builds (id,user_id,project_id,settings,repo,private,name,mode,status,created,agent) SELECT ?,?,?,?,?,?,?,?,'queued',?,? WHERE NOT EXISTS (SELECT 1 FROM builds WHERE project_id=? AND status IN ('queued','running'))`)
+    .bind(id, me.id, p.id, JSON.stringify({ scheme: f.scheme, configuration: f.configuration, sim: f.sim, flow: f.flow }), repo.full_name, repo.private ? 1 : 0, f.name, f.mode, Date.now(), me.agent ?? null, p.id).run();
+  if (!put.meta.changes) return { id: (await env.DB.prepare("SELECT id FROM builds WHERE project_id=? AND status IN ('queued','running') LIMIT 1").bind(p.id).first())?.id ?? id, same: true };
+  try { await dispatch(env, me, repo, branch, id, f); } catch (e) { await env.DB.prepare('DELETE FROM builds WHERE id=?').bind(id).run(); throw e; }
+  return { id };
+}
+async function dispatch(env, me, repo, branch, id, f) {
+  await ensureWorkflow(env, me, repo.full_name, branch);
   let r;
   // Новый файл сборки GitHub замечает не сразу
   for (let i = 0; i < 6; i++) {
     r = await gh(env, me.t, `/repos/${repo.full_name}/actions/workflows/vibemac.yml/dispatches`, {
-      method: 'POST', body: { ref: branch, inputs: { build_id: id, mode: f.mode, url: f.url, app_name: f.name, bundle_id: f.bundle || 'app.vibemac.app', root: f.root, scheme: f.scheme, configuration: f.configuration, sim: JSON.stringify(f.sim) } },
+      method: 'POST', body: { ref: branch, inputs: { build_id: id, mode: f.mode, url: f.url, app_name: f.name, bundle_id: f.bundle || 'app.vibemac.app', root: f.root, scheme: f.scheme, configuration: f.configuration, sim: JSON.stringify(f.sim), flow: JSON.stringify(f.flow) } },
     });
     if (r.status !== 404 && r.status !== 422) break;
     if (i < 5) await new Promise(ok => setTimeout(ok, 1500));
@@ -235,9 +270,6 @@ async function startBuild(env, me, body) {
     if (r.status === 404 || r.status === 422) throw new Oops(409, 'GitHub ещё не увидел файл сборки. Нажмите «Собрать» через полминуты.');
     throw new Oops(502, `GitHub не запустил сборку (ошибка ${r.status}).`);
   }
-  await env.DB.prepare('INSERT INTO builds (id,user_id,project_id,settings,repo,private,name,mode,status,created) VALUES (?,?,?,?,?,?,?,?,?,?)')
-    .bind(id, me.id, p.id, JSON.stringify({ scheme: f.scheme, configuration: f.configuration, sim: f.sim }), repo.full_name, repo.private ? 1 : 0, f.name, f.mode, 'queued', Date.now()).run();
-  return { id };
 }
 
 const myBuild = async (env, me, id) => {
@@ -245,13 +277,18 @@ const myBuild = async (env, me, id) => {
   if (!b) throw new Oops(404, 'Сборка не найдена.');
   return b;
 };
-const show = b => ({ id: b.id, project: b.project_id, ...JSON.parse(b.settings || '{}'), repo: b.repo, name: b.name, mode: b.mode, status: b.status, error: b.error, created: b.created, finished: b.finished });
+const show = b => ({ id: b.id, agent: b.agent, project: b.project_id, ...JSON.parse(b.settings || '{}'), repo: b.repo, name: b.name, mode: b.mode, status: b.status, error: b.error, created: b.created, finished: b.finished });
 
-async function buildState(env, web_, me, id) {
+async function buildState(env, me, id) {
+  const web_ = web(env);
   const b = await myBuild(env, me, id);
   if (!b.run_id) {
     const { workflow_runs: runs } = await ghJson(env, me.t, `/repos/${b.repo}/actions/workflows/vibemac.yml/runs?event=workflow_dispatch&per_page=30`, 'Сборка');
     b.run_id = runs.find(r => r.display_title === `VibeMac ${b.id}`)?.id;
+    if (!b.run_id && Date.now() - b.created > 6e5) {
+      await env.DB.prepare("UPDATE builds SET status='failure', error='NO_START', finished=? WHERE id=?").bind(Date.now(), b.id).run();
+      return { ...show(b), status: 'failure', error: 'NO_START', finished: Date.now(), steps: [], why: explain('') };
+    }
     if (!b.run_id) return { ...show(b), steps: [] };
     await env.DB.prepare('UPDATE builds SET run_id=? WHERE id=?').bind(b.run_id, b.id).run();
   }
@@ -286,6 +323,12 @@ async function buildState(env, web_, me, id) {
   return out;
 }
 
+async function stop(env, me, id) {
+  const b = await myBuild(env, me, id);
+  if (!b.run_id) throw new Oops(409, 'Запуск ещё не начался. Подождите несколько секунд.');
+  const r = await gh(env, me.t, `/repos/${b.repo}/actions/runs/${b.run_id}/cancel`, { method: 'POST' });
+  if (!r.ok && r.status !== 409) throw new Oops(502, 'Не удалось остановить запуск.');
+}
 async function file(env, me, id, name) {
   const b = await myBuild(env, me, id);
   if (!b.run_id) throw new Oops(404, 'Файлов ещё нет.');
@@ -355,9 +398,27 @@ async function admin(env) {
 }
 
 // ---------- маршруты ----------
+const LIB = { getApp, repos, detect, saveProject, startBuild, buildState, file, stop };
 async function route(req, env) {
   const url = new URL(req.url), p = url.pathname, post = req.method === 'POST';
   await init(env.DB);
+  if (p.startsWith('/.well-known/oauth-')) return metadata(url);
+  if (p === '/mcp' || p === '/mcp/') return mcp(env, req, url, LIB);
+  if (p.startsWith('/oauth/')) {
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST' } });
+    if (!await getConf(env.DB, 'app')) throw new Oops(503, 'Сервис ещё не настроен.');
+    await key(env.DB); const secret = await getConf(env.DB, 'cookie_key');
+    if (p === '/oauth/authorize') return authorize(url, secret, (n, d, sec) => seal(env.DB, n, d, sec));
+    if (!post) throw new Oops(405, 'Не найдено.');
+    if (p === '/oauth/register') return register(req, secret);
+    if (p === '/oauth/token') return token(env, req);
+    if (p === '/oauth/revoke') return revoke(env, req);
+    if (p === '/oauth/approve') {
+      const ask = await open(env.DB, 'ask', req), f = await req.formData();
+      if (!ask || ask.n !== f.get('n') || req.headers.get('origin') !== url.origin) throw new Oops(400, 'Подключение устарело. Начните его в своей программе ещё раз.');
+      return login(env, url, { name: ask.name, host: ask.host, client: ask.client, redirect: ask.redirect, state: ask.state, challenge: ask.challenge, mode: f.get('mode') === 'read' ? 'read' : 'write' });
+    }
+  }
   if (p === '/setup') return setup(env, url);
   if (p === '/setup/done') return setupDone(env, url, req);
   if (p === '/login') return login(env, url);
@@ -388,33 +449,30 @@ async function route(req, env) {
   if (p.startsWith('/api/code/')) {
     const pr = await env.DB.prepare('SELECT repo FROM projects WHERE id=? AND user_id=?').bind(String(post ? body.project : url.searchParams.get('project')), me.id).first();
     if (!pr) throw new Oops(404, 'Проект не найден.');
+    if (p === '/api/code/head') return json({ sha: (await head(env, me, pr.repo)).sha });
     if (p === '/api/code/files') return json(await listFiles(env, me, pr.repo));
     if (p === '/api/code/file') return json(await readFile(env, me, pr.repo, url.searchParams.get('sha')));
     if (p === '/api/code/versions') return json(await versions(env, me, pr.repo));
     if (p === '/api/code/save' && post) return json(await saveFiles(env, me, pr.repo, body));
     if (p === '/api/code/restore' && post) return json(await restore(env, me, pr.repo, body.sha));
   }
+  if (p === '/api/agents') return json((await env.DB.prepare('SELECT id,name,host,mode,created,used,calls FROM agents WHERE user_id=? AND access IS NOT NULL ORDER BY used DESC').bind(me.id).all()).results);
+  if (p === '/api/agents/delete' && post) { await env.DB.prepare('DELETE FROM agents WHERE id=? AND user_id=?').bind(String(body.id), me.id).run(); return json({ ok: true }); }
   if (p === '/api/storage') return json(await storage(env, me));
   if (p === '/api/storage/delete' && post) return json(await dropFile(env, me, body));
   if (p === '/api/account/delete' && post) {
-    await env.DB.batch(['builds', 'projects'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id=?`).bind(me.id)));
+    await env.DB.batch(['builds', 'projects', 'agents'].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id=?`).bind(me.id)));
     if ((await getConf(env.DB, 'admin')) !== String(me.id)) await env.DB.prepare('DELETE FROM users WHERE id=? AND blocked=0').bind(me.id).run();
     return json({ ok: true }, 200, { 'set-cookie': drop('me') });
   }
   if (p === '/api/repos') return json(await repos(env, me));
   if (p === '/api/builds' && post) return json(await startBuild(env, me, body));
   if (p === '/api/builds') return json((await env.DB.prepare('SELECT * FROM builds WHERE user_id=? ORDER BY created DESC LIMIT 50').bind(me.id).all()).results.map(show));
-  let m = p.match(/^\/api\/builds\/([0-9a-f]{10})(?:\/(cancel|ipa|screens))?$/);
+  let m = p.match(/^\/api\/builds\/([0-9a-f]{10})(?:\/(cancel|ipa|screens|preview))?$/);
   if (m) {
-    if (!m[2]) return json(await buildState(env, web(env), me, m[1]));
+    if (!m[2]) return json(await buildState(env, me, m[1]));
     if (m[2] !== 'cancel') return file(env, me, m[1], m[2]);
-    if (post) {
-      const b = await myBuild(env, me, m[1]);
-      if (!b.run_id) throw new Oops(409, 'Сборка ещё не началась. Подождите несколько секунд.');
-      const r = await gh(env, me.t, `/repos/${b.repo}/actions/runs/${b.run_id}/cancel`, { method: 'POST' });
-      if (!r.ok && r.status !== 409) throw new Oops(502, 'Не удалось остановить сборку.');
-      return json({ ok: true });
-    }
+    if (post) { await stop(env, me, m[1]); return json({ ok: true }); }
   }
   if (p.startsWith('/api/admin')) {
     if ((await getConf(env.DB, 'admin')) !== String(me.id)) throw new Oops(403, 'Только для владельца.');
@@ -436,6 +494,7 @@ export default {
       if (status === 500) console.error(e.stack || e);
       const message = status === 500 ? 'Внутренняя ошибка сервиса. Попробуйте ещё раз.' : e.message;
       if (new URL(req.url).pathname.startsWith('/api/')) return json({ error: message }, status);
+      if (/^\/mcp\/?$/.test(new URL(req.url).pathname)) return json({ jsonrpc: '2.0', id: null, error: { code: -32000, message } }, status);
       return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VibeMac</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/plain.css"><main class="wrap narrow stack" style="align-content:start"><h1>Не получилось</h1><p>${esc(message)}</p><a class="btn" href="/">На главную</a></main></html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
     }
   },
