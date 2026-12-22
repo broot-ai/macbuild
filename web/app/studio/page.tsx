@@ -83,7 +83,7 @@ function Work({ p }: { p: Project }) {
   const why = b?.status === 'failure' ? b.why : undefined;
 
   if (code.error && !code.data) return <div className="p-4"><Problem error={code.error} retry={code.reload} /></div>;
-  const treeBox = code.data ? <Files files={files} open={open} drafts={new Set(Object.keys(drafts))} bad={new Set(issues.filter(i => i.level === 'error').map(i => i.path))} pick={x => pick(x)} /> : <div className="p-3"><Skeleton n={8} h={20} /></div>;
+  const treeBox = code.data ? <Files files={files} open={open} drafts={new Set(Object.keys(drafts))} bad={new Set(issues.filter(i => i.level === 'error').map(i => i.path))} fixed={fixed} pick={x => pick(x)} make={(path, t) => { keep({ ...ref.current.drafts, [path]: { text: t, was: null } }); setTree(false); setErr(undefined); setOpen(path); setView('code'); }} /> : <div className="p-3"><Skeleton n={8} h={20} /></div>;
   const aiBox = code.data ? <Ai name={p.name} mode={p.mode} files={files} open={open} issues={issues} fixed={fixed} load={load} apply={apply} /> : <Skeleton />;
   const versionBox = <Versions project={p.id} tick={tick} done={() => { keep({}); setOpen(''); code.reload(); setTick(x => x + 1); setStale(true); }} />;
   const issueBox = <Issues list={issues} pick={i => files.some(f => f.path === i.path) ? pick(i.path, i.line) : toast('Этого файла нет в репозитории: ошибка в библиотеке.', true)} ask={ask} title={why?.title} text={why?.text} log={b?.log} />;

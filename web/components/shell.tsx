@@ -2,21 +2,22 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bot, Hammer, PackageSearch, Image as Img, Wrench, FolderGit2, HardDrive, Settings, ShieldUser, Search, Bell, Send, Menu, X, ArrowUpRight, ChevronRight, Smartphone, type LucideIcon } from 'lucide-react';
+import { BookOpen, Bot, Hammer, PackageSearch, Image as Img, Wrench, FolderGit2, HardDrive, Settings, ShieldUser, Search, Bell, Send, Menu, X, ArrowUpRight, ChevronRight, Smartphone, type LucideIcon } from 'lucide-react';
 import { api, ago, STATUS, type Build, type Project } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { TOOLS } from '@/lib/tools';
+import { TOPICS } from '@/lib/guide';
 import { Ask, cx, LinkBtn, TG } from './ui';
 
-const NAV: [string, string, LucideIcon][] = [['/', 'Проекты', FolderGit2], ['/builds', 'Запуски', Hammer], ['/install', 'Установка', Smartphone], ['/agents', 'ИИ-агенты', Bot], ['/ipa', 'Проверка IPA', PackageSearch], ['/screenshots', 'Скриншоты', Img], ['/toolkit', 'Инструменты', Wrench], ['/storage', 'Файлы', HardDrive], ['/settings', 'Настройки', Settings]];
+const NAV: [string, string, LucideIcon][] = [['/', 'Проекты', FolderGit2], ['/builds', 'Запуски', Hammer], ['/install', 'Установка', Smartphone], ['/guide', 'Инструкции', BookOpen], ['/agents', 'ИИ-агенты', Bot], ['/ipa', 'Проверка IPA', PackageSearch], ['/screenshots', 'Скриншоты', Img], ['/toolkit', 'Инструменты', Wrench], ['/storage', 'Файлы', HardDrive], ['/settings', 'Настройки', Settings]];
 
 function Palette({ close }: { close: () => void }) {
   const [q, setQ] = useState(''), [data, setData] = useState<{ p: Project[]; b: Build[] }>({ p: [], b: [] }), [at, setAt] = useState(0), me = useMe(), router = useRouter(), ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); if (me?.user) Promise.all([api('/projects'), api('/builds')]).then(([p, b]) => setData({ p, b }), () => {}); }, []); // eslint-disable-line
-  const all = [...NAV.map(([h, t]) => ({ h: h === '/' ? h : h + '/', t, k: 'Раздел' })), ...TOOLS.map(t => ({ h: `/toolkit/?tool=${t.id}`, t: t.name, k: 'Инструмент' })), ...data.p.map(p => ({ h: `/studio/?p=${p.id}`, t: `${p.name} (${p.repo})`, k: 'Проект' })), ...data.b.map(b => ({ h: `/builds/?id=${b.id}`, t: `${b.name}, ${ago(b.created)}`, k: 'Запуск' }))];
+  const all = [...NAV.map(([h, t]) => ({ h: h === '/' ? h : h + '/', t, k: 'Раздел' })), ...TOPICS.map(t => ({ h: `/guide/?t=${t.id}`, t: t.title, k: 'Инструкция' })), ...TOOLS.map(t => ({ h: `/toolkit/?tool=${t.id}`, t: t.name, k: 'Инструмент' })), ...data.p.map(p => ({ h: `/studio/?p=${p.id}`, t: `${p.name} (${p.repo})`, k: 'Проект' })), ...data.b.map(b => ({ h: `/builds/?id=${b.id}`, t: `${b.name}, ${ago(b.created)}`, k: 'Запуск' }))];
   const hits = all.filter(x => x.t.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 9), open = (h: string) => { ref.current?.close(); router.push(h); };
   return <dialog ref={ref} onClose={close} onClick={e => e.target === ref.current && ref.current?.close()} className="enter mt-[12vh] mx-auto w-[min(560px,calc(100vw-24px))] card border-line2 text-ink p-0 backdrop:bg-black/60 backdrop:backdrop-blur-sm">
-    <input autoFocus aria-label="Поиск" placeholder="Раздел, проект, сборка или инструмент" value={q} onChange={e => { setQ(e.target.value); setAt(0); }} onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); setAt(a => Math.min(a + 1, hits.length - 1)); } if (e.key === 'ArrowUp') { e.preventDefault(); setAt(a => Math.max(a - 1, 0)); } if (e.key === 'Enter' && hits[at]) open(hits[at].h); }} className="w-full bg-transparent px-4 min-h-12 outline-none border-b border-line" />
+    <input autoFocus aria-label="Поиск" placeholder="Раздел, инструкция, проект или сборка" value={q} onChange={e => { setQ(e.target.value); setAt(0); }} onKeyDown={e => { if (e.key === 'ArrowDown') { e.preventDefault(); setAt(a => Math.min(a + 1, hits.length - 1)); } if (e.key === 'ArrowUp') { e.preventDefault(); setAt(a => Math.max(a - 1, 0)); } if (e.key === 'Enter' && hits[at]) open(hits[at].h); }} className="w-full bg-transparent px-4 min-h-12 outline-none border-b border-line" />
     <div className="p-1.5 max-h-[50vh] overflow-auto">{hits.map((x, i) => <button key={x.h + i} onMouseEnter={() => setAt(i)} onClick={() => open(x.h)} className={cx('w-full flex justify-between gap-3 text-left rounded-lg px-3 py-2.5', i === at && 'bg-card2')}><span className="truncate">{x.t}</span><span className="text-dim text-[13px] shrink-0">{x.k}</span></button>)}{!hits.length && <p className="text-dim p-3">Ничего не нашлось</p>}</div></dialog>;
 }
 const seenKey = 'vm-seen', read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} };

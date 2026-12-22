@@ -1,14 +1,23 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { diffLines } from 'diff';
-import { AlertTriangle, ChevronRight, ClipboardPaste, Copy as CopyIcon, FileCode2, Folder, History, Search, XCircle } from 'lucide-react';
+import { AlertTriangle, ChevronRight, ClipboardPaste, Copy as CopyIcon, FileCode2, FilePlus2, Folder, History, Search, XCircle } from 'lucide-react';
 import { ago, type CodeFile, type Issue, type Version } from '@/lib/api';
 import { makeTask, readAnswer, suspicious, type Change } from '@/lib/ai';
-import { Btn, LinkBtn, Modal, Problem, Skeleton, useLoad, useToast, cx } from './ui';
+import { Btn, Input, Label, LinkBtn, Modal, Problem, Skeleton, useLoad, useToast, cx } from './ui';
 import { api } from '@/lib/api';
 
-export function Files({ files, open, drafts, bad, pick }: { files: CodeFile[]; open: string; drafts: Set<string>; bad: Set<string>; pick: (p: string) => void }) {
-  const [q, setQ] = useState(''), [shut, setShut] = useState<Set<string>>(new Set());
+/** Почему такой путь не подойдёт. Пусто: всё в порядке */
+export const badPath = (p: string, known: string[]) => !p ? 'Напишите имя файла.' : p.length > 300 || /[\u0000-\u001f\\]/.test(p) || p.split('/').some(x => !x.trim() || x === '.' || x === '..') ? 'Проверьте путь: папки разделяются одной косой чертой, в конце имя файла.' : !/\.[^./]+$/.test(p) ? 'Добавьте расширение, например .swift или .html.' : /^\.github\/workflows\//i.test(p) ? 'Файлы запуска GitHub отсюда менять нельзя.' : known.some(k => k.toLowerCase() === p.toLowerCase()) ? 'Такой файл уже есть.' : known.some(k => k.startsWith(p + '/') || p.startsWith(k + '/')) ? 'Файл и папка не могут называться одинаково.' : '';
+const blank = (p: string) => { const n = p.split('/').pop()!.replace(/\.swift$/, ''); return /\.swift$/.test(p) ? /^[A-Z]\w*View$/.test(n) ? `import SwiftUI\n\nstruct ${n}: View {\n    var body: some View {\n        Text("${n}")\n    }\n}\n` : 'import SwiftUI\n\n' : '\n'; };
+function NewFile({ files, open, fixed, close, make }: { files: CodeFile[]; open: string; fixed: boolean; close: () => void; make: (p: string, text: string) => void }) {
+  const [path, setPath] = useState(open.includes('/') && !open.startsWith('.') ? open.slice(0, open.lastIndexOf('/') + 1) : ''), [err, setErr] = useState('');
+  return <Modal title="Новый файл" close={close}><form className="grid gap-4" onSubmit={e => { e.preventDefault(); const p = path.trim(), b = badPath(p, files.map(f => f.path)); if (b) return setErr(b); make(p, blank(p)); }}>
+    <Label label="Путь и имя" hint="Папки пишите через косую черту, они создадутся сами"><Input autoFocus value={path} onChange={e => { setPath(e.target.value); setErr(''); }} placeholder="App/SettingsView.swift" autoCapitalize="none" autoCorrect="off" spellCheck={false} /></Label>
+    {err && <p role="alert" className="text-bad">{err}</p>}{fixed && /\.swift$/.test(path) && <p className="text-warn">Этот проект Xcode сам новые файлы не подхватывает. Проще дописать код в существующий файл.</p>}<Btn type="submit" kind="main" icon={FilePlus2}>Создать файл</Btn></form></Modal>;
+}
+export function Files({ files, open, drafts, bad, fixed, pick, make }: { files: CodeFile[]; open: string; drafts: Set<string>; bad: Set<string>; fixed: boolean; pick: (p: string) => void; make: (p: string, text: string) => void }) {
+  const [add, setAdd] = useState(false), [q, setQ] = useState(''), [shut, setShut] = useState<Set<string>>(new Set());
   type Row = { key: string; name: string; deep: number; file?: CodeFile; shut?: boolean };
   const rows = useMemo((): Row[] => {
     if (q.trim()) return files.filter(f => f.path.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 200).map(f => ({ key: f.path, name: f.path, deep: 0, file: f }));
@@ -22,7 +31,7 @@ export function Files({ files, open, drafts, bad, pick }: { files: CodeFile[]; o
     };
     walk(root, '', 0); return out;
   }, [files, q, shut]);
-  return <div className="flex flex-col min-h-0 h-full"><label className="flex items-center gap-2 px-3 border-b border-line text-dim"><Search size={15} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Найти файл" aria-label="Найти файл" className="bg-transparent outline-none min-h-10 flex-1 min-w-0 text-ink" /></label>
+  return <div className="flex flex-col min-h-0 h-full"><label className="flex items-center gap-2 px-3 border-b border-line text-dim"><Search size={15} /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Найти файл" aria-label="Найти файл" className="bg-transparent outline-none min-h-10 flex-1 min-w-0 text-ink" /></label><button onClick={() => setAdd(true)} className="flex items-center gap-2 px-3 min-h-11 border-b border-line font-medium text-lime hover:bg-card text-left"><FilePlus2 size={16} aria-hidden />Новый файл</button>{add && <NewFile files={files} open={open} fixed={fixed} close={() => setAdd(false)} make={(p, t) => { setAdd(false); make(p, t); }} />}
     <div className="overflow-auto flex-1 py-1">{rows.map(r => r.file ? <button key={r.key} disabled={!r.file.text} title={r.file.text ? r.key : 'Этот файл редактор не открывает'} onClick={() => pick(r.key)} style={{ paddingLeft: 12 + r.deep * 14 + 18 }} className={cx('w-full flex items-center gap-2 pr-3 min-h-9 md:min-h-7 text-left disabled:opacity-45', open === r.key ? 'bg-card2 text-ink' : 'text-[#c3cac5] hover:bg-card')}><FileCode2 size={14} className={cx('shrink-0', bad.has(r.key) ? 'text-bad' : 'text-dim')} /><span className={cx('truncate', bad.has(r.key) && 'text-bad')}>{r.name}</span>{drafts.has(r.key) && <span title="Не сохранено" className="ml-auto size-2 rounded-full bg-lime shrink-0" />}</button>
       : <button key={r.key} aria-expanded={!r.shut} onClick={() => setShut(s => { const n = new Set(s); n.has(r.key) ? n.delete(r.key) : n.add(r.key); return n; })} style={{ paddingLeft: 12 + r.deep * 14 }} className="w-full flex items-center gap-1.5 pr-3 min-h-9 md:min-h-7 text-left hover:bg-card"><ChevronRight size={13} className={cx('text-dim transition-transform shrink-0', !r.shut && 'rotate-90')} /><Folder size={14} className="text-dim shrink-0" /><span className="truncate">{r.name}</span></button>)}{!rows.length && <p className="p-3 text-dim">Файлов нет</p>}</div></div>;
 }
