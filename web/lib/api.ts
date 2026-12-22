@@ -11,7 +11,8 @@ export type Status = 'queued' | 'running' | 'success' | 'failure' | 'cancelled';
 export type Sim = { device?: string; time?: string; battery?: string; net?: string; place?: string; dark?: boolean; bigText?: boolean };
 export type Project = { id: string; repo: string; name: string; mode: 'xcode' | 'repo' | 'url'; url: string; root: string; bundle: string; scheme: string; configuration: string; sim: Sim; archived: boolean; created: number; updated: number; last: { id: string; status: Status; created: number } | null };
 export type Build = { id: string; project: string; repo: string; name: string; mode: string; status: Status; error: string | null; created: number; finished: number | null; scheme?: string; configuration?: string; sim?: Sim };
-export type BuildFull = Build & { steps: { name: string; status: string; result: string | null }[]; started?: string; link?: string; files?: Record<string, number>; why?: { code: string; title: string; text: string }; log?: string };
+export type Issue = { path: string; line: number; col: number; level: 'error' | 'warning'; text: string };
+export type BuildFull = Build & { steps: { name: string; status: string; result: string | null }[]; started?: string; link?: string; files?: Record<string, number>; why?: { code: string; title: string; text: string }; log?: string; issues?: Issue[] };
 export const STATUS: Record<Status, string> = { queued: 'В очереди', running: 'Собирается', success: 'Готово', failure: 'Ошибка', cancelled: 'Остановлена' };
 export const MODE: Record<string, string> = { xcode: 'Xcode', repo: 'Сайт из репозитория', url: 'Сайт по адресу' };
 export const ago = (t: number) => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'только что' : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.floor(m / 60)} ч назад` : new Date(t).toLocaleDateString('ru'); };
@@ -34,3 +35,6 @@ export async function loadShots(id: string): Promise<Shots> {
   const info = await get('info.json', 'application/json');
   return { images, video: await get('video.mp4', 'video/mp4'), crash: await get('crash.ips', 'text/plain'), info: info ? JSON.parse(await info.text()) : null };
 }
+export type CodeFile = { path: string; sha: string; size: number; text: boolean };
+export type Code = { branch: string; head: string | null; cut: boolean; files: CodeFile[] };
+export type Version = { sha: string; message: string; at: number; who: string };

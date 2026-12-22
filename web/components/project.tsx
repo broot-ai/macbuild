@@ -18,24 +18,26 @@ export function SimFields({ sim, set }: { sim: Sim; set: (s: Sim) => void }) {
 type Form = { repo: string; name: string; mode: string; url: string; root: string; bundle: string; scheme: string; configuration: string };
 export function ProjectForm({ project, close, done }: { project?: Project; close: () => void; done: (id: string) => void }) {
   const me = useMe(), toast = useToast(), repos = useLoad(() => api<{ full: string; private: boolean }[]>('/repos'), []);
-  const [f, setF] = useState<Form>(project ?? { repo: '', name: '', mode: 'xcode', url: '', root: '', bundle: '', scheme: '', configuration: 'Release' }), [note, setNote] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState<unknown>();
+  const [f, setF] = useState<Form>(project ?? { repo: '', name: '', mode: 'xcode', url: '', root: '', bundle: '', scheme: '', configuration: 'Release' }), [note, setNote] = useState(''), [empty, setEmpty] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<unknown>();
   const up = (k: keyof Form) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const choose = async (repo: string) => {
     setF(x => ({ ...x, repo, name: x.name || repo.split('/')[1] || '' })); if (!repo) return;
-    setNote('Смотрим, что внутри…');
-    try { const d = await api(`/detect?repo=${encodeURIComponent(repo)}`); setNote(d.note); if (d.mode) setF(x => ({ ...x, mode: d.mode, root: d.root })); } catch (e) { setNote((e as Error).message); }
+    setEmpty(false); setNote('Смотрим, что внутри…');
+    try { const d = await api(`/detect?repo=${encodeURIComponent(repo)}`); setNote(d.note); setEmpty(!!d.empty); if (d.mode) setF(x => ({ ...x, mode: d.mode, root: d.root })); } catch (e) { setNote((e as Error).message); }
   };
   return <Modal title={project ? 'Настройки проекта' : 'Новый проект'} close={close}>{repos.error ? <Problem error={repos.error} retry={repos.reload} /> : !repos.data ? <Skeleton /> : !repos.data.length ? <><p className="text-dim">Сначала откройте сервису доступ хотя бы к одному репозиторию. Остальные он не увидит.</p><LinkBtn href={me?.install ?? '/login'} kind="main">Подключить репозиторий</LinkBtn></> :
-    <form className="grid gap-4" onSubmit={async e => { e.preventDefault(); setBusy(true); setError(undefined); try { const r = await api('/projects', { ...f, sim: project?.sim ?? {}, id: project?.id, archived: project?.archived }); toast(project ? 'Сохранено' : 'Проект создан'); done(r.id); } catch (x) { setError(x); } setBusy(false); }}>
+    <form className="grid gap-4" onSubmit={async e => { e.preventDefault(); setBusy(true); setError(undefined); try { if (empty) await api('/starter', { repo: f.repo, name: f.name }); const r = await api('/projects', { ...f, ...(empty ? { mode: 'xcode', root: '', scheme: '' } : {}), sim: project?.sim ?? {}, id: project?.id, archived: project?.archived }); toast(project ? 'Сохранено' : 'Проект создан'); done(r.id); } catch (x) { setError(x); } setBusy(false); }}>
       <Label label="Репозиторий" hint={note || undefined}><Select required value={f.repo} onChange={e => choose(e.target.value)}><option value="">Выберите</option>{repos.data.map(r => <option key={r.full} value={r.full}>{r.full}{r.private ? ' (закрытый)' : ''}</option>)}{project && !repos.data.some(r => r.full === project.repo) && <option>{project.repo}</option>}</Select></Label>
-      {!project && me?.install && <a className="text-dim underline text-[13px] -mt-2" href={me.install}>Нет нужного? Измените список на GitHub</a>}
+      {!project && me?.install && <a className="text-dim underline text-[13px] -mt-2" href={me.install}>Нет нужного? Откройте к нему доступ на GitHub</a>}{!project && <p className="text-dim text-[13px] -mt-2">Ещё нет кода? <a className="underline" href="https://github.com/new" target="_blank" rel="noopener">Создайте пустой репозиторий</a>, а стартовое приложение добавим мы.</p>}
       <Label label="Название"><Input required maxLength={30} value={f.name} onChange={up('name')} /></Label>
-      <Label label="Что собираем"><Select value={f.mode} onChange={up('mode')}><option value="xcode">Проект Xcode (Swift)</option><option value="repo">Сайт из репозитория</option><option value="url">Сайт по адресу</option></Select></Label>
+      {empty ? <div className="card bg-bg2 p-4"><p className="font-medium">Начнём с чистого приложения</p><p className="text-dim">Добавим в репозиторий рабочий проект SwiftUI с одним экраном. Его сразу можно запустить и развивать вместе с ИИ.</p></div> : <>
+      <Label label="Что собираем"><Select value={f.mode} onChange={up('mode')}><option value="xcode">Приложение на Swift</option><option value="repo">Сайт из репозитория</option><option value="url">Сайт по адресу</option></Select></Label>
       {f.mode === 'url' ? <Label label="Адрес сайта"><Input required type="url" value={f.url} onChange={up('url')} placeholder="https://" /></Label> : <Label label="Папка проекта" hint="Пусто, если проект лежит в корне"><Input value={f.root === '.' ? '' : f.root} onChange={up('root')} autoCapitalize="none" /></Label>}
       {f.mode === 'xcode' ? <div className="grid sm:grid-cols-2 gap-4"><Label label="Схема" hint="Пусто: выберем сами"><Input value={f.scheme} onChange={up('scheme')} /></Label><Label label="Конфигурация"><Select value={f.configuration} onChange={up('configuration')}><option>Release</option><option>Debug</option></Select></Label></div>
         : <Label label="Bundle ID" hint="Имя приложения для Apple. Можно оставить пустым"><Input value={f.bundle} onChange={up('bundle')} placeholder="com.ivan.shop" autoCapitalize="none" /></Label>}
-      <p className="text-dim text-[13px]">При первой сборке добавим в основную ветку один файл: .github/workflows/vibemac.yml</p>
-      {!!error && <Problem error={error} />}<Btn type="submit" kind="main" busy={busy}>{project ? 'Сохранить' : 'Создать проект'}</Btn></form>}</Modal>;
+      </>}
+      <p className="text-dim text-[13px]">При первом запуске добавим в основную ветку один файл: .github/workflows/vibemac.yml</p>
+      {!!error && <Problem error={error} />}<Btn type="submit" kind="main" busy={busy}>{project ? 'Сохранить' : empty ? 'Создать приложение' : 'Открыть в студии'}</Btn></form>}</Modal>;
 }
 export function NeedLogin({ what }: { what: string }) {
   const me = useMe();

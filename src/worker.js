@@ -1,4 +1,6 @@
 import WORKFLOW from './vibemac.yml';
+import { Oops, unb64, okRepo, api, web, gh, ghJson } from './github.js';
+import { listFiles, readFile, saveFiles, versions, restore, starter, findIssues } from './code.js';
 import { explain } from '../web/lib/errors.js';
 
 const FILE = '.github/workflows/vibemac.yml';
@@ -6,7 +8,6 @@ const MARK = '# vibemac:';
 const DAY_LIMIT = 40;
 const DONE = ['success', 'failure', 'cancelled'];
 
-class Oops extends Error { constructor(status, message) { super(message); this.status = status; } }
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 const go = (to, cookies = []) => {
@@ -17,7 +18,7 @@ const go = (to, cookies = []) => {
 const rand = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const b64 = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
-const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
 
 // ---------- база ----------
 let ready;
@@ -61,35 +62,15 @@ async function open(db, purpose, req) {
 const drop = purpose => `__Host-${purpose}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 
 // ---------- GitHub ----------
-const api = env => env.GH_API || 'https://api.github.com';
-const web = env => env.GH_WEB || 'https://github.com';
-async function gh(env, token, path, init = {}) {
-  const r = await fetch(api(env) + path, {
-    ...init,
-    headers: {
-      accept: 'application/vnd.github+json', 'user-agent': 'VibeMac', 'x-github-api-version': '2022-11-28',
-      ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.body ? { 'content-type': 'application/json' } : {}),
-    },
-    body: init.body ? JSON.stringify(init.body) : undefined,
-  });
-  if (r.status === 401 && token) throw new Oops(401, 'Вход устарел. Войдите через GitHub ещё раз.');
-  return r;
-}
-async function ghJson(env, token, path, what) {
-  const r = await gh(env, token, path);
-  if (!r.ok) throw new Oops(r.status === 404 ? 404 : 502, r.status === 404 ? `${what}: не найдено или нет доступа.` : `${what}: GitHub ответил ошибкой ${r.status}. Попробуйте через минуту.`);
-  return r.json();
-}
-
 // ---------- первый запуск и вход ----------
 async function setup(env, url) {
-  if (await getConf(env.DB, 'app')) return go('/overview/');
+  if (await getConf(env.DB, 'app')) return go('/');
   let org = false;
   try { org = (await (await gh(env, null, `/users/${env.OWNER_GITHUB}`)).json()).type === 'Organization'; } catch {}
   const state = rand(16);
   const manifest = {
     name: `VibeMac ${env.OWNER_GITHUB}`, url: url.origin, redirect_url: `${url.origin}/setup/done`,
-    callback_urls: [`${url.origin}/auth/callback`], setup_url: `${url.origin}/projects/?installed=1`, public: true,
+    callback_urls: [`${url.origin}/auth/callback`], setup_url: `${url.origin}/?installed=1`, public: true,
     description: 'Собирает и проверяет приложения для iPhone на Mac от GitHub Actions.',
     default_permissions: { actions: 'write', contents: 'write', workflows: 'write', metadata: 'read' }, default_events: [],
   };
@@ -101,7 +82,7 @@ async function setup(env, url) {
     { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'set-cookie': await seal(env.DB, 'setup', { state }, 3600) } });
 }
 async function setupDone(env, url, req) {
-  if (await getConf(env.DB, 'app')) return go('/overview/');
+  if (await getConf(env.DB, 'app')) return go('/');
   const s = await open(env.DB, 'setup', req);
   if (!s || s.state !== url.searchParams.get('state')) throw new Oops(400, 'Ссылка устарела. Откройте /setup ещё раз.');
   const r = await gh(env, null, `/app-manifests/${encodeURIComponent(url.searchParams.get('code') || '')}/conversions`, { method: 'POST' });
@@ -119,7 +100,7 @@ async function login(env, url) {
 }
 async function callback(env, url, req) {
   const app = await getApp(env), s = await open(env.DB, 'oauth', req);
-  if (url.searchParams.get('error')) return go('/overview/');
+  if (url.searchParams.get('error')) return go('/');
   if (!s || s.state !== url.searchParams.get('state')) return go('/login');
   const r = await fetch(`${web(env)}/login/oauth/access_token`, {
     method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json', 'user-agent': 'VibeMac' },
@@ -133,7 +114,7 @@ async function callback(env, url, req) {
     .bind(u.id, u.login, u.avatar_url, now, now).run();
   if ((await open(env.DB, 'setup', req))?.owner) await env.DB.prepare('INSERT OR IGNORE INTO config (k,v) VALUES (?,?)').bind('admin', String(u.id)).run();
   const life = Math.min(t.expires_in || 28800, 28800) - 60;
-  return go('/overview/', [await seal(env.DB, 'me', { t: t.access_token, id: u.id, login: u.login, avatar: u.avatar_url }, life), drop('oauth'), drop('setup')]);
+  return go('/', [await seal(env.DB, 'me', { t: t.access_token, id: u.id, login: u.login, avatar: u.avatar_url }, life), drop('oauth'), drop('setup')]);
 }
 
 // ---------- репозитории ----------
@@ -144,7 +125,7 @@ async function repos(env, me) {
     .sort((a, b) => (b.pushed_at || '').localeCompare(a.pushed_at || ''))
     .map(r => ({ full: r.full_name, private: r.private, pushed: r.pushed_at }));
 }
-const okRepo = s => /^[\w.-]+\/[\w.-]+$/.test(s || '') && !s.split('/').some(p => /^\.+$/.test(p));
+
 
 async function ensureWorkflow(env, me, repo, branch) {
   const path = `/repos/${repo}/contents/${FILE}`;
@@ -215,8 +196,9 @@ async function detect(env, me, repo) {
   if (!okRepo(repo)) throw new Oops(400, 'Выберите репозиторий.');
   const r = await ghJson(env, me.t, `/repos/${repo}`, 'Репозиторий');
   const t = await gh(env, me.t, `/repos/${repo}/git/trees/${encodeURIComponent(r.default_branch)}?recursive=1`);
-  if (!t.ok) return { mode: null, note: 'Репозиторий пустой.' };
-  const paths = (await t.json()).tree.map(x => x.path).filter(p => !/(^|\/)(node_modules|Pods)\//.test(p));
+  if (!t.ok) return { mode: null, empty: true, note: 'Репозиторий пустой.' };
+  const paths = [...new Set((await t.json()).tree.flatMap(x => [x.path, ...(x.path.match(/^.*?\.xcodeproj(?=\/)/) ?? [])]))].filter(p => !/(^|\/)(node_modules|Pods)\//.test(p));
+  if (paths.every(p => /^(README(\.md)?|LICENSE(\.\w+)?|\.gitignore|\.gitattributes)$/i.test(p))) return { mode: null, empty: true, note: 'Кода пока нет.' };
   const dir = p => p.split('/').slice(0, -1).join('/');
   const best = a => a.sort((x, y) => x.split('/').length - y.split('/').length)[0];
   const x = best(paths.filter(p => /\.xcodeproj$/.test(p))) ?? best(paths.filter(p => /(^|\/)project\.yml$/.test(p)));
@@ -291,11 +273,11 @@ async function buildState(env, web_, me, id) {
       let log = '';
       if (job) {
         const l = await gh(env, me.t, `/repos/${b.repo}/actions/jobs/${job.id}/logs`);
-        if (l.ok) log = (await l.text()).slice(-200000);
+        if (l.ok) log = (await l.text()).slice(-600000);
       }
       const waited = job && !job.steps?.length && Date.parse(run.updated_at) - Date.parse(run.created_at) > 6e5;
       const why = explain(log, waited ? 'no_runner' : run.conclusion);
-      out.error = why.code; out.why = why;
+      out.error = why.code; out.why = why; out.issues = findIssues(log, b.repo);
       out.log = log.split('\n').map(x => x.replace(/^\d{4}-\S+Z /, '').replace(/\u001b\[[\d;]*m/g, '')).filter(x => x.trim() && !x.startsWith('##[')|| x.startsWith('##[error]')).slice(-250).join('\n');
     }
   }
@@ -402,6 +384,16 @@ async function route(req, env) {
     await env.DB.batch([env.DB.prepare('DELETE FROM builds WHERE user_id=? AND project_id=?').bind(me.id, String(body.id)), env.DB.prepare('DELETE FROM projects WHERE user_id=? AND id=?').bind(me.id, String(body.id))]);
     return json({ ok: true });
   }
+  if (p === '/api/starter' && post) return json(await starter(env, me, body));
+  if (p.startsWith('/api/code/')) {
+    const pr = await env.DB.prepare('SELECT repo FROM projects WHERE id=? AND user_id=?').bind(String(post ? body.project : url.searchParams.get('project')), me.id).first();
+    if (!pr) throw new Oops(404, 'Проект не найден.');
+    if (p === '/api/code/files') return json(await listFiles(env, me, pr.repo));
+    if (p === '/api/code/file') return json(await readFile(env, me, pr.repo, url.searchParams.get('sha')));
+    if (p === '/api/code/versions') return json(await versions(env, me, pr.repo));
+    if (p === '/api/code/save' && post) return json(await saveFiles(env, me, pr.repo, body));
+    if (p === '/api/code/restore' && post) return json(await restore(env, me, pr.repo, body.sha));
+  }
   if (p === '/api/storage') return json(await storage(env, me));
   if (p === '/api/storage/delete' && post) return json(await dropFile(env, me, body));
   if (p === '/api/account/delete' && post) {
@@ -444,7 +436,7 @@ export default {
       if (status === 500) console.error(e.stack || e);
       const message = status === 500 ? 'Внутренняя ошибка сервиса. Попробуйте ещё раз.' : e.message;
       if (new URL(req.url).pathname.startsWith('/api/')) return json({ error: message }, status);
-      return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VibeMac</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/plain.css"><main class="wrap narrow stack" style="align-content:start"><h1>Не получилось</h1><p>${esc(message)}</p><a class="btn" href="/overview/">На главную</a></main></html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
+      return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VibeMac</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/plain.css"><main class="wrap narrow stack" style="align-content:start"><h1>Не получилось</h1><p>${esc(message)}</p><a class="btn" href="/">На главную</a></main></html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
     }
   },
 };

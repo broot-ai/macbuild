@@ -85,7 +85,7 @@ export async function inspect(file: File): Promise<Report> {
   for (const i of icons.slice(0, 3)) { try { icon = await normalPng(await i.data()); break; } catch {} }
   const hasAssets = !!get(app + 'Assets.car');
   if (hasAssets) add('store', 'pass', 'Каталог ресурсов есть', 'Assets.car на месте. Иконку 1024 внутри него браузер прочитать не может, проверьте её сами.');
-  else add('store', 'fail', 'Нет каталога ресурсов', 'App Store берёт иконку 1024×1024 из Assets.car, а его нет.', 'Добавьте AppIcon в Assets.xcassets. Набор сделает App Icon Generator.');
+  else add('store', 'fail', 'Нет каталога ресурсов', 'App Store берёт иконку 1024×1024 из Assets.car, а его нет.', 'Добавьте AppIcon в Assets.xcassets. Набор сделает инструмент «Иконка приложения».');
   if (info.UILaunchScreen !== undefined || info.UILaunchStoryboardName) add('store', 'pass', 'Экран запуска есть', 'Приложение займёт весь экран.');
   else add('store', 'fail', 'Нет экрана запуска', 'Без него Apple не примет сборку.', 'Добавьте UILaunchScreen в Info.plist.');
   if (main?.sdk) add('store', bigger('26.0', main.sdk) ? 'fail' : 'pass', `Собрано с iOS SDK ${main.sdk}`, bigger('26.0', main.sdk) ? 'С апреля 2026 года App Store принимает сборки с iOS 26 SDK и новее.' : 'Подходит под требование iOS 26 SDK.', bigger('26.0', main.sdk) ? 'Соберите в Xcode 26 или новее.' : undefined);

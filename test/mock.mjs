@@ -1,13 +1,22 @@
 import http from 'node:http'; import { execSync } from 'node:child_process'; import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+// Маленький git в памяти: репозиторий с кодом и пустой
+const SH = t => createHash('sha1').update(t).digest('hex'), blobs = {}, trees = {}, commits = {}, refs = {};
+const blob = t => { const h = SH('b' + t); blobs[h] = t; return h; }, treeOf = m => { const h = SH(JSON.stringify(m)); trees[h] = m; return h; };
+const commitOf = (tree, parents, message) => { const h = SH(tree + parents + message + Math.random()); commits[h] = { sha: h, tree, parents, message, at: new Date().toISOString() }; return h; };
+const swiftUI = readFileSync(new URL('../example/swift/App/MainApp.swift', import.meta.url), 'utf8');
+refs['broot-ai/dalia'] = commitOf(treeOf({ 'ios/Demo.xcodeproj/project.pbxproj': blob('// старый проект'), 'ios/Demo/DemoApp.swift': blob(swiftUI), 'ios/Demo/ContentView.swift': blob('import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        Foo()\n    }\n}\n'), 'README.md': blob('# Demo') }), [], 'Первая версия');
 let file = null, runs = [], polls = 0, scenario = 'ok', dispatchTries = 0; const seen = [];
 execSync(`rm -rf /tmp/mk && mkdir -p /tmp/mk && cd /tmp/mk && head -c 300000 /dev/urandom > App.ipa && python3 -c "
-from PIL import Image
-for i,c in enumerate(['#cde','#edc','#ced'],1): Image.new('RGB',(390,844),c).save(f'{i}.png')" && zip -q0 ipa.zip App.ipa && echo '{"device":"iPhone 17","ios":"26.5","asked":"","matched":true}' > info.json && zip -q s.zip 1.png 2.png 3.png info.json`);
+from PIL import Image, ImageDraw
+for i,c in enumerate(['#cde','#edc','#ced'],1): im=Image.new('RGB',(1206,2622),c); d=ImageDraw.Draw(im); d.rectangle((90,300,700,380),fill='#234'); [d.rounded_rectangle((60,520+k*250,1146,730+k*250),40,fill='#fff') for k in range(8)]; im.save(f'{i}.png')" && zip -q0 ipa.zip App.ipa && echo '{"device":"iPhone 17","ios":"26.5","asked":"","matched":true}' > info.json && zip -q s.zip 1.png 2.png 3.png info.json`);
 http.createServer(async (q, s) => {
   let body = ''; for await (const c of q) body += c; const u = new URL(q.url, 'http://x'), p = u.pathname;
   const j = (d, c = 200) => { s.writeHead(c, { 'content-type': 'application/json' }); s.end(JSON.stringify(d)); };
   seen.push(q.method + ' ' + p);
   if (p === '/_set') { scenario = u.searchParams.get('s'); polls = 0; return j(1); }
+  if (p === '/_push') { const R = 'broot-ai/dalia', m = { ...trees[commits[refs[R]].tree] }; m['ios/Demo/ContentView.swift'] = blob('// чужая правка'); refs[R] = commitOf(treeOf(m), [refs[R]], 'Чужая правка'); return j(1); }
+  if (p === '/_repo') { const c = commits[refs['broot-ai/' + u.searchParams.get('r')]]; return j(Object.fromEntries(Object.entries(trees[c.tree]).map(([k, h]) => [k, blobs[h]]))); }
   if (p === '/_seen') return j({ seen, file: file && Buffer.from(file, 'base64').toString().slice(0, 20), runs });
   if (p === '/users/broot-ai') return j({ type: 'User' });
   if (p === '/login/oauth/authorize') { s.writeHead(302, { location: u.searchParams.get('redirect_uri') + '?code=c&state=' + u.searchParams.get('state') }); return s.end(); }
@@ -17,9 +26,24 @@ http.createServer(async (q, s) => {
   if (p === '/user') return j({ id: 7, login: 'broot-ai', avatar_url: '' });
   const repo = { full_name: 'broot-ai/dalia', private: false, default_branch: 'main', permissions: { push: true }, pushed_at: '2026-12-20T00:00:00Z' };
   if (p === '/user/installations') return j({ installations: [{ id: 1 }] });
-  if (p === '/user/installations/1/repositories') return j({ repositories: [repo, { ...repo, full_name: 'broot-ai/surgut-transport', private: true }] });
-  if (p === '/repos/broot-ai/dalia') return j(repo);
-  if (p.includes('/git/trees/')) return j({ tree: [{ path: 'ios/Demo.xcodeproj' }, { path: 'ios/Demo/A.swift' }] });
+  if (p === '/user/installations/1/repositories') return j({ repositories: [repo, { ...repo, full_name: 'broot-ai/new-app', private: true }] });
+  const g = p.match(/^\/repos\/(broot-ai\/[\w-]+)(?:\/(.*))?$/);
+  if (g && !g[2]) return j({ ...repo, full_name: g[1] });
+  if (g) {
+    const R = g[1], at = g[2], asTree = m => Object.entries(m).map(([path, sha]) => ({ path, sha, type: 'blob', mode: '100644', size: blobs[sha].length })), D = body ? JSON.parse(body) : {};
+    if (p === '/repos/broot-ai/_edit') return;
+    if (at === 'git/ref/heads/main') return refs[R] ? j({ object: { sha: refs[R] } }) : j({}, 409);
+    if (at.startsWith('git/trees/') ) { const id = at.slice(10), c = commits[id === 'main' ? refs[R] : id]; return c ? j({ tree: asTree(trees[c.tree]), truncated: false }) : j({}, 404); }
+    if (at === 'git/trees') { const m = { ...trees[commits[D.base_tree].tree] }; for (const f of D.tree) { if (f.content === undefined) delete m[f.path]; else m[f.path] = blob(f.content); } return j({ sha: treeOf(m) }, 201); }
+    if (at.startsWith('git/blobs/')) { const t = blobs[at.slice(10)]; return j({ size: t.length, content: Buffer.from(t).toString('base64') }); }
+    if (at === 'git/commits') return j({ sha: commitOf(D.tree, D.parents, D.message) }, 201);
+    if (at.startsWith('git/commits/')) { const c = commits[at.slice(12)]; return j({ tree: { sha: c.tree }, message: c.message }); }
+    if (at === 'git/refs/heads/main') { if (commits[D.sha].parents[0] !== refs[R]) return j({}, 422); refs[R] = D.sha; return j({}); }
+    if (at === 'commits') { const l = []; for (let c = commits[refs[R]]; c; c = commits[c.parents[0]]) l.push({ sha: c.sha, commit: { message: c.message, committer: { date: c.at }, author: { name: 'me' } } }); return j(l); }
+    if (at.startsWith('compare/')) return j({ status: at.slice(8).split('...')[0] === refs[R] ? 'identical' : 'ahead' });
+    if (at.startsWith('contents/') && q.method === 'PUT') { const m = refs[R] ? { ...trees[commits[refs[R]].tree] } : {}; m[at.slice(9)] = blob(Buffer.from(D.content, 'base64').toString()); refs[R] = commitOf(treeOf(m), refs[R] ? [refs[R]] : [], D.message); return j({}, 201); }
+    if (at.startsWith('contents/')) { const h = refs[R] && trees[commits[refs[R]].tree][at.slice(9)]; return h ? j({ content: Buffer.from(blobs[h]).toString('base64'), sha: h }) : j({}, 404); }
+  }
   if (p === '/repos/broot-ai/dalia/actions/artifacts') return j({ artifacts: runs.slice(0, 1).flatMap(r => [{ id: 1, name: 'vibemac-ipa', size_in_bytes: 3e5 }, { id: 2, name: 'vibemac-screens', size_in_bytes: 2e4 }].map(a => ({ ...a, workflow_run: { id: r.id }, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 14 * 864e5).toISOString() }))) });
   if (q.method === 'DELETE') { s.writeHead(204); return s.end(); }
   if (p.includes('/contents/')) { if (q.method === 'PUT') { file = JSON.parse(body).content; return j({}, 201); } return file ? j({ content: file, sha: 'a' }) : j({}, 404); }
@@ -31,6 +55,6 @@ http.createServer(async (q, s) => {
     return j({ jobs: [{ id: 5, status: done ? 'completed' : 'in_progress', started_at: new Date(Date.now() - 3e5).toISOString(), steps: n.map((name, i) => done ? { name, status: 'completed', conclusion: bad ? (i < 2 ? 'success' : i === 2 ? 'failure' : 'skipped') : 'success' } : { name, status: i < 2 ? 'completed' : i === 2 ? 'in_progress' : 'queued', conclusion: i < 2 ? 'success' : null }) }] }); }
   if (p.endsWith('/artifacts')) return j({ artifacts: [{ id: 1, name: 'vibemac-ipa', size_in_bytes: 3e5 }, { id: 2, name: 'vibemac-screens', size_in_bytes: 2e4 }] });
   if (p.endsWith('/zip')) { s.writeHead(200); return s.end(readFileSync(p.includes('/1/') ? '/tmp/mk/ipa.zip' : '/tmp/mk/s.zip')); }
-  if (p.endsWith('/logs')) { s.writeHead(200); return s.end("2026-12-22T10:00:00.1Z ##[group]Run set -e\n2026-12-22T10:00:01.1Z /w/Demo/A.swift:12:5: error: cannot find 'Foo' in scope\n2026-12-22T10:00:02.1Z ##[error][MB_XCODE] Xcode не собрал проект\n"); }
+  if (p.endsWith('/logs')) { s.writeHead(200); return s.end("2026-12-22T10:00:00.1Z ##[group]Run set -e\n2026-12-22T10:00:01.1Z /Users/runner/work/dalia/dalia/ios/Demo/ContentView.swift:5:9: error: cannot find 'Foo' in scope\n2026-12-22T10:00:02.1Z ##[error][MB_XCODE] Xcode не собрал проект\n"); }
   j({}, 404);
 }).listen(8899);
