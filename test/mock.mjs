@@ -5,7 +5,7 @@ const SH = t => createHash('sha1').update(t).digest('hex'), blobs = {}, trees = 
 const blob = t => { const h = SH('b' + t); blobs[h] = t; return h; }, treeOf = m => { const h = SH(JSON.stringify(m)); trees[h] = m; return h; };
 const commitOf = (tree, parents, message) => { const h = SH(tree + parents + message + Math.random()); commits[h] = { sha: h, tree, parents, message, at: new Date().toISOString() }; return h; };
 const swiftUI = readFileSync(new URL('../example/swift/App/MainApp.swift', import.meta.url), 'utf8');
-refs['broot-ai/dalia'] = commitOf(treeOf({ 'ios/Demo.xcodeproj/project.pbxproj': blob('// старый проект'), 'ios/Demo/DemoApp.swift': blob(swiftUI), 'ios/Demo/ContentView.swift': blob('import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        Foo()\n    }\n}\n'), 'README.md': blob('# Demo') }), [], 'Первая версия');
+refs['broot-ai/dalia'] = commitOf(treeOf({ 'ios/Demo.xcodeproj/project.pbxproj': blob('// старый проект'), 'ios/Demo/DemoApp.swift': blob(swiftUI), 'ios/Demo/ContentView.swift': blob('import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        Foo()\n    }\n}\n'), 'README.md': blob('# Demo'), 'ios/Demo/Assets.xcassets/AppIcon.appiconset/icon.png': blob(readFileSync(new URL('../web/public/logo-96.png', import.meta.url))) }), [], 'Первая версия');
 let zipKind = 'ipa.zip', ghNow = 'gr0', ghExp = 28800; const ghRefresh = [];
 let file = null, runs = [], polls = 0, scenario = 'ok', dispatchTries = 0, tries = 1; const tgFiles = {}, seen = [], tg = [], blobTries = [];
 execSync(`rm -rf /tmp/mk && mkdir -p /tmp/mk && cd /tmp/mk && head -c 300000 /dev/urandom > App.ipa && python3 -c "
@@ -52,7 +52,7 @@ http.createServer(async (q, s) => {
     const R = g[1], at = g[2], asTree = m => Object.entries(m).map(([path, sha]) => ({ path, sha, type: 'blob', mode: '100644', size: blobs[sha].length })), D = body ? JSON.parse(body) : {};
     if (p === '/repos/broot-ai/_edit') return;
     if (at === 'git/ref/heads/main') return refs[R] ? j({ object: { sha: refs[R] } }) : j({}, 409);
-    if (at.startsWith('git/trees/') ) { const id = at.slice(10), c = commits[id === 'main' ? refs[R] : id]; return c ? j({ tree: asTree(trees[c.tree]), truncated: false }) : j({}, 404); }
+    if (at.startsWith('git/trees/') ) { const id = at.slice(10), c = commits[id === 'main' || id === 'HEAD?recursive=1' || id === 'HEAD' ? refs[R] : id]; return c ? j({ tree: asTree(trees[c.tree]), truncated: false }) : j({}, 404); }
     if (at === 'git/blobs') { blobTries.push(q.headers['content-length'] ?? 'поток'); return j({ sha: blob(Buffer.from(D.content, 'base64').toString('latin1')) }, 201); }
     if (at === 'git/trees') { const m = { ...trees[commits[D.base_tree]?.tree ?? D.base_tree] }; for (const f of D.tree) { if (f.sha) m[f.path] = f.sha; else if (f.content === undefined) delete m[f.path]; else m[f.path] = blob(f.content); } return j({ sha: treeOf(m) }, 201); }
     if (at.startsWith('git/blobs/')) { const t = blobs[at.slice(10)]; return j({ size: t.length, content: Buffer.from(t).toString('base64') }); }

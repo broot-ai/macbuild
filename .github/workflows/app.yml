@@ -7,7 +7,7 @@ jobs:
   app:
     strategy: { fail-fast: false, matrix: { os: [macos-26, macos-latest] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    timeout-minutes: 75
     env: { N: "${{ github.run_number }}" }
     steps:
       - uses: actions/checkout@v6
@@ -17,19 +17,19 @@ jobs:
           xcodebuild -version; brew list xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen
           mkdir -p "$RUNNER_TEMP/out/Payload"; cd ios && xcodegen generate -q
           xcodebuild -project CoderVerifure.xcodeproj -scheme CoderVerifure -configuration Release -destination generic/platform=iOS -derivedDataPath "$RUNNER_TEMP/dd" -quiet CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO CURRENT_PROJECT_VERSION="$N" build 2>&1 | tee "$RUNNER_TEMP/out/build.log" | grep -E "error|warning: .*(deprec|unused)" || true
-          test -d "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app"
+          B="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app"; if grep -q "error:" "$RUNNER_TEMP/out/build.log"; then exit 1; fi; test -x "$B/CoderVerifure"; test -x "$B/PlugIns/CoderVerifureWidgets.appex/CoderVerifureWidgets"
           cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app" "$RUNNER_TEMP/out/Payload/"; cd "$RUNNER_TEMP/out" && zip -qry CoderVerifure.ipa Payload && rm -rf Payload && ls -l
       - uses: actions/upload-artifact@v4
         with: { name: "CoderVerifure-${{ matrix.os }}", path: "${{ runner.temp }}/out/CoderVerifure.ipa", retention-days: 7 }
       - name: Проверка на симуляторе
         if: startsWith(github.ref, 'refs/heads/app-check-')
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: |
           xcrun simctl list devices available | grep -E "iPhone" | tail -8; ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;d=json.load(sys.stdin)["devices"];l=[(k,x["udid"]) for k in sorted(d) if "iOS" in k for x in d[k] if "Pro Max" in x["name"]];print(l[-1][1])')
-          xcrun simctl boot "$ID"; cd ios; xcodebuild -project CoderVerifure.xcodeproj -scheme CoderVerifure -configuration Debug -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/dd2" -quiet CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build
+          xcrun simctl boot "$ID"; cd ios; xcodebuild -project CoderVerifure.xcodeproj -scheme CoderVerifure -configuration Debug -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/dd2" -quiet CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO build
           xcrun simctl bootstatus "$ID" -b >/dev/null; xcrun simctl install booted "$RUNNER_TEMP/dd2/Build/Products/Debug-iphonesimulator/CoderVerifure.app"; cd ..
           npm ci --no-audit --no-fund >/dev/null 2>&1; (cd web && npm ci --no-audit --no-fund >/dev/null 2>&1 && npx next build >/dev/null 2>&1); ls web/out | head -3
-          perl -e 'alarm 900; exec @ARGV' bash ios/screens.sh "$RUNNER_TEMP/shots" </dev/null || true
+          perl -e 'alarm 2400; exec @ARGV' bash ios/screens.sh "$RUNNER_TEMP/shots" </dev/null || true
           cd "$RUNNER_TEMP/shots" && for f in *.png; do sips -Z 1100 "$f" >/dev/null; done; pkill -f wrangler; pkill -f mock.mjs; pkill -f mac.mjs; true
       - name: Отдаём результат
         if: always()
@@ -37,7 +37,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           if [ "$GITHUB_REF" = refs/heads/main ] && [ -f out/CoderVerifure.ipa ]; then
-            V=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' "$GITHUB_WORKSPACE/ios/project.yml")
+            V=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' "$GITHUB_WORKSPACE/ios/project.yml" | head -1)
             python3 -c 'import json,os,sys;p="out/CoderVerifure.ipa";n=open(sys.argv[2]).read().strip();json.dump({"version":sys.argv[1],"build":int(os.environ["N"]),"size":os.path.getsize(p),"notes":n},open("out/version.json","w"),ensure_ascii=False)' "$V" "$GITHUB_WORKSPACE/ios/notes.txt"
             gh release view ios -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create ios -R "$GITHUB_REPOSITORY" --title "Приложение Coder Verifure" --notes "Готовый IPA. Подпишите его своим Apple ID." --latest=false || true
             gh release upload ios out/CoderVerifure.ipa out/version.json -R "$GITHUB_REPOSITORY" --clobber

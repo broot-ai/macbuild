@@ -30,6 +30,15 @@ struct Build: Decodable, Identifiable, Hashable {
     let sim: Sim?; let agent: String?; let steps: [Step]?; let started: String?; let attempt: Int?; let link: String?; let files: [String: Double]?; let why: Why?; let log: String?; let issues: [Issue]?
     static func == (a: Build, b: Build) -> Bool { a.id == b.id && a.status == b.status && a.steps == b.steps && a.files == b.files && a.why == b.why }
     func hash(into h: inout Hasher) { h.combine(id) }
+    var phase: Phase {
+        switch status {
+        case .success: return .ready
+        case .failure: return .failed
+        case .cancelled, .unknown: return .stopped
+        case .queued: return .queued
+        case .running: let on = steps?.contains { $0.name == "Живой iPhone" && $0.status == "in_progress" } ?? false; return sim?.live == true && on ? .live : .running
+        }
+    }
     var begun: Date { started.flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date(ms: created) }
 }
 struct Repo: Decodable, Identifiable, Hashable { let full: String; let `private`: Bool; var id: String { full }; var name: String { String(full.split(separator: "/").last ?? "") } }

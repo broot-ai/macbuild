@@ -65,12 +65,12 @@ enum API {
         let clean = name.components(separatedBy: CharacterSet(charactersIn: "\\/:*?\"<>|")).joined(); let to = dir.appendingPathComponent(clean); try FileManager.default.moveItem(at: url, to: to); return to
     }
 }
-private final class Loader: NSObject, URLSessionDownloadDelegate {
-    let tell: @MainActor (Double) -> Void; var done: CheckedContinuation<(URL, URLResponse), Error>?
+private final class Loader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    let tell: @MainActor (Double) -> Void; private var job: URLSessionDownloadTask?; var done: CheckedContinuation<(URL, URLResponse), Error>?
     init(_ t: @escaping @MainActor (Double) -> Void) { tell = t }
     func run(_ r: URLRequest) async throws -> (URL, URLResponse) {
         let s = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil); defer { s.finishTasksAndInvalidate() }
-        return try await withCheckedThrowingContinuation { done = $0; var q = r; q.timeoutInterval = 300; s.downloadTask(with: q).resume() }
+        return try await withTaskCancellationHandler { try await withCheckedThrowingContinuation { done = $0; var q = r; q.timeoutInterval = 300; job = s.downloadTask(with: q); job?.resume(); if Task.isCancelled { job?.cancel() } } } onCancel: { job?.cancel() }
     }
     func urlSession(_ s: URLSession, downloadTask: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten n: Int64, totalBytesExpectedToWrite all: Int64) { if all > 0 { let v = Double(n) / Double(all), t = tell; Task { @MainActor in t(v) } } }
     func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo u: URL) {

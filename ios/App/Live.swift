@@ -12,6 +12,14 @@ import CoreMedia
     var closed = false
     var note: String?
     let layer = AVSampleBufferDisplayLayer()
+    /// Размер картинки в точках видео
+    @ObservationIgnored var size = CGSize.zero
+    /// Место картинки внутри вида. Почти совпавшие пропорции растягиваем до краёв, чтобы не было чёрных полос
+    func fit(_ b: CGSize) -> CGRect {
+        guard size.width > 0, size.height > 0, b.width > 0, b.height > 0 else { return CGRect(origin: .zero, size: b) }
+        let k = (size.width / size.height) / (b.width / b.height); if abs(k - 1) < 0.02 { return CGRect(origin: .zero, size: b) }
+        let w = k > 1 ? b.width : b.width * k, h = k > 1 ? b.height / k : b.height; return CGRect(x: (b.width - w) / 2, y: (b.height - h) / 2, width: w, height: h)
+    }
     @ObservationIgnored private var ws: URLSessionWebSocketTask?; @ObservationIgnored private var format: CMVideoFormatDescription?
     @ObservationIgnored private var n = 0
     @ObservationIgnored private var epoch = 0
@@ -20,7 +28,7 @@ import CoreMedia
     @ObservationIgnored private var stop = false
     @ObservationIgnored private var turn = 0
     let id: String
-    init(id: String) { self.id = id; layer.videoGravity = .resizeAspect; layer.backgroundColor = UIColor.black.cgColor }
+    init(id: String) { self.id = id; layer.videoGravity = .resize; layer.backgroundColor = UIColor.black.cgColor }
     func open() {
         guard !stop else { return }; turn += 1; let my = turn; var r = API.request("/api/live/\(id)"); var c = URLComponents(url: r.url!, resolvingAgainstBaseURL: false)!; c.scheme = c.scheme == "http" ? "ws" : "wss"; r.url = c.url
         let w = API.net.webSocketTask(with: r); w.maximumMessageSize = 8_000_000; ws = w; w.resume()
@@ -50,7 +58,7 @@ import CoreMedia
     private func frame(_ d: Data) {
         n += 1; if n % 3 == 0 { say("ack", ["n": n, "e": epoch]) }; let b = Data(d.dropFirst())
         switch d.first {
-        case 1: format = Self.describe([UInt8](b)); need = true
+        case 1: format = Self.describe([UInt8](b)); need = true; if let f = format { let d = CMVideoFormatDescriptionGetDimensions(f), z = CGSize(width: Int(d.width), height: Int(d.height)); if z != size { size = z; (layer.superlayer?.delegate as? UIView)?.setNeedsLayout() } }
         case 2, 3:
             guard let f = format, !(need && d.first == 3) else { return }
             if layer.status == .failed || layer.requiresFlushToResumeDecoding { layer.flush(); if d.first == 3 { need = true; return } }
@@ -77,10 +85,10 @@ struct LiveScreen: UIViewRepresentable {
     func updateUIView(_ v: Pad, context: Context) {}
     final class Pad: UIView {
         let room: LiveRoom; private var f: [UITouch] = [], two = false, edge = false, last = 0.0
-        init(_ r: LiveRoom) { room = r; super.init(frame: .zero); isMultipleTouchEnabled = true; layer.addSublayer(r.layer); isAccessibilityElement = true; accessibilityLabel = "Экран iPhone"; accessibilityTraits = .allowsDirectInteraction }
+        init(_ r: LiveRoom) { room = r; super.init(frame: .zero); isMultipleTouchEnabled = true; addGestureRecognizer(Grab()); layer.addSublayer(r.layer); isAccessibilityElement = true; accessibilityLabel = "Экран iPhone"; accessibilityTraits = .allowsDirectInteraction }
         required init?(coder: NSCoder) { nil }
-        override func layoutSubviews() { super.layoutSubviews(); CATransaction.begin(); CATransaction.setDisableActions(true); room.layer.frame = bounds; CATransaction.commit() }
-        private func at(_ t: UITouch) -> (Double, Double) { let p = t.location(in: self), c = { (v: CGFloat) in (min(1, max(0, Double(v))) * 10000).rounded() / 10000 }; return (c(p.x / max(1, bounds.width)), c(p.y / max(1, bounds.height))) }
+        override func layoutSubviews() { super.layoutSubviews(); CATransaction.begin(); CATransaction.setDisableActions(true); room.layer.frame = room.fit(bounds.size); CATransaction.commit() }
+        private func at(_ t: UITouch) -> (Double, Double) { let p = t.location(in: self), r = room.fit(bounds.size), c = { (v: CGFloat) in (min(1, max(0, Double(v))) * 10000).rounded() / 10000 }; return (c((p.x - r.minX) / max(1, r.width)), c((p.y - r.minY) / max(1, r.height))) }
         private func one(_ k: String, _ t: UITouch) { let p = at(t); room.say("touch", edge ? ["k": k, "x": p.0, "y": p.1, "e": 3] : ["k": k, "x": p.0, "y": p.1]) }
         private func pinch(_ k: String) { guard f.count == 2 else { return }; let a = at(f[0]), b = at(f[1]); room.say("pinch", ["k": k, "x": a.0, "y": a.1, "x2": b.0, "y2": b.1]) }
         override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { for x in t where f.count < 2 { f.append(x); if f.count == 2 { one("end", f[0]); two = true; pinch("begin") } else { two = false; edge = at(x).1 > 0.965; one("begin", x) } } }
@@ -89,19 +97,60 @@ struct LiveScreen: UIViewRepresentable {
         override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { touchesEnded(t, with: e) }
     }
 }
+/// Забирает касание сразу, чтобы жесты самой программы («назад», закрытие) не мешали листать экран iPhone
+final class Grab: UIGestureRecognizer {
+    private var down = 0
+    init() { super.init(target: nil, action: nil); cancelsTouchesInView = false; delaysTouchesEnded = false }
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent) { down += t.count; state = state == .possible ? .began : .changed }
+    override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent) { state = .changed }
+    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent) { down -= t.count; state = down > 0 ? .changed : .ended }
+    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent) { down -= t.count; state = down > 0 ? .changed : .cancelled }
+    override func reset() { super.reset(); down = 0 }
+    override func canBePrevented(by g: UIGestureRecognizer) -> Bool { false }
+}
+/// Единственное, что остаётся поверх iPhone на весь экран: маленькая кнопка, её можно перетащить вдоль края
+struct Puck: View {
+    struct Item: Identifiable { let title: String, icon: String, act: () -> Void; var id: String { title } }
+    let items: [Item], until: Date?
+    @AppStorage("puckY") private var y = 0.62; @AppStorage("puckLeft") private var left = false
+    @State private var open = false; @State private var move = CGSize.zero; @State private var bright = true
+    var body: some View {
+        GeometryReader { g in
+            let side: CGFloat = 46, top: CGFloat = 80, low = g.size.height - 70, home = CGPoint(x: left ? 12 + side / 2 : g.size.width - 12 - side / 2, y: min(low, max(top, g.size.height * y)))
+            if open { Color.black.opacity(0.25).contentShape(.rect).onTapGesture { withAnimation(.snappy) { open = false } }.accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    if let until { TimelineView(.periodic(from: .now, by: 1)) { _ in Text("Осталось \(Duration.seconds(max(0, until.timeIntervalSinceNow)).formatted(.time(pattern: .minuteSecond)))").font(.footnote).monospacedDigit().foregroundStyle(.secondary) }.padding(.horizontal, 18).padding(.vertical, 10) }
+                    ForEach(items) { i in Button { Buzz.tap(); withAnimation(.snappy) { open = false }; i.act() } label: { Label(i.title, systemImage: i.icon).frame(maxWidth: .infinity, minHeight: 46, alignment: .leading).padding(.horizontal, 18).contentShape(.rect) }.buttonStyle(.plain) }
+                }.padding(.vertical, 8).frame(width: 230).fixedSize(horizontal: false, vertical: true).glass(26).position(x: left ? 12 + 115 : g.size.width - 12 - 115, y: min(g.size.height - 230, max(230, home.y))).transition(.scale(scale: 0.6, anchor: left ? .leading : .trailing).combined(with: .opacity))
+            } else {
+                Image(systemName: "circle.circle.fill").font(.system(size: 24)).foregroundStyle(.white).frame(width: side, height: side).background(.black.opacity(0.5), in: .circle).glass(side / 2, tap: true, tint: .black.opacity(0.4)).overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1)).contentShape(.circle).opacity(bright ? 1 : 0.6)
+                    .accessibilityElement().accessibilityLabel("Управление экраном").accessibilityAddTraits(.isButton).accessibilityAction { open = true }
+                    .position(x: home.x + move.width, y: home.y + move.height)
+                    .onTapGesture { Buzz.tap(); withAnimation(.snappy) { open = true } }
+                    .gesture(DragGesture(minimumDistance: 6).onChanged { bright = true; move = $0.translation }.onEnded { d in withAnimation(.snappy) { left = home.x + d.translation.width < g.size.width / 2; y = min(low, max(top, home.y + d.translation.height)) / max(1, g.size.height); move = .zero } })
+            }
+        }.task(id: "\(open)\(move == .zero)") { bright = true; try? await Task.sleep(for: .seconds(3)); if !Task.isCancelled { withAnimation { bright = false } } }
+    }
+}
 struct LiveView: View {
     let id: String
     @Environment(Store.self) private var store; @Environment(\.scenePhase) private var phase; @Environment(\.dismiss) private var dismiss
     @State private var room: LiveRoom; @State private var b: Build?; @State private var typing = false; @State private var text = ""; @State private var more = false; @State private var journal = false; @State private var link = ""; @State private var dark = false; @State private var big = false; @State private var side = false
+    @State private var full = false; @AppStorage("liveFull") private var likes = false; @AppStorage("liveHint") private var hinted = false
     init(id: String) { self.id = id; _room = State(initialValue: LiveRoom(id: id)) }
     var over: Bool { room.end != nil || b.map { !$0.status.active } ?? false }
     var ready: Bool { room.mac && room.picture && !over }
     var body: some View {
-        VStack(spacing: 14) {
-            Phone { ZStack { LiveScreen(room: room); if !ready { cover }; if ready, room.closed { Button { room.closed = false; room.say("again") } label: { VStack(alignment: .leading) { Text("Приложение закрылось").bold().foregroundStyle(.bad); Text("Нажмите, чтобы запустить снова") }.font(.footnote).padding(14) }.glass(18, tap: true).frame(maxHeight: .infinity, alignment: .top).padding(.top, 56) } } }
-            Glasses(gap: 8) { HStack(spacing: 8) { key("Домой", "circle") { room.say("home") }; key("Текст", "keyboard") { typing = true }; key("Журнал", "text.alignleft") { journal = true }; key("Ещё", "ellipsis") { more = true } } }.disabled(!ready).opacity(ready ? 1 : 0.4)
-        }.padding(.horizontal, 14).padding(.bottom, 8).background { Backdrop() }.navigationTitle(b?.name ?? "Живой iPhone").navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
-        .toolbar { ToolbarItem(placement: .primaryAction) { if ready, let u = room.until { TimelineView(.periodic(from: .now, by: 1)) { _ in Text(Duration.seconds(max(0, u.timeIntervalSinceNow)).formatted(.time(pattern: .minuteSecond))).monospacedDigit().foregroundStyle(u.timeIntervalSinceNow < 120 ? Color.gold : .secondary).accessibilityLabel("Осталось времени") } } }; ToolbarItem(placement: .primaryAction) { if !over { Button("Закончить") { finish() } } } }
+        VStack(spacing: full ? 0 : 14) {
+            Phone(full: full) { ZStack { LiveScreen(room: room); if !ready { cover }; if ready, room.closed { Button { room.closed = false; room.say("again") } label: { VStack(alignment: .leading) { Text("Приложение закрылось").bold().foregroundStyle(.bad); Text("Нажмите, чтобы запустить снова") }.font(.footnote).padding(14) }.glass(18, tap: true).frame(maxHeight: .infinity, alignment: .top).padding(.top, 56) } } }
+            if !full { Glasses(gap: 8) { HStack(spacing: 8) { key("Домой", "circle") { room.say("home") }; key("Текст", "keyboard") { typing = true }; key("Весь экран", "arrow.up.left.and.arrow.down.right") { likes = true; grow(true) }; key("Журнал", "text.alignleft") { journal = true }; key("Ещё", "ellipsis") { more = true } } }.disabled(!ready).opacity(ready ? 1 : 0.4) }
+        }.padding(.horizontal, full ? 0 : 14).padding(.bottom, full ? 0 : 8)
+        .overlay { if full { Puck(items: [.init(title: "Обычный вид", icon: "arrow.down.right.and.arrow.up.left") { likes = false; grow(false) }, .init(title: "Домой", icon: "circle") { room.say("home") }, .init(title: "Напечатать текст", icon: "keyboard") { typing = true }, .init(title: "Журнал", icon: "text.alignleft") { journal = true }, .init(title: "Настройки iPhone", icon: "gearshape") { more = true }, .init(title: "Закончить показ", icon: "stop.fill") { finish() }], until: ready ? room.until : nil) } }
+        .ignoresSafeArea(.all, edges: full ? .all : []).background { if full { Color.black.ignoresSafeArea() } else { Backdrop() } }
+        .statusBarHidden(full).defersSystemGestures(on: full ? .all : []).toolbar(full ? .hidden : .visible, for: .navigationBar)
+        .onChange(of: ready) { _, v in if v, likes { grow(true) } }.onChange(of: over) { _, v in if v { grow(false) } }
+        .task(id: room.until) { guard let u = room.until, u.timeIntervalSinceNow > 125 else { return }; try? await Task.sleep(for: .seconds(u.timeIntervalSinceNow - 120)); if !Task.isCancelled, !over { store.note = "Осталось 2 минуты" } }.navigationTitle(b?.name ?? "Живой iPhone").navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
+        .toolbar { ToolbarItem(placement: .primaryAction) { if ready, let u = room.until { TimelineView(.periodic(from: .now, by: 1)) { _ in Text(Duration.seconds(max(0, u.timeIntervalSinceNow)).formatted(.time(pattern: .minuteSecond))).monospacedDigit().foregroundStyle(u.timeIntervalSinceNow < 120 ? Color.tone : .secondary).accessibilityLabel("Осталось времени") } } }; ToolbarItem(placement: .primaryAction) { if !over { Button("Закончить") { finish() } } } }
         .task { await load(); if b?.status.active == true { room.open() }; while !Task.isCancelled, !over { try? await Task.sleep(for: .seconds(room.mac ? 30 : 6)); if !Task.isCancelled { await load() } } }
         .onDisappear { room.close() }.onChange(of: phase) { _, p in if p == .active, !room.mac, !over { room.open() } }.onChange(of: room.note) { _, n in if let n { store.note = n; room.note = nil } }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }.onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -109,11 +158,12 @@ struct LiveView: View {
         .sheet(isPresented: $journal) { NavigationStack { ScrollView { LazyVStack(alignment: .leading, spacing: 4) { ForEach(room.log.indices, id: \.self) { Text(room.log[$0]).font(.footnote.monospaced()).textSelection(.enabled) } }.padding() }.overlay { if room.log.isEmpty { Empty_(icon: "text.alignleft", title: "Журнал пуст", text: "Здесь появится всё, что приложение пишет через print().") } }.navigationTitle("Журнал").navigationBarTitleDisplayMode(.inline) }.presentationDetents([.medium, .large]).presentationBackgroundInteraction(.enabled(upThrough: .medium)) }
         .sheet(isPresented: $more) { options }
     }
+    private func grow(_ v: Bool) { guard v != full else { return }; withAnimation(.smooth(duration: 0.35)) { full = v }; if v, !hinted { hinted = true; store.note = "Кнопка у края вернёт обычный вид" } }
     private var cover: some View {
         VStack(spacing: 12) {
             if b?.status == .failure { Image(systemName: "exclamationmark.triangle.fill").font(.title).foregroundStyle(.bad); Text(b?.why?.title ?? "Не получилось").font(.headline); Text(b?.why?.text ?? "").font(.footnote).foregroundStyle(.secondary) }
             else if over { Image(systemName: "iphone.slash").font(.title).foregroundStyle(.secondary); Text(room.end ?? "Показ закончен").font(.headline); Text("Mac выключился. Данные приложения не сохранились.").font(.footnote).foregroundStyle(.secondary) }
-            else { ProgressView().controlSize(.large).tint(.gold); Text(room.mac ? "Ждём картинку" : b?.status == .queued ? "Ждём свободный Mac" : b?.steps?.first { $0.status == "in_progress" }?.name ?? "Готовим Mac").font(.headline); if let b, !room.mac { HStack(spacing: 4) { Text("Прошло"); Tick(since: Date(ms: b.created)) }.font(.footnote).foregroundStyle(.secondary); Text("Обычно 5–12 минут. Можно закрыть: бот напишет.").font(.footnote).foregroundStyle(.secondary) } }
+            else { ProgressView().controlSize(.large).tint(.tone); Text(room.mac ? "Ждём картинку" : b?.status == .queued ? "Ждём свободный Mac" : b?.steps?.first { $0.status == "in_progress" }?.name ?? "Готовим Mac").font(.headline); if let b, !room.mac { HStack(spacing: 4) { Text("Прошло"); Tick(since: Date(ms: b.created)) }.font(.footnote).foregroundStyle(.secondary); Text("Обычно 5–12 минут. Можно закрыть: бот напишет.").font(.footnote).foregroundStyle(.secondary) } }
             if over, let p = store.project(b?.project) { Button("Включить снова") { Task { if let n = await store.start(p, live: true) { store.path.removeLast(); store.path.append(.live(n)) } } }.mainButton().controlSize(.regular) }
         }.multilineTextAlignment(.center).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.card)
     }

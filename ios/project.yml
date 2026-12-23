@@ -7,7 +7,8 @@ targets:
     type: application
     platform: iOS
     deploymentTarget: "17.0"
-    sources: [App, Assets.xcassets]
+    sources: [App, Shared, Assets.xcassets, { path: Widgets, excludes: [Entry.swift] }]
+    dependencies: [{ target: CoderVerifureWidgets, embed: true }]
     info:
       path: Info.plist
       properties:
@@ -17,11 +18,13 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
-        UIUserInterfaceStyle: Dark
         ITSAppUsesNonExemptEncryption: false
         CADisableMinimumFrameDurationOnPhone: true
         BGTaskSchedulerPermittedIdentifiers: [app.verifure.coder.refresh]
         UIBackgroundModes: [fetch]
+        NSSupportsLiveActivities: true
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         LSApplicationQueriesSchemes: [tg]
         CFBundleURLTypes: [{ CFBundleURLName: app.verifure.coder, CFBundleURLSchemes: [coderverifure] }]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -29,12 +32,37 @@ targets:
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: app.verifure.coder
-      MARKETING_VERSION: "1.0"
+      CODE_SIGN_ENTITLEMENTS: App.entitlements
+      MARKETING_VERSION: "2.0"
       CURRENT_PROJECT_VERSION: "1"
       SWIFT_VERSION: "5.0"
       TARGETED_DEVICE_FAMILY: "1,2"
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  CoderVerifureWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Widgets, Shared]
+    info:
+      path: Widgets.plist
+      properties:
+        CFBundleDisplayName: Coder Verifure
+        CFBundleName: Coder Verifure
+        CFBundleDevelopmentRegion: ru
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.verifure.coder.widgets
+      CODE_SIGN_ENTITLEMENTS: App.entitlements
+      MARKETING_VERSION: "2.0"
+      CURRENT_PROJECT_VERSION: "1"
+      SWIFT_VERSION: "5.0"
+      TARGETED_DEVICE_FAMILY: "1,2"
+      SKIP_INSTALL: YES
+      APPLICATION_EXTENSION_API_ONLY: YES
+      LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
   CoderVerifureUI:
     type: bundle.ui-testing
     platform: iOS

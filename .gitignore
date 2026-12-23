@@ -9,3 +9,4 @@ next-env.d.ts
 ios/*.xcodeproj
 ios/Info.plist
 .wr-test.jsonc
+ios/Widgets.plist
