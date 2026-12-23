@@ -1,0 +1,16 @@
+<div class="t"><b>Подписи на iPhone</b></div><div id="l"></div><div id="m" class="h"></div>
+<style>
+.w{padding:12px 0;border-top:1px solid var(--l)}#l{margin-top:10px}.k{height:6px;border-radius:3px;background:var(--l);margin:8px 0;overflow:hidden}.k i{display:block;height:6px;border-radius:3px}
+.t span{font-size:14px;font-weight:600}.w .bs{margin-top:8px}.w button{min-height:34px}#m{margin-top:6px}
+</style>
+<script>
+var W=TelegramWidget,$=function(i){return document.getElementById(i)},d={},busy=0,note='';
+function read(s){try{var x=JSON.parse(s);if(x&&(!d.v||x.v>=d.v))d=x}catch(e){}}
+function left(s){if(s<=0)return'закончилась';var n=Math.floor(s/86400),h=Math.ceil(s/3600);return n>1?n+(n<5?' дня':' дней'):h+' ч'}
+function draw(){$('l').innerHTML='';(d.l||[]).forEach(function(p){var s=p[2]-Date.now()/1e3,w=document.createElement('div'),c=s<=0?'--r':s<172800?'--a':'--g';w.className='w';w.innerHTML='<div class="t"><b></b><span></span></div><div class="k"><i></i></div><div class="bs"><button>Обновил</button><button class="x">Убрать</button></div>';
+w.querySelector('b').textContent=p[1];var t=w.querySelector('span');t.textContent=left(s);t.style.color='var('+c+')';var i=w.querySelector('i');i.style.width=Math.max(0,Math.min(100,s/6048))+'%';i.style.background='var('+c+')';
+var b=w.querySelectorAll('button');b[0].onclick=function(){ask('u:'+p[0],b[0])};b[1].onclick=function(){ask('k:'+p[0],b[1])};$('l').append(w)});
+$('m').textContent=note||(d.l&&d.l.length?'Обновить: siboot, вкладка My apps, Refresh':'Пока пусто. Нажмите «Уже поставил» под готовым IPA')}
+function ask(q,b){if(busy)return;busy=1;b.disabled=true;W.request(q).then(function(a){busy=0;note='';if(a.result&&a.result[0]=='{')read(a.result);W.HapticFeedback.notificationOccurred('success');draw()},function(){busy=0;note='Не получилось, нажмите ещё раз';draw()})}
+read(W.chatData);draw();W.onEvent('chatDataChanged',function(){read(W.chatData);draw()});setInterval(draw,6e4);
+</script>

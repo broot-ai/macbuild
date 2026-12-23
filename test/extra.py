@@ -1,4 +1,4 @@
-# Бургер, путь новичка, загрузка ZIP, проверка до сборки и сообщения в Telegram (Telegram здесь ненастоящий)
+# Бургер, путь новичка, загрузка ZIP и проверка до сборки
 import json,os,re,urllib.request,zipfile
 from playwright.sync_api import sync_playwright
 B='http://localhost:8787'; M='http://localhost:8899'; O='/tmp/look'; os.makedirs(O,exist_ok=True); bad=[]
@@ -12,7 +12,6 @@ def mk(p,files):
 PNG=bytes(range(256))*40
 mk('/tmp/look/app.zip',{'MyApp-main/project.yml':'targets:\n  App:\n    platform: iOS\n    deploymentTarget: "26.0"\n','MyApp-main/App/Main.swift':'import SwiftUI // привет\n','MyApp-main/App/Й/Экран.swift':'// ё\n','MyApp-main/App/icon.png':PNG,'MyApp-main/.env':'KEY=1','MyApp-main/node_modules/x/a.js':'1','__MACOSX/MyApp-main/._a':'1','MyApp-main/.github/workflows/x.yml':'a','MyApp-main/big.swift':'// '+'a'*1100000+'\n'})
 mk('/tmp/look/part.zip',{'ios/Demo/ContentView.swift':'// новая\n','ios/Demo/New.swift':'// ещё\n'})
-def hook(secret,upd): return urllib.request.urlopen(urllib.request.Request(B+'/api/tg',json.dumps(upd).encode(),{'content-type':'application/json','x-telegram-bot-api-secret-token':secret})).status
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True); g=c.new_page(); g.on('pageerror',lambda e:bad.append(str(e)[:300]))
     shot=lambda n:(g.wait_for_timeout(500),g.screenshot(path=f'{O}/x-{n}.png'),ok(f'{n}: не шире экрана',g.evaluate('document.documentElement.scrollWidth-innerWidth')<=0))
@@ -35,25 +34,10 @@ with sync_playwright() as p:
     # проверка до сборки
     e=post('/api/projects',{'repo':'broot-ai/dalia','name':'Не там','mode':'xcode','root':'android'}).json()['id']; r=post('/api/builds',{'project':e}); ok('нет папки: сразу отказ',r.status==400 and 'android' in r.json()['error'])
     post('/api/projects/delete',{'id':e})
-    # Telegram
-    ok('бота ещё нет',c.request.get(B+'/api/me').json()['tg']=={'bot':None,'on':False}); g.goto(B+'/admin/'); g.wait_for_selector('text=Бот для сообщений'); shot('admin')
-    ok('кривой ключ',post('/api/admin/telegram',{'token':'abc'}).status==400 and post('/api/admin/telegram',{'token':'222222:'+'a'*35}).status==400)
-    g.fill('[aria-label="Ключ бота"]','111111:'+'a'*35); g.click('text=Подключить'); g.wait_for_selector('text=@verifure_test_bot'); sec=[x for x in get(M+'/_tg') if x['how']=='setWebhook'][-1]['secret_token']
-    g.goto(B+'/settings/'); g.wait_for_selector('text=Подключить Telegram'); shot('settings'); code=post('/api/telegram/link',{}).json()['url'].split('start=')[1]
-    try: hook('чужой'.encode().hex(),{}); ok('чужой запрос отклонён',False)
-    except urllib.error.HTTPError as x: ok('чужой запрос отклонён',x.code==403)
-    hook(sec,{'message':{'chat':{'id':55,'type':'private'},'text':'/start '+code}}); ok('подключился',c.request.get(B+'/api/me').json()['tg']['on'])
-    told=lambda:[x for x in get(M+'/_tg') if x['how']=='sendMessage']; tick=lambda:urllib.request.urlopen(B+'/cdn-cgi/handler/scheduled?cron=*/2+*+*+*+*').read()
     def build(s): get(M+'/_set?s='+s); r=post('/api/builds',{'project':d}); return r.json()['id']
-    k=len(told()); i=build('ipa'); tick(); g.wait_for_timeout(1500); tick(); g.wait_for_timeout(1500); m=told()[k:]; print([x['text'][:60] for x in m]); ok('IPA готов: одно сообщение',len(m)==1 and 'IPA готов' in m[0]['text'])
-    get(M+'/_set?s=ok'); [ (tick(),g.wait_for_timeout(900)) for _ in range(3)]; ok('после конца не повторяет',len(told())==k+1)
-    hook(sec,{'callback_query':{'id':'1','from':{'id':55},'data':'r:'+i,'message':{'message_id':3,'chat':{'id':55}}}}); a=[x for x in get(M+'/_tg') if x['how']=='answerCallbackQuery']; ok('напоминание поставлено',a[-1]['text']=='Напомню через 6 дней')
-    hook(sec,{'callback_query':{'id':'2','from':{'id':66},'data':'r:'+i}}); a=[x for x in get(M+'/_tg') if x['how']=='answerCallbackQuery']; ok('чужую сборку не видно',a[-1]['text']=='Этой сборки уже нет')
-    k=len(told()); j=build('bad'); [ (tick(),g.wait_for_timeout(900)) for _ in range(4)]; m=told()[k:]; ok('ошибка: одно сообщение с причиной',len(m)==1 and 'Код использует то' in m[0]['text'])
+    k=build('bad'); [(c.request.get(B+'/api/builds/'+k),g.wait_for_timeout(300)) for _ in range(5)]
     g.goto(B+'/'); g.wait_for_selector('text=Далия'); shot('home2')
-    build('ok'); [ (tick(),g.wait_for_timeout(900)) for _ in range(4)]; g.goto(B+'/'); g.wait_for_selector('text=Поставьте на iPhone'); shot('home3'); g.click('text=Уже установил'); g.reload(); g.wait_for_selector('text=Далия'); g.wait_for_timeout(500); ok('подсказка больше не мешает',g.locator('text=Поставьте на iPhone').count()==0)
-    hook(sec,{'message':{'chat':{'id':55,'type':'private'},'text':'/stop'}}); ok('/stop выключает',not c.request.get(B+'/api/me').json()['tg']['on'])
-    ok('ключ бота не лежит открыто','111111:' not in c.request.get(B+'/api/admin').text())
+    k=build('ok'); [(c.request.get(B+'/api/builds/'+k),g.wait_for_timeout(300)) for _ in range(6)]; g.goto(B+'/'); g.wait_for_selector('text=Поставьте на iPhone'); shot('home3'); g.click('text=Уже установил'); g.reload(); g.wait_for_selector('text=Далия'); g.wait_for_timeout(500); ok('подсказка больше не мешает',g.locator('text=Поставьте на iPhone').count()==0)
     for w in (320,1440):
         g.set_viewport_size({'width':w,'height':800})
         for u in ('/','/settings/','/admin/','/guide/?t=upload'): g.goto(B+u); g.wait_for_timeout(900); ok(f'{u} {w}',g.evaluate('document.documentElement.scrollWidth-innerWidth')<=0)

@@ -1,0 +1,31 @@
+<div class="t"><b id="n"></b><span id="c" class="h"></span></div>
+<div id="z"></div><div id="p"></div><div id="s"></div><div id="m" class="h"></div><div id="b" class="bs"></div>
+<style>
+#z{font-size:34px;font-weight:700;line-height:1.15;margin-top:8px;font-variant-numeric:tabular-nums}
+#p{display:flex;gap:3px;margin:10px 0}#p i{flex:1;height:5px;border-radius:3px;background:var(--l)}#p .d{background:var(--g)}#p .e{background:var(--r)}#p .w{background:var(--a);animation:w 1.2s ease-in-out infinite alternate}
+@keyframes w{to{background:var(--l)}}
+#s{font-weight:600}#s:empty,#m:empty,#p:empty,#b:empty{display:none}#m{margin-top:4px}
+</style>
+<script>
+var W=TelegramWidget,$=function(i){return document.getElementById(i)},d={},busy=0,note='';
+function read(s){try{var x=JSON.parse(s);if(x&&(!d.v||x.v>=d.v))d=x}catch(e){}}
+function live(){return d.s=='q'||d.s=='r'}
+function time(){if(!d.c)return;var a=d.s=='r'&&d.b?d.b:d.c,k=Math.max(0,Math.floor(((live()?Date.now()/1e3:d.f||d.c)-(live()?a:d.b||d.c))));$('z').textContent=Math.floor(k/60)+':'+('0'+k%60).slice(-2)}
+function draw(){
+$('n').textContent=d.n||'Сборка';$('c').textContent=d.k?'№'+d.k:'';
+$('p').innerHTML='';(d.p||'').split('').forEach(function(c){var i=document.createElement('i');i.className=c;$('p').append(i)});
+var T={q:'Ждём свободный Mac',r:d.i?'IPA готов, делаем снимки':d.w||'Mac собирает проект',s:'Готово',f:d.e||'Не собралось',c:'Остановлено'};
+$('s').textContent=T[d.s]||'Загружаем…';$('s').style.color=d.s=='s'?'var(--g)':d.s=='f'?'var(--r)':'';
+$('m').textContent=note||(d.s=='q'?(d.a>1?'GitHub не нашёл Mac, встали в очередь ещё раз':'Обычно 5–10 минут. Чат можно закрыть, я напишу'):d.s=='f'?d.h||'':'');
+var L=[];if(live())L.push(['Остановить','x','x']);
+if(d.i)L.unshift(['Прислать IPA','i']);
+if(d.s=='s'&&d.g)L.push(['Снимки экрана','c','x']);
+if(d.s=='f')L.push(['Задача для ИИ','a'],['Журнал','l','x']);
+if(!live()&&d.s)L.push(['Собрать снова','r',d.s=='c'?'':'x']);
+$('b').innerHTML='';L.forEach(function(l){var b=document.createElement('button');b.textContent=l[0];if(l[2])b.className='x';b.onclick=function(){ask(l[1],b)};$('b').append(b)});time()}
+var E={RATE_LIMITED:'Слишком часто, подождите пару секунд',TIMEOUT:'Бот не ответил, нажмите ещё раз',NOT_ALLOWED:'Нажмите ещё раз'};
+function ask(q,b){if(busy)return;busy=1;if(b){b.disabled=true;W.HapticFeedback.impactOccurred('light')}
+W.request(q+':'+(q=='r'?d.j:d.o)).then(function(a){busy=0;note='';if(a.result&&a.result[0]=='{')read(a.result);else if(a.result)note=a.result;draw()},function(e){busy=0;if(b)note=E[e.code]||'Не получилось, попробуйте ещё раз';draw()})}
+read(W.chatData);draw();W.onEvent('chatDataChanged',function(){read(W.chatData);draw()});
+if(d.o)ask('s');setInterval(time,1e3);setInterval(function(){if(W.isActive&&live())ask('s')},15e3);
+</script>

@@ -10,6 +10,7 @@ import { makeZip, readZip } from '@/lib/zip';
 import { useMe } from '@/lib/me';
 import { NeedLogin } from './project';
 import { Checks } from './checks';
+import { CodableTool, DiffTool, PermsTool, ProjectTool, PromptTool, ScaleTool, StoreTool, StringsTool } from './tools-make';
 import { Btn, Copy, Drop, Input, Label, LinkBtn, Pic, Problem, Section, Select, cx } from './ui';
 
 const Area = (p: { value: string; set: (v: string) => void; hint: string; label: string }) => <textarea aria-label={p.label} spellCheck={false} autoCapitalize="none" className="field font-mono !text-[13px] min-h-56" placeholder={p.hint} value={p.value} onChange={e => p.set(e.target.value)} />;
@@ -105,4 +106,4 @@ function PrivacyTool() {
   if (m || code) { try { list = checkPrivacy(m ? parsePlist(m) : {}, code); } catch (e) { bad = e; } }
   return <Two><Section><Drop accept=".xcprivacy,.plist" max={2e6} title={name || 'Выберите PrivacyInfo.xcprivacy'} hint="Файл из проекта Xcode" onFiles={async f => { setM(new Uint8Array(await f[0].arrayBuffer())); setName(f[0].name); }} /><Drop multiple accept=".swift,.m,.mm,.zip" max={2e8} title={n ? `Файлов кода: ${n}` : 'Добавьте код для сверки'} hint="Файлы Swift или ZIP проекта" onFiles={async fs => { setErr(undefined); try { let all = '', k = 0; for (const f of fs) if (f.name.endsWith('.zip')) { for (const e of await readZip(f)) if (/\.(swift|m|mm)$/.test(e.name) && !e.name.startsWith('__MACOSX') && e.size < 2e6 && k < 3000) { all += new TextDecoder().decode(await e.data()) + '\n'; k++; } } else { all += await f.text() + '\n'; k++; } setCode(all); setN(k); } catch (e) { setErr(e); } }} /></Section><div className="grid gap-4">{!!(bad || err) && <Problem error={bad || err} />}{!m && code && <p className="text-warn">Манифест не выбран: сверяем код с пустым.</p>}{list && <Checks list={list} />}</div></Two>;
 }
-export const VIEW: Record<string, () => ReactNode> = { plist: PlistTool, json: JsonTool, swift: SwiftTool, assets: AssetsTool, icon: IconTool, color: ColorTool, device: DeviceTool, crash: CrashTool, log: LogTool, size: SizeTool, deep: DeepTool, universal: UniversalTool, a11y: A11yTool, privacy: PrivacyTool };
+export const VIEW: Record<string, () => ReactNode> = { plist: PlistTool, json: JsonTool, swift: SwiftTool, assets: AssetsTool, icon: IconTool, color: ColorTool, device: DeviceTool, crash: CrashTool, log: LogTool, size: SizeTool, deep: DeepTool, universal: UniversalTool, a11y: A11yTool, privacy: PrivacyTool, project: ProjectTool, perms: PermsTool, codable: CodableTool, prompt: PromptTool, store: StoreTool, strings: StringsTool, scale: ScaleTool, diff: DiffTool };

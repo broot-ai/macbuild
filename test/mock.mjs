@@ -7,7 +7,7 @@ const commitOf = (tree, parents, message) => { const h = SH(tree + parents + mes
 const swiftUI = readFileSync(new URL('../example/swift/App/MainApp.swift', import.meta.url), 'utf8');
 refs['broot-ai/dalia'] = commitOf(treeOf({ 'ios/Demo.xcodeproj/project.pbxproj': blob('// старый проект'), 'ios/Demo/DemoApp.swift': blob(swiftUI), 'ios/Demo/ContentView.swift': blob('import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        Foo()\n    }\n}\n'), 'README.md': blob('# Demo') }), [], 'Первая версия');
 let zipKind = 'ipa.zip', ghNow = 'gr0', ghExp = 28800; const ghRefresh = [];
-let file = null, runs = [], polls = 0, scenario = 'ok', dispatchTries = 0, tries = 1; const seen = [], tg = [], blobTries = [];
+let file = null, runs = [], polls = 0, scenario = 'ok', dispatchTries = 0, tries = 1; const tgFiles = {}, seen = [], tg = [], blobTries = [];
 execSync(`rm -rf /tmp/mk && mkdir -p /tmp/mk && cd /tmp/mk && head -c 300000 /dev/urandom > App.ipa && python3 -c "
 from PIL import Image, ImageDraw
 for i,c in enumerate(['#cde','#edc','#ced'],1): im=Image.new('RGB',(1206,2622),c); d=ImageDraw.Draw(im); d.rectangle((90,300,700,380),fill='#234'); [d.rounded_rectangle((60,520+k*250,1146,730+k*250),40,fill='#fff') for k in range(8)]; im.save(f'{i}.png')" && zip -q0 ipa.zip App.ipa && zip -q ipa9.zip App.ipa && echo '{"device":"iPhone 17","ios":"26.5","asked":"","matched":true}' > info.json && echo '[{"ok":true},{"ok":false,"error":"Нет кнопки","shot":"3.png"}]' > flow.json && echo 'кнопка: Нажми меня' > screen.txt && zip -q s.zip 1.png 2.png 3.png info.json flow.json screen.txt && for i in 1 2 3; do python3 -c "from PIL import Image;Image.open('$i.png').resize((506,1100)).save('$i.jpg')"; done && zip -q0 p.zip 1.jpg 2.jpg 3.jpg info.json flow.json screen.txt`);
@@ -25,7 +25,17 @@ http.createServer(async (q, s) => {
   if (p === '/_seen') return j({ seen, file: file && Buffer.from(file, 'base64').toString().slice(0, 20), runs });
   // Telegram: запоминаем всё, что бот отправил
   if (p === '/_tg') return j(tg);
-  if (p.startsWith('/bot')) { const [, , how] = p.split('/'); tg.push({ how, ...(body ? JSON.parse(body) : {}) }); return p.startsWith('/bot111111:') ? j({ ok: true, result: how === 'getMe' ? { username: 'verifure_test_bot' } : true }) : j({ ok: false, error_code: 401 }, 401); }
+  if (p === '/_tgfile') { tgFiles[u.searchParams.get('id')] = u.searchParams.get('path'); return j(1); }
+  if (p.startsWith('/file/bot')) { s.writeHead(200); return s.end(readFileSync(tgFiles[p.split('/').pop()])); }
+  if (p.startsWith('/bot')) {
+    const [, , how] = p.split('/'), form = /multipart/.test(q.headers['content-type'] || ''), d = !body ? {} : form ? { form: [...body.matchAll(/name="([^"]+)"(?:; filename="([^"]+)")?/g)].map(m => m[2] || m[1]), chat_id: +body.match(/name="chat_id"\r\n\r\n(\d+)/)?.[1], text: body.match(/name="caption"\r\n\r\n([\s\S]*?)\r\n--/)?.[1] } : JSON.parse(body);
+    tg.push({ how, ...d }); if (!p.startsWith('/bot111111:')) return j({ ok: false, error_code: 401 }, 401);
+    // Те же пределы, что у настоящего Telegram
+    if (how === 'sendWidget' && (d.html.length > 32768 || Buffer.byteLength(d.chat_data || '') > 1024)) return j({ ok: false, error_code: 400, description: 'Bad Request: WIDGET_TOO_BIG' }, 400);
+    if (d.reply_markup?.inline_keyboard?.flat().some(b => Buffer.byteLength(b.callback_data || '') > 64 || !b.text || !(b.callback_data || b.url || b.web_app))) return j({ ok: false, error_code: 400, description: 'Bad Request: BUTTON_DATA_INVALID' }, 400);
+    if (how === 'answerWidgetQuery' && Buffer.byteLength(d.data || '') > 1024) return j({ ok: false, error_code: 400, description: 'Bad Request: DATA_TOO_LONG' }, 400);
+    return j({ ok: true, result: how === 'getMe' ? { username: 'verifure_test_bot' } : how === 'getFile' ? { file_id: d.file_id, file_size: readFileSync(tgFiles[d.file_id]).length, file_path: d.file_id } : /^send/.test(how) ? { message_id: tg.length } : true });
+  }
   if (p === '/users/broot-ai') return j({ type: 'User' });
   if (p === '/login/oauth/authorize') { s.writeHead(302, { location: u.searchParams.get('redirect_uri') + '?code=c&state=' + u.searchParams.get('state') }); return s.end(); }
   if (p === '/login/oauth/access_token') { const d = JSON.parse(body); if (d.grant_type === 'refresh_token') { ghRefresh.push(d.refresh_token); if (d.refresh_token !== ghNow) return j({ error: 'bad_refresh_token' }); ghNow = 'gr' + ghRefresh.length; return j({ access_token: 'tok', expires_in: 28800, refresh_token: ghNow }); } ghNow = 'gr0'; return j({ access_token: 'tok', expires_in: ghExp, refresh_token: ghNow }); }

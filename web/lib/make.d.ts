@@ -1,0 +1,11 @@
+import type { Check } from './privacy';
+export const PERMS: [string, string, string, string][];
+export function permPlist(l: [string, string][]): string;
+export function permYml(l: [string, string][]): string;
+export function projectYml(o: { name: string; bundle: string; ios: string; version: string; ipad: boolean; icon: boolean; perms: [string, string][] }): string;
+export function badBundle(s: string): boolean;
+export function swiftModels(json: unknown, root?: string): string;
+export function appPrompt(o: { name: string; idea: string; screens: string; look: string; ios: string; data: string }): string;
+export const STORE: [string, string, number][];
+export function checkStore(v: Record<string, string>): Check[];
+export function compareStrings(a: string, b: string): Check[];

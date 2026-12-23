@@ -48,7 +48,7 @@ async function project(env, me, id) {
   return { ...p, ...JSON.parse(p.settings) };
 }
 // Архив с превью без сжатия, но на всякий случай умеем и deflate
-async function unzip(buf) {
+export async function unzip(buf) {
   const v = new DataView(buf), out = {}; let e = buf.byteLength - 22;
   while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
   if (e < 0) return out;

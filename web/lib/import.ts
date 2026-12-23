@@ -1,28 +1,13 @@
 // ZIP с кодом: распаковываем в браузере, раскладываем по папкам и отправляем в репозиторий одной версией.
 import { api, ApiError } from './api';
 import { readZip, type Entry } from './zip';
+import { arrange } from './plan';
 export type Plan = { name: string; files: { path: string; e: Entry }[]; size: number; skipped: number; secrets: string[] };
-const JUNK = /(^|\/)(__MACOSX|\.git|node_modules|Pods|DerivedData|\.build|\.next|xcuserdata|\.idea|\.vscode)(\/|$)|(^|\/)(\.DS_Store|Thumbs\.db|\._[^/]*)$|^\.github\/workflows\//i;
-const SECRET = /(^|\/)(\.env(\.(?!example|sample|template)[^/]*)?|[^/]*\.(p12|p8|pem|key|mobileprovision|cer|keystore|jks))$/i;
-const ROOT = /^([^/]+\.xcodeproj\/|(project\.yml|package\.json|index\.html|Package\.swift|Podfile|README(\.md)?)$)/i;
 const MB = 1048576;
 
 export async function readPlan(file: File): Promise<Plan> {
   if (!/\.zip$/i.test(file.name)) throw new Error('Нужен файл .zip. Архивы RAR и 7z сначала перепакуйте в ZIP.');
-  const all = (await readZip(file)).filter(e => !e.dir), secrets: string[] = []; let skipped = 0;
-  let files = all.flatMap(e => { const path = e.name.normalize('NFC').replace(/\\/g, '/').replace(/^(\.?\/)+/, ''); return [{ path, e }]; });
-  // Архив часто хранит всё в одной общей папке. Убираем её, если проект начинается внутри
-  for (let i = 0; i < 3; i++) {
-    const useful = files.filter(f => !JUNK.test(f.path)), dir = useful[0]?.path.split('/')[0] + '/';
-    if (!useful.length || !useful.every(f => f.path.startsWith(dir)) || /\.(xcodeproj|xcassets)\/$/i.test(dir) || !useful.some(f => ROOT.test(f.path.slice(dir.length)))) break;
-    files = useful.map(f => ({ ...f, path: f.path.slice(dir.length) }));
-  }
-  files = files.filter(f => {
-    if (!f.path || f.path.split('/').some(x => !x || x === '.' || x === '..')) { skipped++; return false; }
-    if (JUNK.test(f.path)) { skipped++; return false; }
-    if (SECRET.test(f.path)) { secrets.push(f.path); return false; }
-    return true;
-  });
+  const { files, skipped, secrets } = arrange((await readZip(file)).filter(e => !e.dir));
   const size = files.reduce((a, f) => a + f.e.size, 0), big = files.find(f => f.e.size > 20 * MB);
   if (!files.length) throw new Error('В архиве нет подходящих файлов.');
   if (files.length > 1500) throw new Error(`В архиве ${files.length} файлов, а можно до 1500. Уберите лишние папки и упакуйте снова.`);

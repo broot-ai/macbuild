@@ -1,0 +1,16 @@
+<div class="t"><b>Пульт</b><span id="u" class="h">Обновить</span></div><div id="l"></div><div id="m" class="h"></div>
+<style>
+#u{color:var(--a);padding:4px 0}.w{display:flex;align-items:center;gap:10px;min-height:52px;border-top:1px solid var(--l)}#l{margin-top:8px}
+.o{width:10px;height:10px;border-radius:5px;background:var(--l);flex:none}.s{background:var(--g)}.f{background:var(--r)}.q,.r{background:var(--a);animation:w 1s infinite alternate}@keyframes w{to{background:var(--l)}}
+.q1{flex:1;min-width:0}.q1 div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.w button{margin:0;min-height:34px;padding:0 14px;width:auto;flex:none}#m:not(:empty){margin-top:8px}
+</style>
+<script>
+var W=TelegramWidget,$=function(i){return document.getElementById(i)},d={},busy=0,note='';
+var T={s:'Собрано',f:'Не собралось',c:'Остановлено',q:'Ждёт Mac',r:'Собирается'};
+function read(s){try{var x=JSON.parse(s);if(x&&(!d.v||x.v>=d.v))d=x}catch(e){}}
+function draw(){$('l').innerHTML='';(d.l||[]).forEach(function(p){var on=p[2]=='q'||p[2]=='r',w=document.createElement('div');w.className='w';w.innerHTML='<i class="o '+p[2]+'"></i><div class="q1"><div></div><div class="h"></div></div><button></button>';
+var t=w.querySelectorAll('.q1 div'),b=w.querySelector('button');t[0].textContent=p[1];t[1].textContent=T[p[2]]||'Ещё не собирали';b.textContent=on?'Смотреть':'Собрать';if(on)b.className='x';b.onclick=function(){ask((on?'w:':'r:')+p[0],b)};w.querySelector('.q1').onclick=function(){ask('o:'+p[0])};$('l').append(w)});
+$('m').textContent=note||(d.l&&!d.l.length?'Проектов пока нет. Нажмите /new':d.m?'Ещё проектов: '+d.m:'')}
+function ask(q,b){if(busy)return;busy=1;if(b)b.disabled=true;W.request(q).then(function(a){busy=0;note='';if(a.result&&a.result[0]=='{')read(a.result);else if(a.result)note=a.result;draw()},function(e){busy=0;if(q!='d')note=e.code=='RATE_LIMITED'?'Подождите пару секунд':'Не получилось, нажмите ещё раз';draw()})}
+$('u').onclick=function(){ask('d')};read(W.chatData);draw();W.onEvent('chatDataChanged',function(){read(W.chatData);draw()});ask('d');
+</script>

@@ -7,6 +7,7 @@ import { api, ago, STATUS, type Build, type Project } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { TOOLS } from '@/lib/tools';
 import { TOPICS } from '@/lib/guide';
+import Gate from './gate';
 import { Ask, cx, LinkBtn, TG } from './ui';
 
 const NAV: [string, string, LucideIcon][] = [['/', 'Проекты', FolderGit2], ['/builds', 'Запуски', Hammer], ['/install', 'Установка', Smartphone], ['/guide', 'Инструкции', BookOpen], ['/agents', 'ИИ-агенты', Bot], ['/ipa', 'Проверка IPA', PackageSearch], ['/screenshots', 'Скриншоты', Img], ['/toolkit', 'Инструменты', Wrench], ['/storage', 'Файлы', HardDrive], ['/settings', 'Настройки', Settings]];
@@ -59,6 +60,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   useEffect(() => setMenu(false), [path]);
   useEffect(() => { api<Cloud>('/cloud').then(setCloud, () => setCloud([])); const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setFind(true); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   const items: Item[] = [...NAV, ...(me?.user?.admin ? [['/admin', 'Админка', ShieldUser] as Item] : [])], here = path === '/' ? items[0] : items.slice(1).find(n => path.startsWith(n[0])), actions = cloud?.find(c => c.name === 'Actions'), icon = 'size-11 grid place-items-center rounded-full text-dim hover:text-ink hover:bg-card2 transition-colors';
+  if (me?.user && me.tg?.bot && me.tg.must && !me.tg.on && !(me.user.admin && path.startsWith('/admin'))) return <Gate />;
   if (path.startsWith('/studio') || (path === '/' && !me?.user)) return <>{children}</>;
   return <div className="md:grid md:grid-cols-[248px_1fr] min-h-dvh">
     <aside className="hidden md:flex flex-col sticky top-0 h-dvh overflow-auto border-r border-line p-4 gap-5"><Link href="/" className="flex items-center gap-3 px-2 min-h-11"><Brand /></Link>
