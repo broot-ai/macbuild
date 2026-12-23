@@ -123,7 +123,7 @@ struct Puck: View {
                     ForEach(items) { i in Button { Buzz.tap(); withAnimation(.snappy) { open = false }; i.act() } label: { Label(i.title, systemImage: i.icon).frame(maxWidth: .infinity, minHeight: 46, alignment: .leading).padding(.horizontal, 18).contentShape(.rect) }.buttonStyle(.plain) }
                 }.padding(.vertical, 8).frame(width: 230).fixedSize(horizontal: false, vertical: true).glass(26).position(x: left ? 12 + 115 : g.size.width - 12 - 115, y: min(g.size.height - 230, max(230, home.y))).transition(.scale(scale: 0.6, anchor: left ? .leading : .trailing).combined(with: .opacity))
             } else {
-                Image(systemName: "circle.circle.fill").font(.system(size: 24)).foregroundStyle(.white).frame(width: side, height: side).glass(side / 2, tap: true).contentShape(.circle).opacity(bright ? 1 : 0.45)
+                Image(systemName: "circle.circle.fill").font(.system(size: 24)).foregroundStyle(.white).frame(width: side, height: side).background(.black.opacity(0.5), in: .circle).glass(side / 2, tap: true, tint: .black.opacity(0.4)).overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1)).contentShape(.circle).opacity(bright ? 1 : 0.6)
                     .accessibilityElement().accessibilityLabel("Управление экраном").accessibilityAddTraits(.isButton).accessibilityAction { open = true }
                     .position(x: home.x + move.width, y: home.y + move.height)
                     .onTapGesture { Buzz.tap(); withAnimation(.snappy) { open = true } }
