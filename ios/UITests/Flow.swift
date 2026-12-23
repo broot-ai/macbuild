@@ -22,6 +22,12 @@ final class Flow: XCTestCase {
     func test4Live() {
         let a = start(["CV_OPEN": "coderverifure://live/\(env["CV_LIVE"]!)"]); let h = a.buttons["Домой"]; see(h); let on = NSPredicate(format: "isEnabled == true"); wait(for: [expectation(for: on, evaluatedWith: h)], timeout: 25)
         let s = a.otherElements["Экран iPhone"].firstMatch; see(s); s.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap(); h.tap()
-        a.buttons["Текст"].tap(); let f = a.textFields["Текст"]; see(f); f.tap(); f.typeText("Hi"); a.buttons["Вставить"].tap(); a.buttons["Ещё"].tap(); let d = a.switches["Тёмная тема"].firstMatch; see(d); d.switches.firstMatch.exists ? d.switches.firstMatch.tap() : d.tap(); sleep(1)
+        a.buttons["Текст"].tap(); let f = a.textFields["Текст"]; see(f); f.tap(); f.typeText("Hi"); a.buttons["Вставить"].tap(); a.buttons["Ещё"].tap(); let d = a.switches["Тёмная тема"].firstMatch; see(d); d.switches.firstMatch.exists ? d.switches.firstMatch.tap() : d.tap(); sleep(1); a.swipeDown(velocity: .fast); sleep(1)
+        // На весь экран: рамки и меню нет, жест от края остаётся у iPhone, кнопка возвращает обычный вид
+        let w = a.buttons["Весь экран"]; if !w.isHittable { a.swipeDown(velocity: .fast); sleep(1) }; w.tap(); let k = a.buttons["Управление экраном"]; see(k); sleep(1); XCTAssertFalse(h.exists)
+        XCTAssertGreaterThan(s.frame.height, a.frame.height - 2); XCTAssertGreaterThan(s.frame.width, a.frame.width - 2)
+        s.coordinate(withNormalizedOffset: .init(dx: 0.01, dy: 0.4)).press(forDuration: 0.05, thenDragTo: s.coordinate(withNormalizedOffset: .init(dx: 0.9, dy: 0.4))); sleep(1); XCTAssertTrue(k.exists)
+        s.coordinate(withNormalizedOffset: .init(dx: 0.25, dy: 0.25)).tap()
+        let i = XCTAttachment(screenshot: a.screenshot()); i.lifetime = .keepAlways; add(i); k.tap(); let o = a.buttons["Обычный вид"]; see(o); o.tap(); see(h); XCTAssertFalse(k.exists)
     }
 }

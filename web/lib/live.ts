@@ -1,5 +1,7 @@
 // Экран живого iPhone: H.264 по WebSocket, декодирует сам браузер
 export type Say = { t: string; [k: string]: any };
+/** Модель с таким же экраном, как у iPhone в руках: тогда на весь экран показ ложится без полос */
+export const mine = () => typeof window === 'undefined' || !/iPhone/.test(navigator.userAgent) ? undefined : (w => w >= 428 ? 'iPhone 17 Pro Max' : w >= 420 ? 'iPhone Air' : 'iPhone 17 Pro')(Math.min(screen.width, screen.height));
 export const canWatch = () => typeof window !== 'undefined' && 'VideoDecoder' in window;
 export function openLive(id: string, canvas: HTMLCanvasElement, on: { mac: (v: boolean) => void; frame: () => void; msg: (m: Say) => void; lost: (code: number) => void }) {
   let ws: WebSocket, dec: VideoDecoder | null = null, conf: VideoDecoderConfig | null = null, n = 0, e = 0, stop = false, need = true, tries = 0, timer = 0;

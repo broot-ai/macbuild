@@ -39,12 +39,14 @@ struct Mark: View {
 }
 /// iPhone владельца сервиса: рамка подстраивается под место, экран внутри ничего не обрезает
 struct Phone<C: View>: View {
+    /// На весь экран: рамка исчезает, а содержимое остаётся тем же самым, поэтому картинка не прерывается
+    var full = false
     @ViewBuilder let content: C
     var body: some View {
         GeometryReader { g in
             let w = min(g.size.width, g.size.height * 536 / 1102), h = w * 1102 / 536
-            ZStack { content.frame(width: w * 0.914, height: h * 0.966).background(.black).clipShape(RoundedRectangle(cornerRadius: w * 0.126, style: .continuous)); Image("Frame").resizable().frame(width: w, height: h).allowsHitTesting(false).accessibilityHidden(true) }
-                .frame(width: w, height: h).position(x: g.size.width / 2, y: g.size.height / 2)
+            ZStack { content.frame(width: full ? g.size.width : w * 0.914, height: full ? g.size.height : h * 0.966).background(.black).clipShape(RoundedRectangle(cornerRadius: full ? 0 : w * 0.126, style: .continuous)); Image("Frame").resizable().frame(width: w, height: h).scaleEffect(full ? 1.12 : 1).opacity(full ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true) }
+                .frame(width: full ? g.size.width : w, height: full ? g.size.height : h).position(x: g.size.width / 2, y: g.size.height / 2)
         }
     }
 }

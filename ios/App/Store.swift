@@ -83,9 +83,11 @@ import BackgroundTasks
         if let was = seen[b.id], was.active, !b.status.active { Notify.finished(b); if b.status == .success { Buzz.good() } else { Buzz.bad() }; Task { projects = (try? await API.get("/projects")) ?? projects } }
         seen[b.id] = b.status
     }
+    /// Живой iPhone берём с таким же экраном, как в руках: тогда на весь экран он ложится точка в точку
+    static var mine: String? { guard UIDevice.current.userInterfaceIdiom == .phone else { return nil }; let w = UIScreen.main.nativeBounds.width; return w >= 1284 ? "iPhone 17 Pro Max" : w >= 1260 ? "iPhone Air" : "iPhone 17 Pro" }
     func start(_ p: Project, fast: Bool = false, live: Bool = false) async -> String? {
         do {
-            var sim = p.sim ?? Sim(); sim.fast = fast ? true : nil; sim.live = nil
+            var sim = p.sim ?? Sim(); sim.fast = fast ? true : nil; sim.live = nil; if live, let mine = Self.mine { sim.device = mine }
             let r: ID = try await API.post("/builds", ["project": p.id, "sim": API.json(sim), "live": live])
             Buzz.tap(); Task { await Notify.ask() }; Refresh.plan(); builds = (try? await API.get("/builds")) ?? builds; seen[r.id] = .queued; return r.id
         } catch { fail(error); return nil }
