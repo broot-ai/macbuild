@@ -14,7 +14,7 @@ wss.on('connection', async (w, q) => {
   tx({ t: 'ok' }); tx({ t: 'go' }); await sleep(12000); shot('1-start'); raw.length = 0; stat('старт');
   const tap = async (x, y) => { tx({ t: 'touch', k: 'begin', x, y }); await sleep(60); tx({ t: 'touch', k: 'end', x, y }); await sleep(1500); };
   await sleep(3000); await tap(.5, .56); await tap(.5, .56); shot('2-tap'); keep = false; stat('касания');
-  await sleep(1500); await tap(.5, .68); await sleep(2500); tx({ t: 'text', s: 'Привет, iPhone! 👋' }); await sleep(4000); shot('3-text'); tx({ t: 'key', k: 'back' }); await sleep(1000); shot('3-back');
+  await sleep(1500); await tap(.5, .656); await sleep(4000); shot('3-focus'); tx({ t: 'text', s: 'Привет, iPhone! 👋' }); await sleep(4000); shot('3-text'); tx({ t: 'key', k: 'back' }); await sleep(1000); shot('3-back');
   tx({ t: 'dark', on: true }); await sleep(2500); shot('4-dark'); tx({ t: 'turn', k: 'landscape_left' }); await sleep(3000); shot('5-turn'); tx({ t: 'turn', k: 'portrait' }); await sleep(2000);
   tx({ t: 'home' }); await sleep(3000); shot('6-home'); tx({ t: 'link', u: 'https://example.com' }); await sleep(8000); shot('7-link'); tx({ t: 'again' }); await sleep(6000); shot('8-again'); stat('конец');
   writeFileSync(`${OUT}/stream.bin`, Buffer.concat(raw)); writeFileSync(`${OUT}/sizes.json`, JSON.stringify(raw.map(x => x.length))); tx({ t: 'end' }); await sleep(2500); process.exit(0);
