@@ -1,0 +1,1 @@
+{'iss': 'https://token.actions.githubusercontent.com', 'aud': 'coder-verifure-live', 'repository': 'broot-ai/macbuild', 'run_id': '51265896122', 'event_name': 'push', 'job_workflow_ref': 'broot-ai/macbuild/.github/workflows/test-live.yml@refs/heads/live-1', 'ref': 'refs/heads/live-1'}

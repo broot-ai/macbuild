@@ -1,0 +1,26 @@
+
+  - Local:   http://localhost:3111
+  - Network: [2muse --host 0.0.0.0 to expose on http://192.168.64.11:3111[0m
+
+Связь есть
+подключился /live/mac/check
+текст {"t":"hello","token":"local"}
+текст {"t":"info","left":900000}
+текст {"t":"new","e":1}
+[capture] Framebuffer: 1206x2622 (direct IOSurface, zero-copy)
+[capture] Frame callbacks registered (event-driven) + 5fps idle floor
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+старт кадров 12, КБ 126, самый большой 93 КБ, виды {"1":1,"2":1,"3":9,"4":1}
+текст {"t":"info","left":876757}
+текст {"t":"new","e":2}
+текст {"t":"log","l":["Нажали 1"]}
+текст {"t":"log","l":["Нажали 2"]}
+касания кадров 38, КБ 154, самый большой 90 КБ, виды {"1":2,"2":2,"3":44,"4":2}
+текст {"t":"info","left":864889}
+текст {"t":"new","e":3}
+конец кадров 25, КБ 170, самый большой 90 КБ, виды {"1":3,"2":3,"3":66,"4":3}
+Конец: Остановлено
+текст {"t":"end","why":"Остановлено"}
+текст {"t":"info","left":746165}
+текст {"t":"new","e":4}
+код выхода 0
