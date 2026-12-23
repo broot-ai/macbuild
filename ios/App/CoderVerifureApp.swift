@@ -1,0 +1,96 @@
+import SwiftUI
+import UserNotifications
+
+@main struct CoderVerifureApp: App {
+    @UIApplicationDelegateAdaptor(Hands.self) private var hands
+    @State private var store = Store.shared
+    @Environment(\.scenePhase) private var phase
+    var body: some Scene {
+        WindowGroup {
+            Root().environment(store).tint(.gold).preferredColorScheme(.dark).onOpenURL { store.open($0) }
+                .task { await store.refresh(); if let u = OwnSign.until { Notify.sign(id: "self", name: "Coder Verifure", until: u) }
+                    #if DEBUG
+                    if let r = ProcessInfo.processInfo.environment["CV_OPEN"], let u = URL(string: r) { store.open(u) }
+                    if let t = ProcessInfo.processInfo.environment["CV_TAB"], let n = Int(t) { store.tab = n }
+                    if let c = ProcessInfo.processInfo.environment["CV_PUSH"], !c.isEmpty { let a = c.split(separator: ":", maxSplits: 2).map(String.init)
+                        switch a[0] { case "code": store.path = [.code(a[1], nil, nil)]; case "edit": store.path = [.code(a[1], a[2], 3)]; case "ai": store.path = [.ai(a[1], a.last)]; case "versions": store.path = [.versions(a[1])]; case "web": store.path = [.web("Инструмент", a[1])]; default: store.testNew = true } }
+                    #endif
+                }
+        }
+        .onChange(of: phase) { _, p in if p == .active, store.loaded { Task { await store.refresh() } }; if p == .background, store.active != nil { Refresh.plan() } }
+        .backgroundTask(.appRefresh(Refresh.id)) { await Store.shared.background() }
+    }
+}
+extension Store {
+    func background() async { guard signedIn else { return }; if builds.isEmpty { await refresh() } else { await pulse() }; if active != nil { Refresh.plan() } }
+}
+final class Hands: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool { UNUserNotificationCenter.current().delegate = self; return true }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound] }
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async { if let s = r.notification.request.content.userInfo["url"] as? String, let u = URL(string: s) { await MainActor.run { Store.shared.open(u) } } }
+}
+
+struct Root: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        @Bindable var store = store
+        Group { if !store.signedIn { Login() } else if store.me?.gated == true { Gate() } else { Tabs() } }
+            .animation(.smooth, value: store.signedIn).animation(.smooth, value: store.me?.gated)
+            .alert("Не получилось", isPresented: Binding(get: { store.problem != nil }, set: { if !$0 { store.problem = nil } })) { Button("Понятно", role: .cancel) {} } message: { Text(store.problem ?? "") }
+            .overlay(alignment: .top) { if let n = store.note { Label(n, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.medium)).padding(.horizontal, 18).padding(.vertical, 12).glass(22).padding(.horizontal).padding(.top, 6).transition(.move(edge: .top).combined(with: .opacity)).task(id: n) { try? await Task.sleep(for: .seconds(2.6)); withAnimation { store.note = nil } } } }
+            .animation(.smooth, value: store.note)
+            .task(id: store.active?.id) { while !Task.isCancelled, store.active != nil { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { await store.pulse() } } }
+    }
+}
+struct Tabs: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        @Bindable var store = store
+        TabView(selection: $store.tab) {
+            Projects().tabItem { Label("Проекты", systemImage: "square.stack.3d.up.fill") }.tag(0)
+            Builds().tabItem { Label("Сборки", systemImage: "hammer.fill") }.tag(1)
+            Tools().tabItem { Label("Инструменты", systemImage: "wrench.and.screwdriver.fill") }.tag(2)
+            Profile().tabItem { Label("Профиль", systemImage: "person.crop.circle.fill") }.tag(3).badge(store.update == nil ? 0 : 1)
+        }.shrinkingTabs().modifier(NowBar(build: store.active))
+    }
+}
+/// Идущая сборка видна над вкладками из любого раздела, как музыка в плеере
+struct NowBar: ViewModifier {
+    let build: Build?; @Environment(Store.self) private var store
+    func body(content: Content) -> some View { if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: build != nil) { if let build { row(build) } } } else { content } }
+    private func row(_ b: Build) -> some View {
+        Button { store.open(URL(string: "coderverifure://\(b.sim?.live == true ? "live" : "build")/\(b.id)")!) } label: {
+            HStack(spacing: 12) { ProgressView().tint(.gold); VStack(alignment: .leading, spacing: 0) { Text(b.name).font(.subheadline.weight(.semibold)); Text(b.steps?.first { $0.status == "in_progress" }?.name ?? b.status.name).font(.caption).foregroundStyle(.secondary) }.lineLimit(1); Spacer(); Tick(since: Date(ms: b.created)).font(.subheadline).foregroundStyle(.secondary) }.padding(.horizontal, 16).contentShape(.rect)
+        }.buttonStyle(.plain).accessibilityHint("Открыть сборку")
+    }
+}
+struct Login: View {
+    @Environment(Store.self) private var store; @State private var busy = false; @State private var window: UIWindow?
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.clear.overlay { Image("Hero").resizable().scaledToFill() }.clipped().overlay { LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.25), .init(color: .clear, location: 0.42), .init(color: .ground, location: 0.86)], startPoint: .top, endPoint: .bottom) }.ignoresSafeArea().accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 18) {
+                Text("CODER\nVERIFURE").font(.show(92)).lineSpacing(-22).minimumScaleFactor(0.5).accessibilityLabel("Coder Verifure").accessibilityAddTraits(.isHeader)
+                Text("Соберите приложение для iPhone прямо с iPhone. Mac не нужен.").font(.title3).foregroundStyle(.white.opacity(0.85))
+                Button { busy = true; Task { await store.signIn(window); busy = false } } label: { HStack { if busy { ProgressView().tint(.onGold) }; Text("Войти через GitHub").fontWeight(.semibold) }.frame(maxWidth: .infinity).padding(.vertical, 5) }.mainButton().disabled(busy)
+                Link("Задать вопрос в Telegram", destination: URL(string: "https://t.me/verifure")!).font(.subheadline).frame(maxWidth: .infinity).foregroundStyle(.secondary)
+            }.padding(24)
+        }.background(WindowReader(window: $window))
+    }
+}
+struct WindowReader: UIViewRepresentable { @Binding var window: UIWindow?; func makeUIView(context: Context) -> UIView { UIView() }; func updateUIView(_ v: UIView, context: Context) { DispatchQueue.main.async { if window !== v.window { window = v.window } } } }
+
+struct Gate: View {
+    @Environment(Store.self) private var store; @Environment(\.openURL) private var openURL; @State private var busy = false
+    var body: some View {
+        VStack(spacing: 22) {
+            Spacer(); Image(systemName: "paperplane.fill").font(.system(size: 46)).foregroundStyle(.gold).frame(width: 108, height: 108).glass(32)
+            Text("Привяжите Telegram").font(.show(50)).multilineTextAlignment(.center)
+            Text("Бот пришлёт готовое приложение и следит за сборкой, когда всё закрыто. Нажмите в боте «Старт» и вернитесь сюда.").multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Spacer()
+            Button { busy = true; Task { struct L: Decodable { let url: String }; do { let l: L = try await API.post("/telegram/link"); if let u = URL(string: l.url) { openURL(u) } } catch { store.fail(error) }; busy = false } } label: { Text("Открыть бота").fontWeight(.semibold).frame(maxWidth: .infinity).padding(.vertical, 5) }.mainButton().disabled(busy)
+            Button("Выйти") { Task { await store.signOut() } }.foregroundStyle(.secondary)
+        }.padding(24).frame(maxWidth: 520).frame(maxWidth: .infinity, maxHeight: .infinity).background { Backdrop() }
+            .task { while !Task.isCancelled { try? await Task.sleep(for: .seconds(3)); if let m: Me = try? await API.get("/me") { store.me = m; if !m.gated { await store.refresh(); return } } } }
+    }
+}

@@ -1,12 +1,12 @@
 // Бот: весь Coder Verifure в чате. Экраны это RichMessage, живые карточки это виджеты (HTML bubble).
 import { Oops, gh, okRepo } from './github.js';
-import { listFiles, readFile, saveFiles, versions, restore, starter, importFiles } from './code.js';
+import { listFiles, readFile, saveFiles, versions, restore, starter } from './code.js';
 import { unzip } from './mcp.js';
 import { getBot, call, rich, tgFile, access, join, forget, upgrade } from './telegram.js';
 import { explain } from '../web/lib/errors.js';
 import { minIos } from '../web/lib/check.js';
-import { arrange } from '../web/lib/plan.js';
-import { makeTask, readAnswer, suspicious } from '../web/lib/ai.ts';
+import { readAnswer } from '../web/lib/ai.ts';
+import { taskText, plan, importZip } from './work.js';
 import { readCrash } from '../web/lib/analyze.ts';
 import BASE from './widgets/base.css';
 import LIVE from './widgets/live.html';
@@ -176,34 +176,20 @@ export function makeBot(env, K, D, b) {
     return call(env, b, 'sendMediaGroup', f);
   }
   async function sendTask(c, id) {
-    const me = await c.me(), s = await D.buildState(env, me, id), p = await project(c.user, s.project), { files } = await listFiles(env, me, p.repo), errs = (s.issues || []).filter(i => i.level === 'error');
-    let want = [...new Set(errs.map(i => i.path))].map(x => files.find(f => f.path === x && f.text)).filter(Boolean).slice(0, 6);
-    if (!want.length) want = files.filter(f => f.text && /(^|\/)(project\.yml|\w*App\.swift|ContentView\.swift|package\.json|index\.html)$/.test(f.path)).slice(0, 4);
-    const src = await Promise.all(want.map(async f => ({ path: f.path, text: (await readFile(env, me, p.repo, f.sha)).text })));
-    const text = makeTask({ name: p.name, mode: p.mode, want: errs.length ? '' : `Сборка упала: ${s.why?.title || ''}. ${s.why?.text || ''} Исправь причину.`, issues: errs, files: src, all: files.filter(f => f.text).map(f => f.path), fixed: false });
+    const me = await c.me(), s = await D.buildState(env, me, id), p = await project(c.user, s.project), text = await taskText(env, me, p, s);
     await setSt(c.user, { k: 'answer', p: p.id });
     await doc(c.chat, 'Задача для ИИ.txt', text, `<b>${e(p.name)}</b>: ошибка и нужный код внутри.\n\n1. Отправьте этот файл в ChatGPT, Claude или другой ИИ.\n2. Ответ пришлите сюда. Длинный лучше файлом .txt.\n3. Я покажу изменения и сохраню их.`);
   }
   // Изменения всегда сначала показываем, а сохраняем после нажатия
   async function propose(c, id, changes) {
-    const p = await project(c.user, id), { files } = await listFiles(env, await c.me(), p.repo), has = new Map(files.map(f => [f.path, f])), warn = [];
-    changes = changes.filter(x => x.text !== null || has.has(x.path));
-    if (!changes.length) throw new Oops(400, 'Не нашёл в сообщении файлов для сохранения.');
-    if (changes.length > 40 || JSON.stringify(changes).length > 6e5) throw new Oops(400, 'Слишком много кода за один раз. Вставьте ответ в студии.');
-    for (const x of changes) { const f = has.get(x.path); if (x.text !== null && f?.text) { const w = suspicious(x.text, (await readFile(env, await c.me(), p.repo, f.sha)).text); if (w) warn.push(`<b>${e(x.path.split('/').pop())}</b>: ${e(w)}`); } }
-    await setSt(c.user, { k: 'save', p: p.id, files: changes.map(x => ({ ...x, was: has.get(x.path)?.sha ?? null })) });
-    await say(c, `<h3>Сохранить в «${e(p.name)}»?</h3><ul>${changes.slice(0, 20).map(x => `<li>${x.text === null ? 'Удалить' : has.has(x.path) ? 'Изменить' : 'Создать'} <code>${e(x.path)}</code></li>`).join('')}</ul>${warn.length ? `<blockquote>${warn.slice(0, 4).join('<br>')}</blockquote>` : ''}`, [[B('Сохранить и собрать', 'sv:1', 'primary'), B('Только сохранить', 'sv:0')], [B('Отмена', 'cx')]]);
+    const p = await project(c.user, id), { warn, files } = await plan(env, await c.me(), p, { changes });
+    await setSt(c.user, { k: 'save', p: p.id, files });
+    await say(c, `<h3>Сохранить в «${e(p.name)}»?</h3><ul>${files.slice(0, 20).map(x => `<li>${x.text === null ? 'Удалить' : x.was ? 'Изменить' : 'Создать'} <code>${e(x.path)}</code></li>`).join('')}</ul>${warn.length ? `<blockquote>${warn.slice(0, 4).map(w => `<b>${e(w.path.split('/').pop())}</b>: ${e(w.text)}`).join('<br>')}</blockquote>` : ''}`, [[B('Сохранить и собрать', 'sv:1', 'primary'), B('Только сохранить', 'sv:0')], [B('Отмена', 'cx')]]);
   }
   async function fromZip(c, id, z) {
-    const p = await project(c.user, id), me = await c.me(), box = await unzip(await tgFile(env, b, z.id, 12e6)), { files, skipped, secrets } = arrange(Object.keys(box).map(name => ({ name })));
-    if (!files.length) throw new Oops(400, 'В архиве нет подходящих файлов.');
-    const text = [], heavy = [], dec = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-    for (const f of files) { const d = box[f.e.name]; let t = null; if (d.byteLength < 5e5) try { t = dec.decode(d); if (t.includes('\0')) t = null; } catch {} t === null ? heavy.push([f.path, d]) : text.push({ path: f.path, text: t }); }
-    if (files.length > 400 || heavy.length > 25) throw new Oops(400, `В архиве ${files.length} файлов, картинок и других нетекстовых: ${heavy.length}. Для чата это много, загрузите его в студии: «Код», «Загрузить ZIP».`);
-    for (const [path, d] of heavy) { const r = await gh(env, me.t, `/repos/${p.repo}/git/blobs`, { method: 'POST', body: { encoding: 'base64', content: Buffer.from(d).toString('base64') } }); if (!r.ok) throw new Oops(502, 'GitHub не принял файл из архива. Попробуйте через минуту.'); text.push({ path, sha: (await r.json()).sha }); }
-    await importFiles(env, me, { repo: p.repo, files: text, last: true, name: z.name });
+    const p = await project(c.user, id), { count, skipped, secrets } = await importZip(env, await c.me(), p.repo, await tgFile(env, b, z.id, 12e6), z.name);
     await setSt(c.user, null);
-    await say(c, `<p><b>Готово.</b> В «${e(p.name)}» загружено файлов: ${files.length}.</p>${skipped ? `<p>Лишних пропущено: ${skipped}.</p>` : ''}${secrets.length ? `<blockquote>Не загрузил файлы с ключами: ${e(secrets.slice(0, 3).join(', '))}. На GitHub их хранить опасно.</blockquote>` : ''}`, [[B('Собрать', `r:${p.id}`, 'primary'), B('Код', `f:${p.id}`)], [B('Вернуть как было', `vs:${p.id}`)]]);
+    await say(c, `<p><b>Готово.</b> В «${e(p.name)}» загружено файлов: ${count}.</p>${skipped ? `<p>Лишних пропущено: ${skipped}.</p>` : ''}${secrets.length ? `<blockquote>Не загрузил файлы с ключами: ${e(secrets.slice(0, 3).join(', '))}. На GitHub их хранить опасно.</blockquote>` : ''}`, [[B('Собрать', `r:${p.id}`, 'primary'), B('Код', `f:${p.id}`)], [B('Вернуть как было', `vs:${p.id}`)]]);
   }
   const pick = async (c, title, act) => { const l = await myProjects(c.user); if (!l.length) return say(c, '<p>Проектов ещё нет. Сначала создайте проект.</p>', [[B('Новый проект', 'n:0', 'primary')]]); return say(c, `<p>${title}</p>`, [...l.slice(0, 10).map(p => [B(cut(nameOf(p), 40), `${act}:${p.id}`)]), [B('Отмена', 'cx')]]); };
   async function remindAt(c, id) {

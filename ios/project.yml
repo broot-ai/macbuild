@@ -1,0 +1,36 @@
+name: CoderVerifure
+options:
+  createIntermediateGroups: true
+  bundleIdPrefix: app.verifure
+targets:
+  CoderVerifure:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [App, Assets.xcassets]
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Coder Verifure
+        CFBundleDevelopmentRegion: ru
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        ITSAppUsesNonExemptEncryption: false
+        CADisableMinimumFrameDurationOnPhone: true
+        BGTaskSchedulerPermittedIdentifiers: [app.verifure.coder.refresh]
+        UIBackgroundModes: [fetch]
+        LSApplicationQueriesSchemes: [tg]
+        CFBundleURLTypes: [{ CFBundleURLName: app.verifure.coder, CFBundleURLSchemes: [coderverifure] }]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.verifure.coder
+      MARKETING_VERSION: "1.0"
+      CURRENT_PROJECT_VERSION: "1"
+      SWIFT_VERSION: "5.0"
+      TARGETED_DEVICE_FAMILY: "1,2"
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

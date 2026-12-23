@@ -1,0 +1,21 @@
+# Проверка приложения на симуляторе: рядом работает сам сервис с ненастоящим GitHub, поэтому на снимках живые данные
+set -uo pipefail
+OUT="$1"; mkdir -p "$OUT"; cd "$(dirname "$0")/.."
+node test/mock.mjs > "$OUT/mock.log" 2>&1 &
+sed 's/"build": {[^}]*},//' wrangler.jsonc > .wr-test.jsonc
+npx wrangler dev -c .wr-test.jsonc --port 8787 --test-scheduled --var GH_API:http://localhost:8899 --var GH_WEB:http://localhost:8899 --var TG_API:http://localhost:8899 --var OIDC:http://localhost:8898 > "$OUT/wrangler.log" 2>&1 &
+for i in $(seq 60); do curl -s localhost:8787/api/me && break; sleep 1; done; echo
+node test/app.mjs | tee "$OUT/api.txt"; J() { node -p "JSON.parse(require('fs').readFileSync('/tmp/app.json'))['$1']"; }
+export SIMCTL_CHILD_CV_SITE=http://localhost:8787; TOKEN=$(J token); P=$(J project); G=$(J good); E_=$(J bad)
+APP=app.verifure.coder; n=0
+shot() { n=$((n + 1)); SIMCTL_CHILD_CV_TOKEN="$TOKEN" SIMCTL_CHILD_CV_OPEN="${2:-}" SIMCTL_CHILD_CV_TAB="${3:-}" SIMCTL_CHILD_CV_PUSH="${4:-}" xcrun simctl launch --terminate-running-process booted $APP > /dev/null; sleep "${5:-7}"; xcrun simctl io booted screenshot "$OUT/$(printf %02d $n)-$1.png" 2>/dev/null; xcrun simctl spawn booted launchctl list | grep -q "$APP" || { echo "УПАЛО: $1"; }; }
+TOKEN="" shot вход "" "" "" 12
+TOKEN=$(J token)
+shot проекты; shot проект "coderverifure://project/$P" "" "" 9; shot сборка "coderverifure://build/$G" "" "" 9; shot ошибка "coderverifure://build/$E_"
+shot код "" "" "code:$P"; shot редактор "" "" "edit:$P:$(J file)" 9; shot ии "" "" "ai:$P:$E_"; shot версии "" "" "versions:$P"
+shot сборки "" 1; shot инструменты "" 2; shot профиль "" 3; shot страница "" 2 "web:/toolkit/?tool=project" 12; shot новый "" "" "new" 9
+# Живой iPhone с настоящими записанными кадрами
+if [ -f test/live-frames.bin ]; then node test/mac.mjs > /dev/null 2>&1 & sleep 1; curl -s 'localhost:8899/_set?s=live' > /dev/null; B=$(curl -s localhost:8787/api/builds -H "Authorization: Bearer $TOKEN" -d "{\"project\":\"$P\",\"live\":true}" | node -p 'JSON.parse(require("fs").readFileSync(0)).id'); curl -s "localhost:8787/api/builds/$B" -H "Authorization: Bearer $TOKEN" > /dev/null
+  R=$(curl -s localhost:8899/_seen | node -p 'JSON.parse(require("fs").readFileSync(0)).runs[0].id'); curl -s -G "localhost:8898/join" --data-urlencode "id=$B" --data-urlencode "bad={\"run_id\":\"$R\"}" > /dev/null; shot живой "coderverifure://live/$B" "" "" 10; curl -s localhost:8898/got > "$OUT/live.json"; fi
+xcrun simctl ui booted content_size accessibility-extra-large; shot крупно-проект "coderverifure://project/$P"; shot крупно-профиль "" 3; xcrun simctl ui booted content_size large
+find ~/Library/Logs/DiagnosticReports -name 'CoderVerifure*' -newer "$OUT/api.txt" -exec cp {} "$OUT/" \; 2>/dev/null; ls "$OUT"

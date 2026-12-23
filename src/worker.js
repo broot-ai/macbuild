@@ -6,6 +6,8 @@ import { mcp } from './mcp.js';
 import { TG_SQL, MINE, tgState, setBot, linkUser, watch, forget, keepAccess, enter } from './telegram.js';
 import { hook, tick } from './bot.js';
 import { liveRoom, enterRoom } from './live.js';
+import { APP_SQL, appLogin, appToken, appFile, askUrl, bearer, device } from './app.js';
+import { taskText, plan, importZip } from './work.js';
 import { blocker } from '../web/lib/check.js';
 import { explain, splitLog } from '../web/lib/errors.js';
 
@@ -31,7 +33,7 @@ const b64 = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b);
 let ready;
 async function init(db) {
   ready ??= db.batch([
-    AGENT_SQL, ...TG_SQL,
+    AGENT_SQL, ...TG_SQL, ...APP_SQL,
     `CREATE TABLE IF NOT EXISTS config (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, login TEXT, avatar TEXT, first INTEGER, last INTEGER, blocked INTEGER DEFAULT 0)`,
     `CREATE TABLE IF NOT EXISTS builds (id TEXT PRIMARY KEY, user_id INTEGER, project_id TEXT, settings TEXT, repo TEXT, private INTEGER, name TEXT, mode TEXT, run_id INTEGER, status TEXT, error TEXT, created INTEGER, finished INTEGER)`,
@@ -145,8 +147,9 @@ async function callback(env, url, req) {
   if ((await open(env.DB, 'setup', req))?.owner) await env.DB.prepare('INSERT OR IGNORE INTO config (k,v) VALUES (?,?)').bind('admin', String(u.id)).run();
   const mine = { t: t.access_token, r: t.refresh_token || null, e: t.expires_in ? now + t.expires_in * 1000 : null, id: u.id, login: u.login, avatar: u.avatar_url };
   // Бот уже привязан: отдаём ему свежий доступ, старый GitHub скоро закроет
-  if ((await tgState(env, u.id)).on) await keepAccess(env, K, mine);
-  return go('/', [await session(env, mine), drop('oauth'), drop('setup')]);
+  const apps = await env.DB.prepare('SELECT 1 FROM apps WHERE user_id=? LIMIT 1').bind(u.id).first(), ask = await open(env.DB, 'toapp', req);
+  if (apps || (await tgState(env, u.id)).on) await keepAccess(env, K, mine);
+  return go(ask ? askUrl(ask) : '/', [await session(env, mine), drop('oauth'), drop('setup')]);
 }
 
 // ---------- репозитории ----------
@@ -536,10 +539,17 @@ async function route(req, env) {
   if (p === '/login') return login(env, url);
   if (p === '/auth/callback') return callback(env, url, req);
   if (p === '/api/tg' && post) return json(await hook(env, K, LIB, req));
-  if (post && req.headers.get('origin') !== url.origin) throw new Oops(403, 'Запрос с чужого сайта.');
+  if (p === '/app/login') return appLogin(env, K, await open(env.DB, 'me', req), url, req, { seal, drop });
+  if (p.startsWith('/app/')) return appFile(env, p, req);
+  if (p === '/api/app/token' && post) return json(await appToken(env, K, await req.json().catch(() => ({}))));
+  // Приложение приходит со своим ключом, поэтому адрес страницы у него не проверяем
+  const phone = bearer(req);
+  if (!phone && post && req.headers.get('origin') !== url.origin) throw new Oops(403, 'Запрос с чужого сайта.');
+  const own = phone && await device(env, K, phone);
+  if (p === '/api/logout' && post && own) { await env.DB.prepare('DELETE FROM apps WHERE id=?').bind(own.app).run(); return json({ ok: true }); }
   if (p === '/api/logout' && post) return json({ ok: true }, 200, { 'set-cookie': drop('me') });
 
-  const me = await open(env.DB, 'me', req);
+  const me = own || await open(env.DB, 'me', req);
   const app = await getConf(env.DB, 'app');
   if (p === '/api/me') {
     if (!me) return json({ ready: !!app, user: null });
@@ -558,8 +568,23 @@ async function route(req, env) {
   if (!/^\/api\/(telegram|admin|account)/.test(p)) { const s = await tgState(env, me.id); if (s.bot && s.must && !s.on) throw new Oops(428, 'Сначала привяжите бота в Telegram. Обновите страницу.'); }
 
   // Картинки и другие файлы из ZIP идут на GitHub насквозь, сервер их не разбирает
+  if (p === '/api/app/zip' && post) {
+    const pr = await env.DB.prepare('SELECT repo FROM projects WHERE id=? AND user_id=?').bind(url.searchParams.get('project'), me.id).first(); if (!pr) throw new Oops(404, 'Проект не найден.');
+    if (!(+req.headers.get('content-length') <= 12e6)) throw new Oops(400, 'Архив больше 12 МБ. Загрузите его на сайте.');
+    return json(await importZip(env, me, pr.repo, await req.arrayBuffer(), url.searchParams.get('name') || 'ZIP'));
+  }
   if (p === '/api/code/blob' && post) return json(await importBlob(env, me, url.searchParams.get('repo'), req));
   const body = post ? await req.json().catch(() => ({})) : null;
+  if (p === '/api/apps') return json((await env.DB.prepare('SELECT id,name,created,seen FROM apps WHERE user_id=? ORDER BY seen DESC').bind(me.id).all()).results.map(a => ({ ...a, here: a.id === me.app })));
+  if (p === '/api/apps/delete' && post) { await env.DB.prepare('DELETE FROM apps WHERE id=? AND user_id=?').bind(String(body.id), me.id).run(); return json({ ok: true }); }
+  // Инструменты и инструкции приложение открывает как страницы сайта. Вход для них передаём прямо в приложение, а не ссылкой
+  if (p === '/api/app/web' && post && me.app) return json({ name: '__Host-me', value: /=([^;]+)/.exec(await session(env, me))[1] });
+  if ((p === '/api/ai/task' || p === '/api/ai/plan') && post) {
+    const x = await env.DB.prepare('SELECT * FROM projects WHERE id=? AND user_id=?').bind(String(body.project), me.id).first(); if (!x) throw new Oops(404, 'Проект не найден.');
+    const pr = { ...JSON.parse(x.settings), repo: x.repo };
+    if (p === '/api/ai/plan') return json(await plan(env, me, pr, { answer: String(body.answer || '').slice(0, 7e5), open: String(body.open || '') }));
+    return json({ text: await taskText(env, me, pr, body.build ? await buildState(env, me, String(body.build)) : null, String(body.want || '').slice(0, 4000)) });
+  }
   if (p === '/api/aasa') return json(await aasa(url.searchParams.get('host')));
   if (p === '/api/detect') return json(await detect(env, me, url.searchParams.get('repo')));
   if (p === '/api/projects') return json(post ? await saveProject(env, me, body) : (await env.DB.prepare(PROJECTS + ' ORDER BY COALESCE(b.created, p.updated) DESC').bind(me.id).all()).results.map(showProject));
@@ -591,13 +616,13 @@ async function route(req, env) {
   if (p === '/api/storage') return json(await storage(env, me));
   if (p === '/api/storage/delete' && post) return json(await dropFile(env, me, body));
   if (p === '/api/account/delete' && post) {
-    await env.DB.batch(['builds', 'projects', 'agents', ...MINE].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id=?`).bind(me.id)));
+    await env.DB.batch(['builds', 'projects', 'agents', 'apps', ...MINE].map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id=?`).bind(me.id)));
     if ((await getConf(env.DB, 'admin')) !== String(me.id)) await env.DB.prepare('DELETE FROM users WHERE id=? AND blocked=0').bind(me.id).run();
     return json({ ok: true }, 200, { 'set-cookie': drop('me') });
   }
   const room = p.match(/^\/api\/live\/([0-9a-f]{10})$/);
   if (room) {
-    if (req.headers.get('upgrade') !== 'websocket' || req.headers.get('origin') !== url.origin) throw new Oops(400, 'Откройте показ со страницы сервиса.');
+    if (req.headers.get('upgrade') !== 'websocket' || (!me.app && req.headers.get('origin') !== url.origin)) throw new Oops(400, 'Откройте показ со страницы сервиса.');
     const b = await myBuild(env, me, room[1]); if (!JSON.parse(b.settings || '{}').sim?.live) throw new Oops(409, 'Это обычная сборка.');
     return enterRoom(env, b.id, 'view');
   }
@@ -615,10 +640,11 @@ async function route(req, env) {
   if (p === '/api/repos') return json(await repos(env, me));
   if (p === '/api/builds' && post) return json(await startBuild(env, me, body));
   if (p === '/api/builds') return json((await env.DB.prepare(`SELECT *, ${NUM} FROM builds b WHERE user_id=? ORDER BY created DESC LIMIT 50`).bind(me.id).all()).results.map(show));
-  let m = p.match(/^\/api\/builds\/([0-9a-f]{10})(?:\/(cancel|ipa|screens|preview|link|log))?$/);
+  let m = p.match(/^\/api\/builds\/([0-9a-f]{10})(?:\/(cancel|ipa|app\.ipa|screens|preview|link|log))?$/);
   if (m) {
     if (!m[2]) return json(await buildState(env, me, m[1]));
     if (m[2] === 'link') { if (!post) throw new Oops(405, 'Не найдено.'); return json(await installLink(env, me, m[1], url.origin)); }
+    if (m[2] === 'app.ipa') return openIpa(env, me, m[1], req.method === 'HEAD');
     if (m[2] === 'log') return json(await stepLogs(env, me, m[1]));
     if (m[2] !== 'cancel') return file(env, me, m[1], m[2]);
     if (post) { await stop(env, me, m[1]); return json({ ok: true }); }
