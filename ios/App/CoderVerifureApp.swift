@@ -48,6 +48,7 @@ struct Root: View {
             .alert("Не получилось", isPresented: Binding(get: { store.problem != nil }, set: { if !$0 { store.problem = nil } })) { Button("Понятно", role: .cancel) {} } message: { Text(store.problem ?? "") }
             .overlay(alignment: .top) { if let n = store.note { Label(n, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.medium)).padding(.horizontal, 18).padding(.vertical, 12).glass(22).padding(.horizontal).padding(.top, 6).transition(.move(edge: .top).combined(with: .opacity)).task(id: n) { try? await Task.sleep(for: .seconds(2.6)); withAnimation { store.note = nil } } } }
             .animation(.smooth, value: store.note)
+            .onReceive(Engine.shared.$problem) { if let p = $0 { store.problem = p; DispatchQueue.main.async { Engine.shared.problem = nil } } }
             .sheet(item: $store.work) { EngineSheet(work: $0) }.sheet(isPresented: $store.settings) { Settings() }
             .change(of: phase) { _, p in if p == .active { Island.tidy(); if store.loaded { Task { await store.refresh() } } }; if p == .background { for b in store.builds where b.status.active { Refresh.plan(); Waiter.shared.arm(b) } } }
             .task(id: store.active?.id) { while !Task.isCancelled, store.active != nil { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { await store.pulse() } } }

@@ -70,7 +70,7 @@ import BackgroundTasks
     /// Скачиваем IPA и сразу ставим: дальше всё показывает окно установки
     func install(_ b: Build) async {
         if Engine.shared.busy { work = Engine.shared.state?.run.running == true ? .install(nil) : .task; return }
-        guard let u = await Loads.shared.get(b) else { return }; if await Engine.shared.install(u) { work = .install(b) } else { problem = Engine.shared.problem ?? "Установщик не запустился." }
+        guard let u = await Loads.shared.get(b) else { return }; if await Engine.shared.install(u) { work = .install(b) } 
     }
     /// Система разбудила приложение: сборка сменила состояние
     func woke(_ id: String) async {

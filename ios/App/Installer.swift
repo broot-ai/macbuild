@@ -28,7 +28,7 @@ struct EngineSheet: View {
                 ToolbarItem(placement: .cancellationAction) { if on { Button("Отмена", role: .destructive) { engine.go("cancel") } } }
                 ToolbarItem(placement: .confirmationAction) { Button(on ? "Свернуть" : "Готово") { if !on { engine.go("dismiss") }; dismiss() }.fontWeight(.semibold) }
             }
-            .sheet(isPresented: $log) { LogView() }
+            .sheet(isPresented: $log) { LogView() }.alert("Не получилось", isPresented: Binding(get: { store.problem != nil }, set: { if !$0 { store.problem = nil } })) { Button("Понятно", role: .cancel) {} } message: { Text(store.problem ?? "") }
         }.onAppear { engine.watch(true) }.onDisappear { engine.watch(false) }
             .change(of: done) { _, v in if v { Buzz.good(); store.installed(build, s) } }.change(of: error.isEmpty) { _, v in if !v, !error.contains("отмен"), !error.contains("Отмен") { Buzz.bad() } }
     }
@@ -147,10 +147,10 @@ struct Installer: View {
                 if s?.device.devmode == false { ready("Режим разработчика", "Выключен в «Настройках»", false, "hammer.circle.fill") { run("devmode") } }
             } header: { Head("Готовность") }
             if let l = s?.installed, !l.isEmpty { Section {
-                ForEach(l.sorted { $0.expires < $1.expires }) { a in HStack(spacing: 14) { SignRow(name: a.name, id: store.project(bundle: a.original_id)?.id ?? (a.original_id == Bundle.main.bundleIdentifier ? "self" : a.original_id), until: a.until); Button("Продлить") { run("refresh", ["bundle_id": a.bundle_id]) }.buttonStyle(Capsule_()).disabled(engine.busy) }.swipeActions { Button("Удалить", role: .destructive) { drop = a } } }
+                ForEach(l.sorted { $0.expires < $1.expires }) { a in HStack(spacing: 14) { SignRow(name: a.name, id: store.project(bundle: a.original_id)?.id ?? (a.bundle_id == Bundle.main.bundleIdentifier ? "self" : a.original_id), until: a.until); Button("Продлить") { run("refresh", ["bundle_id": a.bundle_id]) }.buttonStyle(Capsule_()).disabled(engine.busy) }.swipeActions { Button("Удалить", role: .destructive) { drop = a } } }
                 if l.count > 1 { Button("Продлить все") { run("refresh") }.disabled(engine.busy) }
             } header: { Head("Мои приложения") } footer: { Text("С бесплатным Apple ID подпись работает 7 дней, а приложений может быть не больше трёх.") } }
-            if engine.mine(Bundle.main.bundleIdentifier) == nil { Section { Button { Task { await store.updateSelf() } } label: { Label("Ставить и продлевать само себя", systemImage: "arrow.triangle.2.circlepath") } } footer: { Text("Переустановит Coder Verifure через этот установщик. После этого siboot больше не нужен. Приложение закроется, откройте его снова.") } }
+            if s != nil, engine.me == nil { Section { Button { Task { await store.updateSelf() } } label: { Label("Ставить и продлевать само себя", systemImage: "arrow.triangle.2.circlepath") } } footer: { Text("Переустановит Coder Verifure через этот установщик. После этого siboot больше не нужен. Приложение закроется, откройте его снова.") } }
             Section {
                 NavigationLink(value: Route.certs) { Label("Сертификаты", systemImage: "checkmark.seal.fill") }; NavigationLink(value: Route.move) { Label("Перенести из siboot", systemImage: "arrow.right.arrow.left") }; Button { log = true } label: { Label("Журнал", systemImage: "text.alignleft") }
                 if s?.device.paired == true { Button("Забыть связку", role: .destructive) { forget = true } }
@@ -217,6 +217,6 @@ extension Store {
     }
     func updateSelf() async {
         note = "Скачиваем Coder Verifure"
-        do { let f = try await API.file("/app/CoderVerifure.ipa", name: "Coder Verifure.ipa") { _ in }; if await Engine.shared.install(f) { work = .install(nil) } else { problem = Engine.shared.problem } } catch { fail(error) }
+        do { let f = try await API.file("/app/CoderVerifure.ipa", name: "Coder Verifure.ipa") { _ in }; if await Engine.shared.install(f) { work = .install(nil) } } catch { fail(error) }
     }
 }

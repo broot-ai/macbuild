@@ -73,6 +73,8 @@ struct EState: Decodable {
     var set: Bool { state?.device.paired == true && state?.account.email.isEmpty == false }
     func install(_ ipa: URL) async -> Bool { do { let _: EState.Custom? = try await ask("ipa", ["path": ipa.path]); let _: Skip? = try await ask("install"); await look(); keep(); return true } catch { problem = error.localizedDescription; Buzz.bad(); return false } }
     func answer(_ q: EState.Question, _ v: Any?) { go("answer", ["id": q.id, "value": v ?? NSNull()]) }
+    /// Это приложение, если его ставил этот же установщик
+    var me: EState.Mine? { state?.installed.first { $0.bundle_id == Bundle.main.bundleIdentifier } }
     func mine(_ bundle: String?) -> EState.Mine? { guard let bundle, !bundle.isEmpty else { return nil }; return state?.installed.first { $0.original_id.caseInsensitiveCompare(bundle) == .orderedSame } }
 }
 extension Notify {
