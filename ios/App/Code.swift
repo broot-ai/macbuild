@@ -83,9 +83,9 @@ struct CodeText: UIViewRepresentable {
         }
         func go(_ v: UITextView, _ n: Int) { let s = v.text as NSString; var i = 1, p = 0; while i < n, p < s.length { p = NSMaxRange(s.lineRange(for: NSRange(location: p, length: 0))); i += 1 }; let r = s.lineRange(for: NSRange(location: min(p, s.length), length: 0)); v.becomeFirstResponder(); v.selectedRange = r; v.scrollRangeToVisible(r) }
         private static let rules: [(NSRegularExpression, UIColor)] = [
-            (#"\b(import|struct|class|enum|protocol|extension|func|var|let|if|else|guard|return|for|in|while|switch|case|default|break|continue|init|self|Self|static|private|public|final|override|some|any|throws|try|await|async|do|catch|nil|true|false|where|mutating|weak|defer)\b"#, .systemPink),
-            (#"\b[A-Z][A-Za-z0-9_]*\b"#, .systemBlue), (#"[@#][A-Za-z]+"#, .systemPurple), (#"\b\d[\d_.]*\b"#, .systemOrange),
-            (#""(?:[^"\\\n]|\\.)*""#, .systemGreen), (#"//[^\n]*|/\*[\s\S]*?\*/"#, .secondaryLabel),
+            (#"\b(import|struct|class|enum|protocol|extension|func|var|let|if|else|guard|return|for|in|while|switch|case|default|break|continue|init|self|Self|static|private|public|final|override|some|any|throws|try|await|async|do|catch|nil|true|false|where|mutating|weak|defer)\b"#, UIColor.systemPink),
+            (#"\b[A-Z][A-Za-z0-9_]*\b"#, UIColor.systemBlue), (#"[@#][A-Za-z]+"#, UIColor.systemPurple), (#"\b\d[\d_.]*\b"#, UIColor.systemOrange),
+            (#""(?:[^"\\\n]|\\.)*""#, UIColor.systemGreen), (#"//[^\n]*|/\*[\s\S]*?\*/"#, UIColor.secondaryLabel),
         ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
         func paint(_ v: UITextView) {
             guard v.markedTextRange == nil else { return }; let s = v.textStorage, all = NSRange(location: 0, length: s.length); s.beginEditing(); s.setAttributes([.font: CodeText.font, .foregroundColor: UIColor.label], range: all)
