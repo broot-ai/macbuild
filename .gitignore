@@ -6,3 +6,6 @@ out
 next-env.d.ts
 *.tsbuildinfo
 .wr-test.jsonc
+ios/*.xcodeproj
+ios/Info.plist
+.wr-test.jsonc

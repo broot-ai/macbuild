@@ -1,0 +1,30 @@
+// Вход из приложения, ключ устройства и всё, чем приложение пользуется. В конце печатает ключ для проверки на Mac
+import { createHash, randomBytes } from 'node:crypto'; import { writeFileSync } from 'node:fs';
+const B = 'http://localhost:8787', M = 'http://localhost:8899'; let jar = {}, bad = 0;
+const ok = (n, v) => { console.log(v ? 'да ' : 'НЕТ', n); if (!v) bad++; };
+const web = async (u, o = {}) => { const r = await fetch(u.startsWith('http') ? u : B + u, { redirect: 'manual', ...o, headers: { cookie: Object.entries(jar).map(x => x.join('=')).join('; '), ...o.headers } }); for (const c of r.headers.getSetCookie()) { const [k, v] = c.split(';')[0].split('='); v ? jar[k] = v : delete jar[k]; } return r; };
+const page = await (await web('/setup')).text(), state = /state=([0-9a-f]+)/.exec(page)[1];
+async function follow(u) { let r = await web(u); for (let i = 0; i < 8 && r.status >= 300 && r.status < 400; i++) { const to = new URL(r.headers.get('location'), r.url || B); if (!/^http/.test(to.protocol)) return r; r = await web(to.href); } return r; }
+await follow(`/setup/done?code=x&state=${state}`); if (!jar['__Host-me']) await follow('/login');
+const verifier = randomBytes(32).toString('base64url'), challenge = createHash('sha256').update(verifier).digest('base64url'), ask = `/app/login?challenge=${challenge}&name=${encodeURIComponent('iPhone <b>Ани')}`;
+const keep = jar; jar = {}; let r = await web(ask); ok('без входа: сначала GitHub', r.headers.get('location') === '/login' && jar['__Host-toapp']);
+r = await follow('/login'); ok('после GitHub вернулись к приложению', r.status === 200 && /Войти в приложение\?/.test(await r.text())); jar = keep;
+const html = await (await web(ask)).text(); ok('имя устройства безопасно', !html.includes('<b>Ани') && html.includes('Ани'));
+const form = o => web('/app/login', { method: 'POST', headers: { origin: B, 'content-type': 'application/x-www-form-urlencoded', ...o }, body: new URLSearchParams({ challenge, name: 'iPhone' }) });
+ok('чужой сайт не выдаст ключ', (await form({ origin: 'https://evil.x' })).status === 403); ok('кривой запрос', (await web('/app/login?challenge=1')).status === 400);
+const code = async () => /href="coderverifure:\/\/auth\?code=([0-9a-f]+)"/.exec(await (await form()).text())[1], tok = (c, v = verifier) => fetch(B + '/api/app/token', { method: 'POST', body: JSON.stringify({ code: c, verifier: v, name: 'iPhone' }) });
+const c1 = await code(); ok('без секрета приложения код бесполезен', (await tok(c1, 'x'.repeat(43))).status === 400 && (await tok(c1)).status === 400);
+const c2 = await code(), { token } = await (await tok(c2)).json(); ok('ключ получен', /^cva_[0-9a-f]{64}$/.test(token)); ok('код одноразовый', (await tok(c2)).status === 400);
+const A = async (u, o = {}) => fetch(B + '/api' + u, { ...o, headers: { authorization: `Bearer ${token}`, ...o.headers } }), J = async (u, b) => (await A(u, b ? { method: 'POST', body: JSON.stringify(b) } : {})).json();
+ok('приложение видит человека', (await J('/me')).user?.login); ok('чужой ключ', (await fetch(B + '/api/projects', { headers: { authorization: 'Bearer cva_' + '0'.repeat(64) } })).status === 401);
+const { id } = await J('/projects', { repo: 'broot-ai/dalia', name: 'Далия', mode: 'xcode', root: 'ios' }); ok('проект создан', !!id); const files = (await J(`/code/files?project=${id}`)).files; ok('файлы', files.length > 0);
+const f = files.find(x => x.path.endsWith('.swift')), plan = await J('/ai/plan', { project: id, answer: `=== FILE: ${f.path} ===\n// из приложения\n=== FILE: ios/New.swift ===\n// новый` }); ok('ответ ИИ разобран', plan.files?.length === 2 && plan.files[0].was === f.sha && plan.files[1].was === null);
+ok('задача для ИИ', (await J('/ai/task', { project: id, want: 'Добавь тёмную тему' })).text.includes('Добавь тёмную тему')); ok('пустой ответ понятен', /FILE/.test((await J('/ai/plan', { project: id, answer: 'привет' })).error));
+ok('код сохранён', (await J('/code/save', { project: id, files: plan.files })).files.some(x => x.path === 'ios/New.swift')); ok('версии', (await J(`/code/versions?project=${id}`)).length > 0);
+await fetch(M + '/_set?s=ok'); const b = await J('/builds', { project: id }); let s; for (let i = 0; i < 12; i++) { s = await J('/builds/' + b.id); if (s.status === 'success') break; await new Promise(r => setTimeout(r, 400)); } ok('сборка прошла', s.status === 'success');
+const ipa = await A(`/builds/${b.id}/app.ipa`); const raw = Buffer.from(await ipa.arrayBuffer()); ok(`IPA отдаётся сразу файлом (${ipa.status}, ${raw.length}, ${raw.subarray(0, 40)})`, ipa.status === 200 && raw.length > 0 && +ipa.headers.get('content-length') === raw.length); ok('снимки', (await A(`/builds/${b.id}/preview`)).status === 200);
+const w = await J('/app/web', {}); ok('вход для страниц внутри приложения', w.name === '__Host-me' && (await (await fetch(B + '/api/me', { headers: { cookie: `${w.name}=${w.value}` } })).json()).user); ok('с сайта такой вход не взять', (await web('/api/app/web', { method: 'POST', headers: { origin: B } })).status === 404);
+ok('список устройств', (await J('/apps')).some(x => x.here)); const c3 = await code(), t3 = (await (await tok(c3)).json()).token, list = await J('/apps'); await J('/apps/delete', { id: list.find(x => !x.here).id }); ok('устройство отключается', (await fetch(B + '/api/projects', { headers: { authorization: `Bearer ${t3}` } })).status === 401);
+await fetch(M + '/_set?s=bad'); const e = await J('/builds', { project: id }); for (let i = 0; i < 12; i++) { s = await J('/builds/' + e.id); if (s.status === 'failure') break; await new Promise(r => setTimeout(r, 400)); } ok('ошибка с местом в коде', s.issues?.length > 0 && (await J('/ai/task', { project: id, build: e.id })).text.includes('ОШИБКИ'));
+await J('/projects', { repo: 'broot-ai/new-app', name: 'Мои заметки', mode: 'xcode' }); await fetch(M + '/_set?s=hold');
+writeFileSync('/tmp/app.json', JSON.stringify({ token, project: id, good: b.id, bad: e.id, file: f.path })); console.log('ПРОБЛЕМ', bad); process.exit(bad ? 1 : 0);

@@ -4,7 +4,7 @@
   "build": { "command": "npm --prefix web ci && npm --prefix web run build", "watch_dir": "src" },
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
-  "assets": { "directory": "./web/out", "not_found_handling": "404-page", "binding": "ASSETS", "run_worker_first": ["/mcp", "/i/*", "/live/mac/*", "/mcp/", "/oauth/*", "/.well-known/*", "/api/*", "/setup*", "/login", "/auth/*"] },
+  "assets": { "directory": "./web/out", "not_found_handling": "404-page", "binding": "ASSETS", "run_worker_first": ["/mcp", "/i/*", "/live/mac/*", "/app/*", "/mcp/", "/oauth/*", "/.well-known/*", "/api/*", "/setup*", "/login", "/auth/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "macbuild", "database_id": "43c2ec37-d644-4bc4-b0f1-60fdae5084a4" }],
   "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveRoom" }] },
   "migrations": [{ "tag": "live", "new_sqlite_classes": ["LiveRoom"] }],

@@ -1,12 +1,12 @@
 // Бот: весь Coder Verifure в чате. Экраны это RichMessage, живые карточки это виджеты (HTML bubble).
 import { Oops, gh, okRepo } from './github.js';
-import { listFiles, readFile, saveFiles, versions, restore, starter, importFiles } from './code.js';
+import { listFiles, readFile, saveFiles, versions, restore, starter } from './code.js';
 import { unzip } from './mcp.js';
 import { getBot, call, rich, tgFile, access, join, forget, upgrade } from './telegram.js';
 import { explain } from '../web/lib/errors.js';
 import { minIos } from '../web/lib/check.js';
-import { arrange } from '../web/lib/plan.js';
-import { makeTask, readAnswer, suspicious } from '../web/lib/ai.ts';
+import { readAnswer } from '../web/lib/ai.ts';
+import { taskText, plan, importZip } from './work.js';
 import { readCrash } from '../web/lib/analyze.ts';
 import BASE from './widgets/base.css';
 import LIVE from './widgets/live.html';
@@ -69,7 +69,7 @@ export function makeBot(env, K, D, b) {
       const l = await myProjects(user), kb = [];
       for (let i = 0; i < Math.min(l.length, 6); i += 2) kb.push(l.slice(i, Math.min(i + 2, 6)).map(p => B(cut(nameOf(p), 28), `p:${p.id}`)));
       if (l.length > 6) kb.push([B(`Все проекты: ${l.length}`, 'ps:0')]);
-      kb.push([B('Новый проект', 'n:0', 'primary'), B('Пульт', 'w:desk')], [B('Сборки', 'bs'), B('Подписи', 'w:signs')], [B('Инструменты', 'tl'), B('Настройки', 'se')], [app('Открыть студию', '/')]);
+      kb.push([B('Новый проект', 'n:0', 'primary'), B('Пульт', 'w:desk')], [B('Сборки', 'bs'), B('Подписи', 'w:signs')], [B('Инструменты', 'tl'), B('Настройки', 'se')], [B('Приложение для iPhone', 'ap'), app('Открыть студию', '/')]);
       return [`<h2>Coder Verifure</h2><p>${l.length ? 'Выберите проект или действие.' : `Привет, ${e(login)}! Начните с нового проекта: подойдёт и пустой репозиторий.`}</p>${l.length ? `<table compact><tr><th>Проект</th><th>Последняя сборка</th></tr>${l.slice(0, 6).map(p => `<tr><td>${e(cut(nameOf(p), 24))}</td><td>${p.status ? `${NAME[p.status]}, ${ago(p.bc)}` : 'Ещё не было'}</td></tr>`).join('')}</table>` : ''}`, kb];
     },
     async ps({ user }, at) {
@@ -126,6 +126,10 @@ export function makeBot(env, K, D, b) {
       return ['<h3>Инструменты</h3><p>Пришлите прямо сюда:</p><ul><li>журнал сборки или текст с ошибкой: объясню причину</li><li>отчёт о сбое <code>.ips</code>: скажу, почему приложение закрылось</li><li>ZIP с кодом: разложу файлы в проект</li><li>ответ ИИ с кодом: вставлю в проект</li></ul><p>Остальное открывается в приложении.</p>',
         [[B('Цвет для Swift', 'w:color', 'primary')], [app('project.yml', '/toolkit/?tool=project'), app('Задание для ИИ', '/toolkit/?tool=prompt')], [app('JSON в Swift', '/toolkit/?tool=codable'), app('Иконка', '/toolkit/?tool=icon')], [app('Все инструменты', '/toolkit/')], [back]]];
     },
+    async ap() {
+      const r = await D.appInfo(env);
+      return r ? [`<h2>Приложение Coder Verifure</h2><p>Проекты, код, сборка и живой iPhone на Swift, без браузера. Версия ${e(r.version)}, ${size(r.size)}.</p><p>Скачайте IPA здесь и поставьте через siboot, как обычный файл.</p>`, [[B('Прислать IPA', 'apf', 'primary')], [app('Как поставить', '/mobile/')], [back]]] : ['<h3>Приложение ещё собирается</h3><p>Зайдите чуть позже.</p>', [[back]]];
+    },
     async he() {
       return [`<h2>Как всё устроено</h2><p>Вы пишете код, Mac на GitHub собирает приложение, я присылаю готовый IPA. IPA это файл приложения для iPhone.</p>
 <details open><summary>Собрать приложение</summary><ol><li>Меню, «Новый проект», выберите репозиторий.</li><li>Нажмите «Собрать». Появится живая карточка с ходом сборки.</li><li>IPA придёт сюда файлом.</li></ol></details>
@@ -176,34 +180,20 @@ export function makeBot(env, K, D, b) {
     return call(env, b, 'sendMediaGroup', f);
   }
   async function sendTask(c, id) {
-    const me = await c.me(), s = await D.buildState(env, me, id), p = await project(c.user, s.project), { files } = await listFiles(env, me, p.repo), errs = (s.issues || []).filter(i => i.level === 'error');
-    let want = [...new Set(errs.map(i => i.path))].map(x => files.find(f => f.path === x && f.text)).filter(Boolean).slice(0, 6);
-    if (!want.length) want = files.filter(f => f.text && /(^|\/)(project\.yml|\w*App\.swift|ContentView\.swift|package\.json|index\.html)$/.test(f.path)).slice(0, 4);
-    const src = await Promise.all(want.map(async f => ({ path: f.path, text: (await readFile(env, me, p.repo, f.sha)).text })));
-    const text = makeTask({ name: p.name, mode: p.mode, want: errs.length ? '' : `Сборка упала: ${s.why?.title || ''}. ${s.why?.text || ''} Исправь причину.`, issues: errs, files: src, all: files.filter(f => f.text).map(f => f.path), fixed: false });
+    const me = await c.me(), s = await D.buildState(env, me, id), p = await project(c.user, s.project), text = await taskText(env, me, p, s);
     await setSt(c.user, { k: 'answer', p: p.id });
     await doc(c.chat, 'Задача для ИИ.txt', text, `<b>${e(p.name)}</b>: ошибка и нужный код внутри.\n\n1. Отправьте этот файл в ChatGPT, Claude или другой ИИ.\n2. Ответ пришлите сюда. Длинный лучше файлом .txt.\n3. Я покажу изменения и сохраню их.`);
   }
   // Изменения всегда сначала показываем, а сохраняем после нажатия
   async function propose(c, id, changes) {
-    const p = await project(c.user, id), { files } = await listFiles(env, await c.me(), p.repo), has = new Map(files.map(f => [f.path, f])), warn = [];
-    changes = changes.filter(x => x.text !== null || has.has(x.path));
-    if (!changes.length) throw new Oops(400, 'Не нашёл в сообщении файлов для сохранения.');
-    if (changes.length > 40 || JSON.stringify(changes).length > 6e5) throw new Oops(400, 'Слишком много кода за один раз. Вставьте ответ в студии.');
-    for (const x of changes) { const f = has.get(x.path); if (x.text !== null && f?.text) { const w = suspicious(x.text, (await readFile(env, await c.me(), p.repo, f.sha)).text); if (w) warn.push(`<b>${e(x.path.split('/').pop())}</b>: ${e(w)}`); } }
-    await setSt(c.user, { k: 'save', p: p.id, files: changes.map(x => ({ ...x, was: has.get(x.path)?.sha ?? null })) });
-    await say(c, `<h3>Сохранить в «${e(p.name)}»?</h3><ul>${changes.slice(0, 20).map(x => `<li>${x.text === null ? 'Удалить' : has.has(x.path) ? 'Изменить' : 'Создать'} <code>${e(x.path)}</code></li>`).join('')}</ul>${warn.length ? `<blockquote>${warn.slice(0, 4).join('<br>')}</blockquote>` : ''}`, [[B('Сохранить и собрать', 'sv:1', 'primary'), B('Только сохранить', 'sv:0')], [B('Отмена', 'cx')]]);
+    const p = await project(c.user, id), { warn, files } = await plan(env, await c.me(), p, { changes });
+    await setSt(c.user, { k: 'save', p: p.id, files });
+    await say(c, `<h3>Сохранить в «${e(p.name)}»?</h3><ul>${files.slice(0, 20).map(x => `<li>${x.text === null ? 'Удалить' : x.was ? 'Изменить' : 'Создать'} <code>${e(x.path)}</code></li>`).join('')}</ul>${warn.length ? `<blockquote>${warn.slice(0, 4).map(w => `<b>${e(w.path.split('/').pop())}</b>: ${e(w.text)}`).join('<br>')}</blockquote>` : ''}`, [[B('Сохранить и собрать', 'sv:1', 'primary'), B('Только сохранить', 'sv:0')], [B('Отмена', 'cx')]]);
   }
   async function fromZip(c, id, z) {
-    const p = await project(c.user, id), me = await c.me(), box = await unzip(await tgFile(env, b, z.id, 12e6)), { files, skipped, secrets } = arrange(Object.keys(box).map(name => ({ name })));
-    if (!files.length) throw new Oops(400, 'В архиве нет подходящих файлов.');
-    const text = [], heavy = [], dec = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-    for (const f of files) { const d = box[f.e.name]; let t = null; if (d.byteLength < 5e5) try { t = dec.decode(d); if (t.includes('\0')) t = null; } catch {} t === null ? heavy.push([f.path, d]) : text.push({ path: f.path, text: t }); }
-    if (files.length > 400 || heavy.length > 25) throw new Oops(400, `В архиве ${files.length} файлов, картинок и других нетекстовых: ${heavy.length}. Для чата это много, загрузите его в студии: «Код», «Загрузить ZIP».`);
-    for (const [path, d] of heavy) { const r = await gh(env, me.t, `/repos/${p.repo}/git/blobs`, { method: 'POST', body: { encoding: 'base64', content: Buffer.from(d).toString('base64') } }); if (!r.ok) throw new Oops(502, 'GitHub не принял файл из архива. Попробуйте через минуту.'); text.push({ path, sha: (await r.json()).sha }); }
-    await importFiles(env, me, { repo: p.repo, files: text, last: true, name: z.name });
+    const p = await project(c.user, id), { count, skipped, secrets } = await importZip(env, await c.me(), p.repo, await tgFile(env, b, z.id, 12e6), z.name);
     await setSt(c.user, null);
-    await say(c, `<p><b>Готово.</b> В «${e(p.name)}» загружено файлов: ${files.length}.</p>${skipped ? `<p>Лишних пропущено: ${skipped}.</p>` : ''}${secrets.length ? `<blockquote>Не загрузил файлы с ключами: ${e(secrets.slice(0, 3).join(', '))}. На GitHub их хранить опасно.</blockquote>` : ''}`, [[B('Собрать', `r:${p.id}`, 'primary'), B('Код', `f:${p.id}`)], [B('Вернуть как было', `vs:${p.id}`)]]);
+    await say(c, `<p><b>Готово.</b> В «${e(p.name)}» загружено файлов: ${count}.</p>${skipped ? `<p>Лишних пропущено: ${skipped}.</p>` : ''}${secrets.length ? `<blockquote>Не загрузил файлы с ключами: ${e(secrets.slice(0, 3).join(', '))}. На GitHub их хранить опасно.</blockquote>` : ''}`, [[B('Собрать', `r:${p.id}`, 'primary'), B('Код', `f:${p.id}`)], [B('Вернуть как было', `vs:${p.id}`)]]);
   }
   const pick = async (c, title, act) => { const l = await myProjects(c.user); if (!l.length) return say(c, '<p>Проектов ещё нет. Сначала создайте проект.</p>', [[B('Новый проект', 'n:0', 'primary')]]); return say(c, `<p>${title}</p>`, [...l.slice(0, 10).map(p => [B(cut(nameOf(p), 40), `${act}:${p.id}`)]), [B('Отмена', 'cx')]]); };
   async function remindAt(c, id) {
@@ -215,6 +205,11 @@ export function makeBot(env, K, D, b) {
   const A = {
     async w(c, kind) { const d = kind === 'desk' ? await deskData(c.user) : kind === 'signs' ? await signData(c.user) : null; if (!W[kind]) return; if (!(await widget(c.chat, kind, d)).ok) await say(c, kind === 'signs' ? `<h3>Подписи</h3>${d.l.length ? `<ul>${d.l.map(x => `<li>${e(x[1])}: до ${ago(x[2] * 1000)}</li>`).join('')}</ul>` : '<p>Пока пусто.</p>'}` : '<p>Карточка не открылась. Обновите Telegram.</p>', [[back]]); },
     async r(c, id) { await run(c, id, false); }, async rf(c, id) { await run(c, id, true); },
+    async apf(c) {
+      await call(env, b, 'sendChatAction', { chat_id: c.chat, action: 'upload_document' }); const r = await D.appIpa(env), f = new FormData();
+      f.set('chat_id', String(c.chat)); f.set('document', new File([await r.arrayBuffer()], 'Coder Verifure.ipa', { type: 'application/octet-stream' })); f.set('caption', '<b>Coder Verifure</b>\nСохраните в «Файлы» и поставьте через siboot. Потом откройте приложение и войдите через GitHub.'); f.set('parse_mode', 'HTML');
+      if (!(await call(env, b, 'sendDocument', f)).ok) throw new Oops(502, 'Telegram не принял файл. Скачайте его на сайте в разделе «Приложение».');
+    },
     async lv(c, id) {
       const p = await project(c.user, id), r = await D.startBuild(env, await c.me(), { project: p.id, live: true });
       await say(c, `<p><b>${e(p.name)}</b>: включаю iPhone на Mac. Обычно это 5–12 минут.</p><p>Напишу, когда можно будет нажимать. Показ длится до 15 минут.</p>`, [[app('Открыть', `/live/?id=${r.id}`)], [B('Отменить', `x:${r.id}`)]]);
@@ -271,7 +266,7 @@ export function makeBot(env, K, D, b) {
       if (cmd === 'desk' || cmd === 'signs') return A.w(c, cmd);
       if (cmd === 'stop') return show(c, 'off');
       if (cmd === 'stats' && String(c.user) === await D.admin(env)) { const s = await row1("SELECT (SELECT COUNT(*) FROM users) u, (SELECT COUNT(*) FROM tg WHERE chat IS NOT NULL) t, COUNT(*) b, COALESCE(SUM(status='success'),0) ok, COALESCE(SUM(status='failure'),0) bad FROM builds WHERE created>?", Date.now() - 7 * DAY); return say(c, `<h3>Сервис</h3><table compact><tr><td>Людей</td><td>${s.u}</td></tr><tr><td>С Telegram</td><td>${s.t}</td></tr><tr><td>Сборок за 7 дней</td><td>${s.b}</td></tr><tr><td>Удачных</td><td>${s.ok}</td></tr><tr><td>С ошибкой</td><td>${s.bad}</td></tr></table>`, [[app('Админка', '/admin/')]]); }
-      return show(c, { projects: 'ps', new: 'n', builds: 'bs', tools: 'tl', settings: 'se', help: 'he' }[cmd] || 'm');
+      return show(c, { projects: 'ps', new: 'n', builds: 'bs', tools: 'tl', settings: 'se', help: 'he', app: 'ap' }[cmd] || 'm');
     }
     const st = await getSt(c.user);
     if (f) {
@@ -338,7 +333,7 @@ export function makeBot(env, K, D, b) {
         const [k, ...a] = String(q.data || '').split(':'); let told = false; const ok = text => { if (told) return; told = true; return call(env, b, 'answerCallbackQuery', { callback_query_id: q.id, ...(text ? { text } : {}) }); };
         // Под файлом, фото и виджетом текст заменить нельзя, там отвечаем новым сообщением
         if (!q.message?.rich_message && !q.message?.text) c.mid = undefined;
-        if (k !== 'g') await ok({ lv: 'Включаю', r: 'Запускаю', rf: 'Запускаю', i: 'Готовлю файл', c: 'Готовлю снимки', a: 'Собираю задачу' }[k]);
+        if (k !== 'g') await ok({ apf: 'Готовлю файл', lv: 'Включаю', r: 'Запускаю', rf: 'Запускаю', i: 'Готовлю файл', c: 'Готовлю снимки', a: 'Собираю задачу' }[k]);
         const r = S[k] ? await show(c, k, ...a) : A[k] ? await A[k](c, ...a) : await show(c, 'm');
         await ok(typeof r === 'string' ? r : undefined); return;
       }
