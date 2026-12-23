@@ -6,9 +6,11 @@ targets:
   CoderVerifure:
     type: application
     platform: iOS
-    deploymentTarget: "17.0"
-    sources: [App, Shared, Assets.xcassets, { path: Widgets, excludes: [Entry.swift] }]
-    dependencies: [{ target: CoderVerifureWidgets, embed: true }]
+    deploymentTarget: "16.0"
+    sources: [App, Shared, { path: Engine, excludes: [py] }, Assets.xcassets, { path: Widgets, excludes: [Entry.swift] }]
+    dependencies: [{ target: CoderVerifureWidgets, embed: true }, { framework: Python.xcframework, embed: true }]
+    postCompileScripts:
+      - { name: Python, script: 'bash "$PROJECT_DIR/python.sh" embed', basedOnDependencyAnalysis: false }
     info:
       path: Info.plist
       properties:
@@ -21,7 +23,8 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         CADisableMinimumFrameDurationOnPhone: true
         BGTaskSchedulerPermittedIdentifiers: [app.verifure.coder.refresh]
-        UIBackgroundModes: [fetch]
+        UIBackgroundModes: [fetch, audio]
+        NSLocalNetworkUsageDescription: Чтобы связать iPhone с приложением и ставить на него ваши IPA.
         NSSupportsLiveActivities: true
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
@@ -33,7 +36,9 @@ targets:
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: app.verifure.coder
       CODE_SIGN_ENTITLEMENTS: App.entitlements
-      MARKETING_VERSION: "2.0"
+      SWIFT_OBJC_BRIDGING_HEADER: Engine/Bridge.h
+      ENABLE_USER_SCRIPT_SANDBOXING: NO
+      MARKETING_VERSION: "3.0"
       CURRENT_PROJECT_VERSION: "1"
       SWIFT_VERSION: "5.0"
       TARGETED_DEVICE_FAMILY: "1,2"
@@ -42,7 +47,7 @@ targets:
   CoderVerifureWidgets:
     type: app-extension
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "16.0"
     sources: [Widgets, Shared]
     info:
       path: Widgets.plist
@@ -56,7 +61,7 @@ targets:
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: app.verifure.coder.widgets
       CODE_SIGN_ENTITLEMENTS: App.entitlements
-      MARKETING_VERSION: "2.0"
+      MARKETING_VERSION: "3.0"
       CURRENT_PROJECT_VERSION: "1"
       SWIFT_VERSION: "5.0"
       TARGETED_DEVICE_FAMILY: "1,2"
@@ -66,7 +71,7 @@ targets:
   CoderVerifureUI:
     type: bundle.ui-testing
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "16.0"
     sources: [UITests]
     dependencies: [{ target: CoderVerifure }]
     settings: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: app.verifure.coder.ui, SWIFT_VERSION: "5.0", TEST_TARGET_NAME: CoderVerifure }

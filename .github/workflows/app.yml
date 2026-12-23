@@ -15,7 +15,7 @@ jobs:
       - name: IPA
         run: |
           xcodebuild -version; brew list xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen
-          mkdir -p "$RUNNER_TEMP/out/Payload"; cd ios && xcodegen generate -q
+          mkdir -p "$RUNNER_TEMP/out/Payload"; cd ios && bash python.sh get && xcodegen generate -q
           xcodebuild -project CoderVerifure.xcodeproj -scheme CoderVerifure -configuration Release -destination generic/platform=iOS -derivedDataPath "$RUNNER_TEMP/dd" -quiet CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO CURRENT_PROJECT_VERSION="$N" build 2>&1 | tee "$RUNNER_TEMP/out/build.log" | grep -E "error|warning: .*(deprec|unused)" || true
           B="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app"; if grep -q "error:" "$RUNNER_TEMP/out/build.log"; then exit 1; fi; test -x "$B/CoderVerifure"; test -x "$B/PlugIns/CoderVerifureWidgets.appex/CoderVerifureWidgets"
           cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app" "$RUNNER_TEMP/out/Payload/"; cd "$RUNNER_TEMP/out" && zip -qry CoderVerifure.ipa Payload && rm -rf Payload && ls -l

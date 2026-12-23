@@ -3,21 +3,20 @@ import UserNotifications
 
 @main struct CoderVerifureApp: App {
     @UIApplicationDelegateAdaptor(Hands.self) private var hands
-    @State private var store = Store.shared
-    @Environment(\.scenePhase) private var phase; @AppStorage("look") private var look = 0
+    @StateObject private var store = Store.shared
+    @AppStorage("look") private var look = 0
     var body: some Scene {
         WindowGroup {
-            Root().environment(store).tint(.tone).preferredColorScheme(store.dark ? ColorScheme.dark : scheme(look)).onOpenURL { store.open($0) }
+            Root().environmentObject(store).environmentObject(Engine.shared).tint(.tone).preferredColorScheme(store.dark ? ColorScheme.dark : scheme(look)).onOpenURL { store.open($0) }
                 .task { await store.refresh(); if let u = OwnSign.until { Notify.sign(id: "self", name: "Coder Verifure", until: u) }
                     #if DEBUG
                     if let r = ProcessInfo.processInfo.environment["CV_OPEN"], let u = URL(string: r) { store.open(u) }
                     if let t = ProcessInfo.processInfo.environment["CV_TAB"], let n = Int(t) { store.tab = n }
                     if let c = ProcessInfo.processInfo.environment["CV_PUSH"], !c.isEmpty { let a = c.split(separator: ":", maxSplits: 2).map(String.init) + ["", ""]
-                        switch a[0] { case "wall": store.wall = true; case "code": store.path = [.code(a[1], nil, nil)]; case "edit": store.path = [.code(a[1], a[2], 3)]; case "ai": store.path = [.ai(a[1], a[2])]; case "versions": store.path = [.versions(a[1])]; case "web": store.path = [.web("Инструмент", a[1])]; default: store.testNew = true } }
+                        switch a[0] { case "wall": store.wall = true; case "crypto": let r: String? = try? await Engine.shared.ask("crypto"); store.note = r == "" ? "Криптография в порядке" : "Криптография: \(r ?? Engine.shared.broken ?? "нет ответа")"; case "ipa": if let r: Engine.Skip? = try? await Engine.shared.ask("ipa", ["path": a[1]]) { _ = r; store.engine("install"); store.work = .install(nil) }; case "code": store.path = [.code(a[1], nil, nil)]; case "edit": store.path = [.code(a[1], a[2], 3)]; case "ai": store.path = [.ai(a[1], a[2])]; case "versions": store.path = [.versions(a[1])]; case "web": store.path = [.web("Инструмент", a[1])]; default: store.testNew = true } }
                     #endif
                 }
         }
-        .onChange(of: phase) { _, p in if p == .active { Island.tidy(); if store.loaded { Task { await store.refresh() } } }; if p == .background { for b in store.builds where b.status.active { Refresh.plan(); Waiter.shared.arm(b) } } }
         .backgroundTask(.appRefresh(Refresh.id)) { await Store.shared.background() }
     }
 }
@@ -37,31 +36,31 @@ final class Hands: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
 /// 0: как в системе, 1: светлое, 2: тёмное
 func scheme(_ n: Int) -> ColorScheme? { n == 1 ? .light : n == 2 ? .dark : nil }
 struct Root: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store; @Environment(\.scenePhase) private var phase
     @ViewBuilder private var wall: some View {
         #if DEBUG
         WidgetWall()
         #endif
     }
     var body: some View {
-        @Bindable var store = store
         Group { if store.wall { wall } else if !store.signedIn { Login() } else if store.me?.gated == true { Gate() } else { Tabs() } }
             .animation(.smooth, value: store.signedIn).animation(.smooth, value: store.me?.gated)
             .alert("Не получилось", isPresented: Binding(get: { store.problem != nil }, set: { if !$0 { store.problem = nil } })) { Button("Понятно", role: .cancel) {} } message: { Text(store.problem ?? "") }
             .overlay(alignment: .top) { if let n = store.note { Label(n, systemImage: "checkmark.circle.fill").font(.subheadline.weight(.medium)).padding(.horizontal, 18).padding(.vertical, 12).glass(22).padding(.horizontal).padding(.top, 6).transition(.move(edge: .top).combined(with: .opacity)).task(id: n) { try? await Task.sleep(for: .seconds(2.6)); withAnimation { store.note = nil } } } }
             .animation(.smooth, value: store.note)
-            .sheet(item: $store.guide) { InstallGuide(build: $0) }.sheet(isPresented: $store.settings) { Settings() }
+            .sheet(item: $store.work) { EngineSheet(work: $0) }.sheet(isPresented: $store.settings) { Settings() }
+            .change(of: phase) { _, p in if p == .active { Island.tidy(); if store.loaded { Task { await store.refresh() } } }; if p == .background { for b in store.builds where b.status.active { Refresh.plan(); Waiter.shared.arm(b) } } }
             .task(id: store.active?.id) { while !Task.isCancelled, store.active != nil { try? await Task.sleep(for: .seconds(8)); if !Task.isCancelled { await store.pulse() } } }
     }
 }
 struct Tabs: View {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     var body: some View { tabs.shrinkingTabs().modifier(NowBar(build: store.active.flatMap { b in store.path.last == .build(b.id) || store.path.last == .live(b.id) ? nil : b })) }
     @ViewBuilder private var tabs: some View {
-        @Bindable var store = store
         if #available(iOS 18, *) {
             TabView(selection: $store.tab) {
                 Tab("Приложения", systemImage: "square.stack.3d.up.fill", value: 0) { Projects() }
+                Tab("Установка", systemImage: "square.and.arrow.down.fill", value: 4) { Installer() }
                 Tab("Сборки", systemImage: "hammer.fill", value: 1) { Builds() }
                 Tab("Инструменты", systemImage: "wrench.and.screwdriver.fill", value: 2) { Tools() }
                 Tab("Поиск", systemImage: "magnifyingglass", value: 3, role: .search) { Finder() }
@@ -69,6 +68,7 @@ struct Tabs: View {
         } else {
             TabView(selection: $store.tab) {
                 Projects().tabItem { Label("Приложения", systemImage: "square.stack.3d.up.fill") }.tag(0)
+                Installer().tabItem { Label("Установка", systemImage: "square.and.arrow.down.fill") }.tag(4)
                 Builds().tabItem { Label("Сборки", systemImage: "hammer.fill") }.tag(1)
                 Tools().tabItem { Label("Инструменты", systemImage: "wrench.and.screwdriver.fill") }.tag(2)
                 Finder().tabItem { Label("Поиск", systemImage: "magnifyingglass") }.tag(3)
@@ -78,7 +78,7 @@ struct Tabs: View {
 }
 /// Идущая сборка видна над вкладками из любого раздела, как музыка в плеере
 struct NowBar: ViewModifier {
-    let build: Build?; @Environment(Store.self) private var store
+    let build: Build?; @EnvironmentObject private var store: Store
     func body(content: Content) -> some View { if #available(iOS 26.1, *) { content.tabViewBottomAccessory(isEnabled: build != nil) { if let build { row(build) } } } else { content } }
     private func row(_ b: Build) -> some View {
         Button { store.open(URL(string: "coderverifure://\(b.sim?.live == true ? "live" : "build")/\(b.id)")!) } label: {
@@ -87,7 +87,7 @@ struct NowBar: ViewModifier {
     }
 }
 struct Login: View {
-    @Environment(Store.self) private var store; @State private var busy = false; @State private var window: UIWindow?
+    @EnvironmentObject private var store: Store; @State private var busy = false; @State private var window: UIWindow?
     var body: some View {
         ZStack(alignment: .bottom) {
             Color.clear.overlay { Image("Hero").resizable().scaledToFill() }.clipped().overlay { LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.25), .init(color: .clear, location: 0.42), .init(color: .night, location: 0.86)], startPoint: .top, endPoint: .bottom) }.ignoresSafeArea().accessibilityHidden(true)
@@ -107,7 +107,7 @@ struct Login: View {
 struct WindowReader: UIViewRepresentable { @Binding var window: UIWindow?; func makeUIView(context: Context) -> UIView { UIView() }; func updateUIView(_ v: UIView, context: Context) { DispatchQueue.main.async { if window !== v.window { window = v.window } } } }
 
 struct Gate: View {
-    @Environment(Store.self) private var store; @Environment(\.openURL) private var openURL; @State private var busy = false
+    @EnvironmentObject private var store: Store; @Environment(\.openURL) private var openURL; @State private var busy = false
     var body: some View {
         VStack(spacing: 22) {
             Spacer(); Image(systemName: "paperplane.fill").font(.system(size: 46)).foregroundStyle(.gold).frame(width: 108, height: 108).glass(32)

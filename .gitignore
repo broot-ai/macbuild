@@ -10,3 +10,5 @@ ios/*.xcodeproj
 ios/Info.plist
 .wr-test.jsonc
 ios/Widgets.plist
+ios/Python.xcframework
+__pycache__

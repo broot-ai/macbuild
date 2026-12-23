@@ -3,16 +3,15 @@ import WebKit
 import AppIntents
 
 struct Tools: View {
-    @Environment(Store.self) private var store; private let find = ""
+    @EnvironmentObject private var store: Store; private let find = ""
     var body: some View {
-        @Bindable var store = store
         NavigationStack(path: $store.paths[2]) {
             ScrollView { LazyVStack(alignment: .leading, spacing: 26) {
                 ForEach(toolGroups, id: \.0) { g in let l = g.1.filter { find.isEmpty || "\($0.name) \($0.text)".localizedCaseInsensitiveContains(find) }
                     if !l.isEmpty { VStack(alignment: .leading, spacing: 12) { Text(g.0).font(.title3.bold()); LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 12)], spacing: 12) { ForEach(l, id: \.id) { t in
                         NavigationLink(value: Route.web(t.name, "/toolkit/?tool=\(t.id)")) { VStack(alignment: .leading, spacing: 10) { Image(systemName: t.icon).font(.title2).foregroundStyle(.tone).frame(height: 28); Text(t.name).font(.headline).multilineTextAlignment(.leading); Text(t.text).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading); Spacer(minLength: 0) }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous)) }.buttonStyle(.plain) } } } } }
                 if find.isEmpty { VStack(alignment: .leading, spacing: 12) { Text("Готовые файлы").font(.title3.bold()); NavigationLink(value: Route.web("Проверка IPA", "/ipa/")) { HStack(spacing: 14) { Image(systemName: "shippingbox.and.arrow.backward").font(.title2).foregroundStyle(.tone); VStack(alignment: .leading) { Text("Проверить IPA").font(.headline); Text("Посмотрим, что внутри и всё ли в порядке").font(.footnote).foregroundStyle(.secondary) }; Spacer() }.panel() }.buttonStyle(.plain) } }
-            }.padding(18).frame(maxWidth: 900).frame(maxWidth: .infinity) }.ground().navigationTitle("Инструменты").toolbarTitleDisplayMode(.inlineLarge).modifier(Avatar()).modifier(Destinations())
+            }.padding(18).frame(maxWidth: 900).frame(maxWidth: .infinity) }.ground().navigationTitle("Инструменты").bigTitle().modifier(Avatar()).modifier(Destinations())
         }
     }
 }
@@ -20,7 +19,7 @@ struct Tools: View {
 struct WebPanel: View {
     let title: String; let path: String; @State private var busy = true; @State private var share: URL?; @State private var problem: String?
     var body: some View {
-        Web(path: path, busy: $busy, share: $share, problem: $problem).background { Color.night.ignoresSafeArea() }.overlay { if let problem { ContentUnavailableView("Не открылось", systemImage: "wifi.slash", description: Text(problem)) } else if busy { ProgressView().controlSize(.large) } }.navigationTitle(title).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
+        Web(path: path, busy: $busy, share: $share, problem: $problem).background { Color.night.ignoresSafeArea() }.overlay { if let problem { Empty_(icon: "wifi.slash", title: "Не открылось", text: problem) } else if busy { ProgressView().controlSize(.large) } }.navigationTitle(title).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
             .sheet(isPresented: Binding(get: { share != nil }, set: { if !$0 { share = nil } })) { if let share { ShareSheet(url: share).presentationDetents([.medium, .large]) } }
     }
 }
@@ -72,7 +71,7 @@ struct StateIntent: AppIntent {
     static let title: LocalizedStringResource = "Как идёт сборка"
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog { let l: [Build] = try await API.get("/builds"); guard let f = l.first else { return .result(dialog: "Сборок пока нет.") }; let b: Build = try await API.get("/builds/\(f.id)"); return .result(dialog: "\(b.name): \(b.status.name.lowercased()).") }
 }
-struct Phrases: AppShortcutsProvider { static var appShortcuts: [AppShortcut] {
+@available(iOS 16.4, *) struct Phrases: AppShortcutsProvider { static var appShortcuts: [AppShortcut] {
     AppShortcut(intent: BuildIntent(), phrases: ["Собери \(\.$project) в \(.applicationName)", "Собрать приложение в \(.applicationName)"], shortTitle: "Собрать", systemImageName: "hammer.fill")
     AppShortcut(intent: StateIntent(), phrases: ["Как идёт сборка в \(.applicationName)"], shortTitle: "Как идёт сборка", systemImageName: "clock.fill")
 } }

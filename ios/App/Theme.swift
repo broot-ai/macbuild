@@ -53,7 +53,6 @@ struct Phone<C: View>: View {
         }
     }
 }
-struct Empty_: View { let icon: String, title: String, text: String; var body: some View { ContentUnavailableView(title, systemImage: icon, description: Text(text)) } }
 struct Tick: View { let since: Date; var body: some View { TimelineView(.periodic(from: .now, by: 1)) { _ in Text(Duration.seconds(max(0, Date.now.timeIntervalSince(since))).formatted(.time(pattern: since.timeIntervalSinceNow < -3600 ? .hourMinuteSecond : .minuteSecond))).monospacedDigit() } } }
 struct CopyButton: View { let text: String; var title = "Скопировать"; @State private var ok = false
-    var body: some View { Button { UIPasteboard.general.string = text; Buzz.good(); ok = true; Task { try? await Task.sleep(for: .seconds(2)); ok = false } } label: { Label(ok ? "Скопировано" : title, systemImage: ok ? "checkmark" : "doc.on.doc").contentTransition(.symbolEffect(.replace)) } } }
+    var body: some View { Button { UIPasteboard.general.string = text; Buzz.good(); ok = true; Task { try? await Task.sleep(for: .seconds(2)); ok = false } } label: { Label(ok ? "Скопировано" : title, systemImage: ok ? "checkmark" : "doc.on.doc").swapIcon() } } }

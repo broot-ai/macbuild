@@ -5,14 +5,14 @@ struct Capsule_: ButtonStyle { var wide = false; func makeBody(configuration c: 
 struct Donut: View { let part: Double?; var icon = "stop.fill"
     var body: some View { ZStack { Circle().stroke(Color(.tertiarySystemFill), lineWidth: 3); if let part { Circle().trim(from: 0, to: max(0.03, part)).stroke(.tone, style: .init(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 0.3), value: part) }; Image(systemName: icon).font(.system(size: 9, weight: .bold)).foregroundStyle(.tone) }.frame(width: 28, height: 28).padding(6).contentShape(.circle) } }
 struct GetButton: View {
-    let b: Build; @Environment(Store.self) private var store
+    let b: Build; @EnvironmentObject private var store: Store
     var body: some View {
         if let p = Loads.shared.parts[b.id] { Button { Loads.shared.stop(b.id) } label: { Donut(part: p) }.buttonStyle(.plain).accessibilityLabel("Остановить загрузку").accessibilityValue("\(Int(p * 100)) %") }
         else { Button("Установить") { Buzz.tap(); Task { await store.install(b) } }.buttonStyle(Capsule_()) }
     }
 }
 struct AppAction: View {
-    let p: Project; @Environment(Store.self) private var store; @State private var busy = false
+    let p: Project; @EnvironmentObject private var store: Store; @State private var busy = false
     var body: some View {
         let on = store.builds.first { $0.project == p.id && $0.status.active }, last = store.last(p)
         if let on { Button { store.path.append(on.sim?.live == true ? .live(on.id) : .build(on.id)) } label: { TimelineView(.periodic(from: .now, by: 2)) { t in let e = store.eta(on), s = on.begun; Donut(part: on.status == .running ? min(0.97, max(0, t.date.timeIntervalSince(s) / max(1, e.timeIntervalSince(s)))) : nil, icon: on.status == .queued ? "clock" : on.sim?.live == true ? "hand.tap.fill" : "hammer.fill") } }.buttonStyle(.plain).accessibilityLabel(on.status.name) }
@@ -22,7 +22,7 @@ struct AppAction: View {
     }
 }
 struct AppRow: View {
-    let p: Project; @Environment(Store.self) private var store
+    let p: Project; @EnvironmentObject private var store: Store
     private var line: String {
         let on = store.builds.first { $0.project == p.id && $0.status.active }; if let on { return on.sim?.live == true ? "Живой iPhone" : on.status.name }
         let l = store.last(p), r = store.ready(p); if l?.status == .failure { return "Сборка \(l?.num ?? 0) не удалась" }
@@ -41,18 +41,17 @@ struct AppRow: View {
 }
 /// Кружок с вашей фотографией открывает настройки, как в App Store и TestFlight
 struct Avatar: ViewModifier {
-    @Environment(Store.self) private var store
+    @EnvironmentObject private var store: Store
     func body(content: Content) -> some View { content.toolbar { item } }
     private var pic: some View { Button { store.settings = true } label: { Face(size: 34) }.buttonStyle(.plain).accessibilityLabel("Настройки") }
     @ToolbarContentBuilder private var item: some ToolbarContent { if #available(iOS 26, *) { ToolbarItem(placement: .topBarTrailing) { pic }.sharedBackgroundVisibility(.hidden) } else { ToolbarItem(placement: .topBarTrailing) { pic } } }
 }
-struct Face: View { var size: CGFloat; @Environment(Store.self) private var store
+struct Face: View { var size: CGFloat; @EnvironmentObject private var store: Store
     var body: some View { let u = store.me?.user; AsyncImage(url: u?.avatar.flatMap(URL.init)) { $0.resizable().scaledToFill() } placeholder: { LinearGradient(colors: [Color(red: 0.66, green: 0.73, blue: 0.86), Color(red: 0.45, green: 0.47, blue: 0.7)], startPoint: .top, endPoint: .bottom).overlay { Text(String((u?.login ?? " ").prefix(2)).uppercased()).font(.system(size: size * 0.4, weight: .semibold, design: .rounded)).foregroundStyle(.white) } }.frame(width: size, height: size).clipShape(.circle) } }
 
 struct Projects: View {
-    @Environment(Store.self) private var store; @State private var make = false; @State private var archive = false
+    @EnvironmentObject private var store: Store; @State private var make = false; @State private var archive = false
     var body: some View {
-        @Bindable var store = store
         let all = store.projects.filter { $0.archived == archive }, busy = Set(store.builds.filter { $0.status.active }.compactMap(\.project))
         let now: [Project] = all.filter { busy.contains($0.id) }
         let good: [Project] = all.filter { p in !busy.contains(p.id) && store.ready(p) != nil && store.last(p)?.status != .failure }
@@ -65,22 +64,21 @@ struct Projects: View {
                 if store.loaded { Section { Button { make = true } label: { Label("Новое приложение", systemImage: "plus.circle.fill").padding(.vertical, 4) }; if store.projects.contains(where: \.archived) || archive { Button { withAnimation { archive.toggle() } } label: { Label(archive ? "Ко всем приложениям" : "Архив", systemImage: archive ? "chevron.left" : "archivebox.fill") } } } footer: { if store.projects.isEmpty { Text("Подойдёт и пустой репозиторий: добавим рабочее приложение или ваш ZIP.") } } }
             }
             .listStyle(.insetGrouped).overlay { if !store.loaded { ProgressView().controlSize(.large) } }.animation(.smooth, value: busy)
-            .navigationTitle(archive ? "Архив" : "Приложения").toolbarTitleDisplayMode(.inlineLarge).refreshable { await store.refresh() }.modifier(Avatar())
-            .onChange(of: store.testNew) { _, v in if v { make = true } }.sheet(isPresented: $make) { NewProject { id in store.path = [.project(id)] } }.modifier(Destinations())
+            .navigationTitle(archive ? "Архив" : "Приложения").bigTitle().refreshable { await store.refresh() }.modifier(Avatar())
+            .change(of: store.testNew) { _, v in if v { make = true } }.sheet(isPresented: $make) { NewProject { id in store.path = [.project(id)] } }.modifier(Destinations())
         }
     }
 }
 struct Finder: View {
-    @Environment(Store.self) private var store; @State private var find = ""
+    @EnvironmentObject private var store: Store; @State private var find = ""
     var body: some View {
-        @Bindable var store = store
         let apps = store.projects.filter { find.isEmpty || $0.name.localizedCaseInsensitiveContains(find) || $0.repo.localizedCaseInsensitiveContains(find) }, tools = toolGroups.flatMap(\.1).filter { !find.isEmpty && "\($0.name) \($0.text)".localizedCaseInsensitiveContains(find) }
         NavigationStack(path: $store.paths[3]) {
             List {
                 if !apps.isEmpty { Section { ForEach(apps) { AppRow(p: $0) } } header: { Head("Приложения") } }
                 if !tools.isEmpty { Section { ForEach(tools, id: \.id) { t in NavigationLink(value: Route.web(t.name, "/toolkit/?tool=\(t.id)")) { Label { VStack(alignment: .leading) { Text(t.name); Text(t.text).font(.footnote).foregroundStyle(.secondary) } } icon: { Image(systemName: t.icon).foregroundStyle(.tone) } } } } header: { Head("Инструменты") } }
-            }.listStyle(.insetGrouped).overlay { if !find.isEmpty, apps.isEmpty, tools.isEmpty { ContentUnavailableView.search(text: find) } }
-            .navigationTitle("Поиск").toolbarTitleDisplayMode(.inlineLarge).searchable(text: $find, prompt: "Приложения и инструменты").modifier(Destinations())
+            }.listStyle(.insetGrouped).overlay { if !find.isEmpty, apps.isEmpty, tools.isEmpty { Empty_(icon: "magnifyingglass", title: "Ничего не нашлось", text: "По запросу «\(find)» ничего нет.") } }
+            .navigationTitle("Поиск").bigTitle().searchable(text: $find, prompt: "Приложения и инструменты").modifier(Destinations())
         }
     }
 }
@@ -88,7 +86,7 @@ struct Finder: View {
 /// Страница приложения в духе TestFlight
 struct AppPage: View {
     let id: String
-    @Environment(Store.self) private var store; @State private var busy = false; @State private var form = false; @State private var remove = false; @State private var shots: [UIImage] = []; @State private var full: Build?; @State private var news: Version?; @State private var more = false; @State private var small = false; @State private var hue = Color(red: 0.36, green: 0.38, blue: 0.45)
+    @EnvironmentObject private var store: Store; @State private var busy = false; @State private var form = false; @State private var remove = false; @State private var shots: [UIImage] = []; @State private var full: Build?; @State private var news: Version?; @State private var more = false; @State private var small = false; @State private var hue = Color(red: 0.36, green: 0.38, blue: 0.45)
     var body: some View {
         if let p = store.project(id) {
             let last = store.last(p), on = store.builds.first { $0.project == id && $0.status.active }, r = store.ready(p), sign = store.sign(p)
@@ -146,7 +144,7 @@ struct AppPage: View {
             }.disabled(busy)
         }.foregroundStyle(.white).padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 26).frame(maxWidth: .infinity)
             .background(alignment: .bottom) { LinearGradient(colors: [hue.mix_(0.45), hue.mix_(0.2)], startPoint: .top, endPoint: .bottom).frame(height: 1400) }
-            .background { GeometryReader { g in Color.clear.onChange(of: g.frame(in: .global).maxY < 260) { _, v in small = v } } }
+            .background { GeometryReader { g in Color.clear.change(of: g.frame(in: .global).maxY < 260) { _, v in small = v } } }
     }
     private func wide(_ t: String, _ f: @escaping () -> Void) -> some View { Button { Buzz.tap(); f() } label: { Text(t).font(.headline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).padding(.vertical, 14).padding(.horizontal, 8).background(.black.opacity(0.22), in: .capsule).contentShape(.capsule) }.buttonStyle(.plain) }
     private func strip(_ p: Project, _ b: Build?, _ s: Sign?) -> some View {

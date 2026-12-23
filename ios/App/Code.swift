@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 struct CodeView: View {
     let project: String; let open: String?; let line: Int?
-    @Environment(Store.self) private var store; @State private var list: CodeList?; @State private var find = ""; @State private var make = false; @State private var path = ""; @State private var saving = false; @State private var file: Pick?; @State private var zip = false; @State private var drop: CodeFile?; @State private var started = false; @State private var wipe = false
+    @EnvironmentObject private var store: Store; @State private var list: CodeList?; @State private var find = ""; @State private var make = false; @State private var path = ""; @State private var saving = false; @State private var file: Pick?; @State private var zip = false; @State private var drop: CodeFile?; @State private var started = false; @State private var wipe = false
     struct Pick: Identifiable, Hashable { let path: String; let line: Int?; var id: String { path } }
     var mine: [String: Edit] { store.drafts[project] ?? [:] }
     var paths: [String] { let had = Set(list?.files.map(\.path) ?? []); return ((list?.files.map(\.path) ?? []) + mine.keys.filter { !had.contains($0) }).filter { mine[$0]?.text != nil || mine[$0] == nil }.sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
@@ -47,7 +47,7 @@ struct Folder<C: View>: View { let name: String; @State var open: Bool; @ViewBui
 
 struct EditorView: View {
     let project: String; let path: String; let line: Int?; let file: CodeFile?
-    @Environment(Store.self) private var store; @State private var text: String?; @State private var orig = ""; @State private var pen = Pen()
+    @EnvironmentObject private var store: Store; @State private var text: String?; @State private var orig = ""; @State private var pen = Pen()
     var body: some View {
         Group { if let t = text { CodeText(text: Binding(get: { text ?? t }, set: { change($0) }), swift: path.hasSuffix(".swift"), line: line, pen: pen).ignoresSafeArea(.container, edges: .bottom) } else if file?.text == false, store.drafts[project]?[path] == nil { Empty_(icon: "photo", title: "Это не текст", text: "\(file?.size.bytes ?? ""). Картинки и другие файлы меняйте через ZIP или GitHub.") } else { ProgressView().controlSize(.large).frame(maxWidth: .infinity, maxHeight: .infinity) } }
             .background(Color.ground).navigationTitle(path.split(separator: "/").last.map(String.init) ?? path).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
@@ -103,7 +103,7 @@ struct CodeText: UIViewRepresentable {
 }
 struct AIView: View {
     let project: String; let build: String?
-    @Environment(Store.self) private var store; @State private var want = ""; @State private var task: String?; @State private var answer = ""; @State private var plan: Plan?; @State private var busy = false; @FocusState private var focus: Bool
+    @EnvironmentObject private var store: Store; @State private var want = ""; @State private var task: String?; @State private var answer = ""; @State private var plan: Plan?; @State private var busy = false; @FocusState private var focus: Bool
     var body: some View {
         ScrollView { VStack(alignment: .leading, spacing: 18) {
             step(1, "Соберите задачу") { if build != nil { Text("Ошибка последней сборки уже внутри. Ниже можно добавить своё.").foregroundStyle(.secondary) }; TextField("Что изменить? Например: добавь экран настроек с тёмной темой", text: $want, axis: .vertical).lineLimit(3...8).focused($focus).padding(14).background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous)); Button { focus = false; run { let t: Text_ = try await API.post("/ai/task", ["project": project, "build": build, "want": want]); task = t.text; Buzz.good() } } label: { Text(task == nil ? "Собрать задачу" : "Собрать заново").frame(maxWidth: .infinity) }.mainButton().disabled(build == nil && want.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
@@ -119,7 +119,7 @@ struct AIView: View {
     private func save(build: Bool) { guard let plan else { return }; run { for f in plan.files { store.draft(project, f, path: f.path) }; _ = try await store.saveDrafts(project); store.note = "Сохранено на GitHub"; if let p = store.project(project), let id = await store.start(p) { store.path.append(.build(id)) } } }
 }
 struct VersionsView: View {
-    let project: String; @Environment(Store.self) private var store; @State private var list: [Version]?; @State private var pick: Version?
+    let project: String; @EnvironmentObject private var store: Store; @State private var list: [Version]?; @State private var pick: Version?
     var body: some View {
         List { ForEach(list ?? []) { v in Button { if v.id != list?.first?.id { pick = v } } label: { VStack(alignment: .leading, spacing: 4) { Text(v.message).foregroundStyle(Color.primary).lineLimit(3); Text("\(Date(ms: v.at).ago)\(v.id == list?.first?.id ? ", текущая" : "")").font(.subheadline).foregroundStyle(v.id == list?.first?.id ? Color.tone : .secondary) }.padding(.vertical, 4) } }.listRowBackground(Color.card) }
             .overlay { if list == nil { ProgressView().controlSize(.large) } else if list!.isEmpty { Empty_(icon: "clock", title: "Версий нет", text: "Они появятся после первого сохранения.") } }.ground().navigationTitle("Версии").navigationBarTitleDisplayMode(.inline)

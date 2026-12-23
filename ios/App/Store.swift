@@ -4,29 +4,29 @@ import CryptoKit
 import UserNotifications
 import BackgroundTasks
 
-@MainActor @Observable final class Store {
+@MainActor final class Store: ObservableObject {
     static let shared = Store()
-    var signedIn = API.token != nil
-    var me: Me?
-    var projects: [Project] = []
-    var builds: [Build] = []
-    var loaded = false
-    var problem: String?
-    var note: String?
-    var release: Release?
-    var testNew = false
-    var signs: [Sign] = []
-    var guide: Build?
-    var settings = false
-    var icons = 0
-    var wall = false
-    @ObservationIgnored private var bare: Set<String> = []
-    var waiting = false
-    @ObservationIgnored private var pending: String?
-    var tab = 0
-    var paths: [[Route]] = [[], [], [], []]
-    var drafts: [String: [String: Edit]] = [:]
-    @ObservationIgnored private var seen: [String: Status] = [:]
+    @Published var signedIn = API.token != nil
+    @Published var me: Me?
+    @Published var projects: [Project] = []
+    @Published var builds: [Build] = []
+    @Published var loaded = false
+    @Published var problem: String?
+    @Published var note: String?
+    @Published var release: Release?
+    @Published var testNew = false
+    @Published var signs: [Sign] = []
+    @Published var work: Work?
+    @Published var settings = false
+    @Published var icons = 0
+    @Published var wall = false
+    private var bare: Set<String> = []
+    @Published var waiting = false
+    private var pending: String?
+    @Published var tab = 0
+    @Published var paths: [[Route]] = [[], [], [], [], []]
+    @Published var drafts: [String: [String: Edit]] = [:]
+    private var seen: [String: Status] = [:]
 
     /// У каждой вкладки свой путь, как принято в iOS
     var path: [Route] { get { paths[tab] } set { paths[tab] = newValue } }
@@ -67,7 +67,11 @@ import BackgroundTasks
             guard let d = try? await API.data("/projects/\(p.id)/icon"), let i = UIImage(data: d) else { bare.insert(p.id); continue }; let z = CGSize(width: 180, height: 180), fm = UIGraphicsImageRendererFormat(); fm.scale = 1
             if let o = UIGraphicsImageRenderer(size: z, format: fm).image(actions: { _ in i.draw(in: CGRect(origin: .zero, size: z)) }).pngData() { try? o.write(to: f); icons += 1 } }
     }
-    func install(_ b: Build) async { if await Loads.shared.get(b) != nil { guide = b } }
+    /// Скачиваем IPA и сразу ставим: дальше всё показывает окно установки
+    func install(_ b: Build) async {
+        if Engine.shared.busy { work = Engine.shared.state?.run.running == true ? .install(nil) : .task; return }
+        guard let u = await Loads.shared.get(b) else { return }; if await Engine.shared.install(u) { work = .install(b) } else { problem = Engine.shared.problem ?? "Установщик не запустился." }
+    }
     /// Система разбудила приложение: сборка сменила состояние
     func woke(_ id: String) async {
         guard signedIn else { return }; if projects.isEmpty { await refresh() }; if seen[id] == nil { seen[id] = .running }
@@ -110,7 +114,7 @@ import BackgroundTasks
     }
     func signOut(tell: Bool = true) async {
         if tell { let _: Done? = try? await API.post("/logout") }
-        Vault.write(nil); API.token = nil; signedIn = false; signs = []; settings = false; Waiter.shared.disarm(); Island.tidy(all: true); share(); me = nil; projects = []; builds = []; loaded = false; paths = [[], [], [], []]; tab = 0; UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        Vault.write(nil); API.token = nil; signedIn = false; signs = []; settings = false; Waiter.shared.disarm(); Island.tidy(all: true); share(); me = nil; projects = []; builds = []; loaded = false; paths = [[], [], [], [], []]; tab = 0; UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
     }
     func fail(_ e: Error) { if e is CancellationError || Task.isCancelled { return }; if (e as? Oops)?.code == 401 { problem = e.localizedDescription; Task { await signOut(tell: false) }; return }; if (e as? Oops)?.code == 428 { Task { me = try? await API.get("/me") }; return }; problem = e.localizedDescription; Buzz.bad() }
 
@@ -160,7 +164,7 @@ import BackgroundTasks
         switch u.host() { case "project": tab = 0; path = [.project(id)]; case "build": tab = 0; path = [.build(id)]; case "live": tab = 0; path = [.live(id)]; case "settings": settings = true; case "install": tab = 0; Task { if let b: Build = try? await API.get("/builds/\(id)") { path = b.project.map { [.project($0)] } ?? []; await install(b) } }; default: break }
     }
 }
-enum Route: Hashable { case project(String), build(String), live(String), code(String, String?, Int?), ai(String, String?), versions(String), history(String), web(String, String) }
+enum Route: Hashable { case project(String), build(String), live(String), code(String, String?, Int?), ai(String, String?), versions(String), history(String), loopback, pairing, appleID, certs, move, web(String, String) }
 
 extension Data { var url64: String { base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") } }
 
@@ -185,7 +189,7 @@ enum Notify {
     }
     static func sign(id: String, name: String, until: Date) {
         let at = until.addingTimeInterval(-86400); let n = UNUserNotificationCenter.current(); n.removePendingNotificationRequests(withIdentifiers: ["s-\(id)"]); guard at > .now else { return }
-        let c = UNMutableNotificationContent(); c.title = "\(name): завтра закончится подпись"; c.body = "Включите Loopback, откройте siboot и нажмите Refresh. Не удаляйте приложение, иначе пропадут данные."; c.sound = .default
+        let c = UNMutableNotificationContent(); c.title = "\(name): завтра закончится подпись"; c.body = "Включите Loopback и нажмите «Продлить» в разделе «Установка». Не удаляйте приложение, иначе пропадут данные."; c.sound = .default
         n.add(UNNotificationRequest(identifier: "s-\(id)", content: c, trigger: UNTimeIntervalNotificationTrigger(timeInterval: at.timeIntervalSinceNow, repeats: false)))
     }
     static func drop(_ id: String) { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["s-\(id)"]) }

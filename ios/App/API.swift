@@ -58,8 +58,8 @@ enum API {
         do { return try JSONDecoder().decode(T.self, from: d) } catch { print("decode", T.self, error); throw Oops(text: "Сервис ответил непонятно. Обновите приложение.", code: 0) }
     }
     /// Скачивает файл на диск и сообщает, сколько готово
-    static func file(_ path: String, name: String, progress: @escaping @MainActor (Double) -> Void) async throws -> URL {
-        let box = Loader(progress); let (url, r) = try await box.run(request(path))
+    static func file(_ path: String, name: String, open: Bool = false, progress: @escaping @MainActor (Double) -> Void) async throws -> URL {
+        let box = Loader(progress); let (url, r) = try await box.run(open ? URLRequest(url: URL(string: path)!) : request(path))
         if !(200..<300).contains((r as? HTTPURLResponse)?.statusCode ?? 0) { try check(try? Data(contentsOf: url), r) }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString); try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let clean = name.components(separatedBy: CharacterSet(charactersIn: "\\/:*?\"<>|")).joined(); let to = dir.appendingPathComponent(clean); try FileManager.default.moveItem(at: url, to: to); return to

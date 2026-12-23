@@ -2,7 +2,7 @@ import SwiftUI
 import ActivityKit
 
 /// Dynamic Island и экран блокировки: сборка, загрузка IPA, живой iPhone
-@MainActor enum Island {
+@available(iOS 16.2, *) @MainActor enum Isle {
     static var on: Bool { (UserDefaults.standard.object(forKey: "island") as? Bool ?? true) && ActivityAuthorizationInfo().areActivitiesEnabled }
     private static func find(_ id: String) -> Activity<BuildActivity>? { Activity<BuildActivity>.activities.first { $0.attributes.build == id && ($0.activityState == .active || $0.activityState == .stale) } }
     static func state(_ b: Build) -> BuildActivity.ContentState {
@@ -24,18 +24,35 @@ import ActivityKit
         guard let a = find(b.id) else { return }
         if UIApplication.shared.applicationState == .active { Task { await a.end(nil, dismissalPolicy: .immediate) } } else { put(a, .init(phase: ok ? .ready : .failed, step: ok ? "IPA лежит в «Файлах»" : "Файл не скачался", start: .now, eta: .now)) }
     }
+    /// Код связки: человек смотрит в «Настройки», а код нужен перед глазами
+    static func code(_ c: String?) {
+        for a in Activity<BuildActivity>.activities where a.attributes.build == "pair" { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        guard let c else { return }; _ = try? Activity.request(attributes: BuildActivity(build: "pair", project: "pair", name: c, live: false), content: .init(state: .init(phase: .code, step: "Введите код в «Настройках»", start: .now, eta: .now), staleDate: nil))
+    }
     /// Человек вернулся в приложение: то, что уже закончилось, больше не занимает место наверху
-    static func tidy(all: Bool = false) { for a in Activity<BuildActivity>.activities where all || !a.content.state.phase.busy { Task { await a.end(nil, dismissalPolicy: .immediate) } } }
+    static func tidy(all: Bool = false) { for a in Activity<BuildActivity>.activities where a.attributes.build != "pair" && (all || !a.content.state.phase.busy) { Task { await a.end(nil, dismissalPolicy: .immediate) } } }
     static var running: [String] { Activity<BuildActivity>.activities.filter { $0.content.state.phase.busy && $0.content.state.phase != .download }.map(\.attributes.build) }
 }
 
+/// То же самое для старых систем: до iOS 16.2 эфира активности нет, и там ничего не происходит
+@MainActor enum Island {
+    static var allowed: Bool { if #available(iOS 16.2, *) { ActivityAuthorizationInfo().areActivitiesEnabled } else { false } }
+    static func sync(_ b: Build) { if #available(iOS 16.2, *) { Isle.sync(b) } }
+    static func load(_ b: Build, _ part: Double) { if #available(iOS 16.2, *) { Isle.load(b, part) } }
+    static func loaded(_ b: Build, ok: Bool) { if #available(iOS 16.2, *) { Isle.loaded(b, ok: ok) } }
+    static func tidy(all: Bool = false) { if #available(iOS 16.2, *) { Isle.tidy(all: all) } }
+    static var running: [String] { if #available(iOS 16.2, *) { Isle.running } else { [] } }
+    nonisolated static func code(_ c: String?) { Task { @MainActor in if #available(iOS 16.2, *) { Isle.code(c) } } }
+}
+
 /// Загрузки IPA. Файлы лежат в «Файлах», в папке приложения, поэтому siboot берёт их прямо оттуда
-@MainActor @Observable final class Loads {
+@MainActor final class Loads: ObservableObject {
     static let shared = Loads()
-    var parts: [String: Double] = [:]
-    var changed = 0
-    @ObservationIgnored private var jobs: [String: Task<URL?, Never>] = [:]
-    @ObservationIgnored private var shown = Date.distantPast
+    // Все экраны следят за Store, поэтому о загрузках сообщаем через него
+    var parts: [String: Double] = [:] { willSet { Store.shared.objectWillChange.send() } }
+    var changed = 0 { willSet { Store.shared.objectWillChange.send() } }
+    private var jobs: [String: Task<URL?, Never>] = [:]
+    private var shown = Date.distantPast
     nonisolated static func title(_ b: Build) -> String { b.name.components(separatedBy: CharacterSet(charactersIn: "\\/:*?\"<>|")).joined() + (b.num.map { " \($0)" } ?? "") + ".ipa" }
     static func file(_ b: Build) -> URL { URL.documentsDirectory.appendingPathComponent(title(b)) }
     func have(_ b: Build) -> URL? { _ = changed; let u = Self.file(b); return FileManager.default.fileExists(atPath: u.path) ? u : nil }

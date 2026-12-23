@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 import ActivityKit
 
-struct Bar: View {
+@available(iOS 16.2, *) struct Bar: View {
     let s: BuildActivity.ContentState
     var body: some View {
         Group {
@@ -13,7 +13,7 @@ struct Bar: View {
         }.tint(s.phase.color)
     }
 }
-struct Clock: View {
+@available(iOS 16.2, *) struct Clock: View {
     let s: BuildActivity.ContentState
     var body: some View {
         Group {
@@ -23,7 +23,7 @@ struct Clock: View {
         }.monospacedDigit().multilineTextAlignment(.trailing)
     }
 }
-struct Ring: View {
+@available(iOS 16.2, *) struct Ring: View {
     let s: BuildActivity.ContentState
     var body: some View {
         if let p = s.part { ProgressView(value: min(1, max(0, p))).progressViewStyle(.circular).tint(s.phase.color) }
@@ -31,10 +31,11 @@ struct Ring: View {
         else { Image(systemName: s.phase.icon).font(.system(size: 14, weight: .bold)).foregroundStyle(s.phase.color) }
     }
 }
-struct IslandWidget: Widget {
+struct Code: View { let name, step: String; var body: some View { VStack(spacing: 6) { Text(name).font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit().tracking(6); Text(step).font(.subheadline).foregroundStyle(.secondary) }.frame(maxWidth: .infinity) } }
+@available(iOS 16.2, *) struct IslandWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: BuildActivity.self) { c in
-            VStack(alignment: .leading, spacing: 12) {
+            if c.state.phase == .code { Code(name: c.attributes.name, step: c.state.step).padding(18) } else { VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
                     AppIcon(id: c.attributes.project, name: c.attributes.name, size: 46)
                     VStack(alignment: .leading, spacing: 2) { Text(c.attributes.name).font(.headline).lineLimit(1); Text(c.state.step).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
@@ -43,11 +44,11 @@ struct IslandWidget: Widget {
                 }
                 if c.state.phase.busy, c.state.phase != .live { Bar(s: c.state) }
                 if c.state.phase == .ready { Link(destination: URL(string: "coderverifure://install/\(c.attributes.build)")!) { Text("Установить").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 9).background(.blue, in: .capsule).foregroundStyle(.white) } }
-            }.padding(16).activityBackgroundTint(nil).widgetURL(c.attributes.link)
+            }.padding(16).widgetURL(c.attributes.link) }
         } dynamicIsland: { c in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 10) {
+                    if c.state.phase == .code { Code(name: c.attributes.name, step: c.state.step).padding(.bottom, 8) } else { VStack(spacing: 10) {
                         HStack(spacing: 12) {
                             AppIcon(id: c.attributes.project, name: c.attributes.name, size: 40)
                             VStack(alignment: .leading, spacing: 1) { Text(c.attributes.name).font(.headline); Text(c.state.step).font(.subheadline).foregroundStyle(.secondary) }.lineLimit(1)
@@ -56,16 +57,16 @@ struct IslandWidget: Widget {
                         }
                         if c.state.phase.busy, c.state.phase != .live { Bar(s: c.state) }
                         switch c.state.phase {
-                        case .queued, .running: Button(intent: StopIntent(c.attributes.build)) { Text("Остановить").font(.subheadline.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 8).background(.white.opacity(0.2), in: .capsule) }.buttonStyle(.plain)
+                        case .queued, .running: if #available(iOS 17, *) { Button(intent: StopIntent(c.attributes.build)) { Text("Остановить").font(.subheadline.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 8).background(.white.opacity(0.2), in: .capsule) }.buttonStyle(.plain) }
                         case .ready: wide("Установить", "coderverifure://install/\(c.attributes.build)", .blue)
                         case .live: wide("Открыть на весь экран", c.attributes.link.absoluteString, .blue)
                         case .failed: wide("Посмотреть причину", c.attributes.link.absoluteString, .red)
                         default: EmptyView()
                         }
-                    }.padding(.horizontal, 4)
+                    }.padding(.horizontal, 4) }
                 }
-            } compactLeading: { AppIcon(id: c.attributes.project, name: c.attributes.name, size: 23) }
-              compactTrailing: { if c.state.phase == .queued { Clock(s: c.state).font(.footnote.weight(.semibold)).foregroundStyle(.orange).frame(maxWidth: 42) } else { Ring(s: c.state).frame(width: 22, height: 22) } }
+            } compactLeading: { if c.state.phase == .code { Image(systemName: "key.fill").foregroundStyle(.blue) } else { AppIcon(id: c.attributes.project, name: c.attributes.name, size: 23) } }
+              compactTrailing: { if c.state.phase == .code { Text(c.attributes.name).font(.footnote.weight(.bold)).monospacedDigit() } else if c.state.phase == .queued { Clock(s: c.state).font(.footnote.weight(.semibold)).foregroundStyle(.orange).frame(maxWidth: 42) } else { Ring(s: c.state).frame(width: 22, height: 22) } }
               minimal: { Ring(s: c.state).frame(width: 22, height: 22) }
             .widgetURL(c.attributes.link).keylineTint(c.state.phase.color)
         }

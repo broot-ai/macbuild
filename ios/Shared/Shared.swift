@@ -32,15 +32,15 @@ struct Snapshot: Codable, Equatable {
 }
 
 enum Phase: String, Codable {
-    case queued, running, download, ready, live, failed, stopped
-    var busy: Bool { self == .queued || self == .running || self == .download || self == .live }
-    var name: String { switch self { case .queued: "Ждёт Mac"; case .running: "Собирается"; case .download: "Загрузка"; case .ready: "Готово"; case .live: "Живой iPhone"; case .failed: "Ошибка"; case .stopped: "Остановлено" } }
-    var icon: String { switch self { case .queued: "clock.fill"; case .running: "hammer.fill"; case .download: "arrow.down"; case .ready: "checkmark"; case .live: "hand.tap.fill"; case .failed: "exclamationmark"; case .stopped: "stop.fill" } }
+    case queued, running, download, ready, live, failed, stopped, code, setup
+    var busy: Bool { self == .queued || self == .running || self == .download || self == .live || self == .code || self == .setup }
+    var name: String { switch self { case .queued: "Ждёт Mac"; case .running: "Собирается"; case .download: "Загрузка"; case .ready: "Готово"; case .live: "Живой iPhone"; case .failed: "Ошибка"; case .stopped: "Остановлено"; case .code: "Код связки"; case .setup: "Установка" } }
+    var icon: String { switch self { case .queued: "clock.fill"; case .running: "hammer.fill"; case .download: "arrow.down"; case .ready: "checkmark"; case .live: "hand.tap.fill"; case .failed: "exclamationmark"; case .stopped: "stop.fill"; case .code: "key.fill"; case .setup: "square.and.arrow.down.fill" } }
     var color: Color { switch self { case .ready: .green; case .failed: .red; case .stopped: .gray; case .queued: .orange; default: .blue } }
 }
 
 /// Живая активность: экран блокировки и Dynamic Island
-struct BuildActivity: ActivityAttributes {
+@available(iOS 16.2, *) struct BuildActivity: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var phase: Phase; var step: String; var start: Date; var eta: Date; var part: Double?; var took: Double?
     }
@@ -50,14 +50,14 @@ struct BuildActivity: ActivityAttributes {
 
 /// Кнопки в виджетах и Dynamic Island. Система выполняет их внутри самой программы, а не виджета
 @MainActor enum Hand { static var stop: ((String) async throws -> Void)?; static var start: ((String?) async throws -> Void)?; static var load: ((String) async throws -> Void)? }
-struct StopIntent: LiveActivityIntent {
+@available(iOS 17, *) struct StopIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Остановить сборку"; static let isDiscoverable = false
     @Parameter(title: "Сборка") var build: String
     init() {}
     init(_ b: String) { build = b }
     @MainActor func perform() async throws -> some IntentResult { try await Hand.stop?(build); return .result() }
 }
-struct StartIntent: LiveActivityIntent {
+@available(iOS 17, *) struct StartIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "Собрать последний проект"; static let isDiscoverable = false
     @Parameter(title: "Проект") var project: String?
     init() {}

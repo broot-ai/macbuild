@@ -22,7 +22,7 @@ struct State_: View { let a: Snapshot.App; var size: CGFloat = 26
     var body: some View {
         if let s = a.start, let e = a.eta, a.state == .running, e > s { ProgressView(timerInterval: s...e, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }.progressViewStyle(.circular).tint(.blue).frame(width: size, height: size) }
         else if a.state?.busy == true { Image(systemName: a.state!.icon).font(.footnote.weight(.semibold)).foregroundStyle(a.state!.color).frame(width: size, height: size).background(a.state!.color.opacity(0.15), in: .circle) }
-        else { Button(intent: StartIntent(a.id)) { Image(systemName: "hammer.fill").font(.system(size: size * 0.45, weight: .semibold)).frame(width: size, height: size).background(.blue.opacity(0.14), in: .circle).foregroundStyle(.blue) }.buttonStyle(.plain).accessibilityLabel("Собрать \(a.name)") }
+        else if #available(iOS 17, *) { Button(intent: StartIntent(a.id)) { Image(systemName: "hammer.fill").font(.system(size: size * 0.45, weight: .semibold)).frame(width: size, height: size).background(.blue.opacity(0.14), in: .circle).foregroundStyle(.blue) }.buttonStyle(.plain).accessibilityLabel("Собрать \(a.name)") }
     }
 }
 struct BuildsView: View {
@@ -37,7 +37,7 @@ struct BuildsView: View {
             case .systemSmall: if let a { small(a) } else { Hint(snap: m.snap) }
             default: if let l = m.snap?.apps, !l.isEmpty { list(Array(l.prefix(family == .systemMedium ? 2 : 5)), all: l) } else { Hint(snap: m.snap) }
             }
-        }.containerBackground(.background, for: .widget)
+        }.widgetBack()
     }
     private func small(_ a: Snapshot.App) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -70,7 +70,7 @@ struct SignsView: View {
             else if l.isEmpty { VStack(spacing: 8) { Image(systemName: "checkmark.seal").font(.title2).foregroundStyle(.green); Text("Здесь появятся сроки подписей").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }.frame(maxWidth: .infinity, maxHeight: .infinity) }
             else if family == .systemSmall, let s = l.first { VStack(alignment: .leading, spacing: 0) { ring(s, 58); Spacer(minLength: 6); Text(s.name).font(.headline).lineLimit(1); Text("Подпись \(s.until > m.date ? days(s).description + " " + plural(days(s), "день", "дня", "дней") : "истекла")").font(.subheadline).foregroundStyle(.secondary) }.frame(maxWidth: .infinity, alignment: .leading) }
             else { HStack(alignment: .top, spacing: 0) { ForEach(l.prefix(4)) { s in VStack(spacing: 8) { ring(s, 58); Text(s.name).font(.caption.weight(.medium)).lineLimit(1) }.frame(maxWidth: .infinity) } }.frame(maxHeight: .infinity) }
-        }.widgetURL(URL(string: "coderverifure://settings/signs")).containerBackground(.background, for: .widget)
+        }.widgetURL(URL(string: "coderverifure://settings/signs")).widgetBack()
     }
     private func ring(_ s: Snapshot.Sign, _ d: CGFloat) -> some View { ZStack { Circle().stroke(tone(s).opacity(0.18), lineWidth: 6); Circle().trim(from: 0, to: part(s)).stroke(tone(s), style: .init(lineWidth: 6, lineCap: .round)).rotationEffect(.degrees(-90)); Text("\(days(s))").font(.title3.weight(.bold)).monospacedDigit() }.frame(width: d, height: d).padding(3) }
 }

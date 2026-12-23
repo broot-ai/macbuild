@@ -12,6 +12,11 @@ struct Destinations: ViewModifier {
             case .ai(let p, let b): AIView(project: p, build: b)
             case .versions(let p): VersionsView(project: p)
             case .history(let p): History(project: p)
+            case .loopback: LoopbackPage()
+            case .pairing: PairingPage()
+            case .appleID: AppleIDPage()
+            case .certs: CertsPage()
+            case .move: MovePage()
             case .web(let t, let p): WebPanel(title: t, path: p)
             }
         }
@@ -24,7 +29,7 @@ struct ProjectForm: Encodable {
 }
 struct NewProject: View {
     let done: (String) -> Void
-    @Environment(Store.self) private var store; @Environment(\.dismiss) private var dismiss; @State private var repos: [Repo]?; @State private var find = ""; @State private var pick: Repo?; @State private var got: Detected?; @State private var name = ""; @State private var busy = false; @State private var zip = false; @State private var problem: String?
+    @EnvironmentObject private var store: Store; @Environment(\.dismiss) private var dismiss; @State private var repos: [Repo]?; @State private var find = ""; @State private var pick: Repo?; @State private var got: Detected?; @State private var name = ""; @State private var busy = false; @State private var zip = false; @State private var problem: String?
     var body: some View {
         NavigationStack {
             List {
@@ -42,7 +47,7 @@ struct NewProject: View {
     @ViewBuilder private func chosen(_ r: Repo) -> some View {
         Section { LabeledContent("Репозиторий", value: r.name); if let n = got?.note { Text(n).foregroundStyle(.secondary) }; Button("Выбрать другой") { pick = nil; got = nil } }
         if let got { if got.empty == true || got.mode != nil {
-            Section("Название приложения") { TextField("До 30 символов", text: $name).onChange(of: name) { name = String(name.prefix(30)) } }
+            Section("Название приложения") { TextField("До 30 символов", text: $name).change(of: name) { _, _ in name = String(name.prefix(30)) } }
             Section { if got.empty == true { Button { act { let _: Done = try await API.post("/starter", ["repo": r.full, "name": name]); return try await create(r, "xcode", "") } } label: { Label("Создать чистое приложение", systemImage: "sparkles") }; Button { zip = true } label: { Label("Загрузить мой код из ZIP", systemImage: "doc.zipper") } } else { Button { act { try await create(r, got.mode!, got.root ?? "") } } label: { Text("Создать проект").fontWeight(.semibold) } } }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
         } }
     }
@@ -62,7 +67,7 @@ enum ZipFile { static func load(_ u: URL) throws -> Data { let ok = u.startAcces
 enum Shots { static func images(_ z: [String: Data]) -> [UIImage] { z.keys.filter { $0.range(of: #"^\d+\.(png|jpg)$"#, options: .regularExpression) != nil }.sorted { (Int($0.prefix { $0.isNumber }) ?? 0) < (Int($1.prefix { $0.isNumber }) ?? 0) }.compactMap { UIImage(data: z[$0]!) } } }
 
 struct ProjectSettings: View {
-    let p: Project; @Environment(Store.self) private var store; @Environment(\.dismiss) private var dismiss; @State private var f: ProjectForm; @State private var busy = false
+    let p: Project; @EnvironmentObject private var store: Store; @Environment(\.dismiss) private var dismiss; @State private var f: ProjectForm; @State private var busy = false
     init(p: Project) { self.p = p; _f = State(initialValue: ProjectForm(p)) }
     private func on(_ k: WritableKeyPath<Sim, Bool?>) -> Binding<Bool> { Binding(get: { f.sim?[keyPath: k] ?? false }, set: { var s = f.sim ?? Sim(); s[keyPath: k] = $0 ? true : nil; f.sim = s }) }
     private func text(_ k: WritableKeyPath<ProjectForm, String?>) -> Binding<String> { Binding(get: { f[keyPath: k] ?? "" }, set: { f[keyPath: k] = $0 }) }
