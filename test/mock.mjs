@@ -52,7 +52,7 @@ http.createServer(async (q, s) => {
     const R = g[1], at = g[2], asTree = m => Object.entries(m).map(([path, sha]) => ({ path, sha, type: 'blob', mode: '100644', size: blobs[sha].length })), D = body ? JSON.parse(body) : {};
     if (p === '/repos/broot-ai/_edit') return;
     if (at === 'git/ref/heads/main') return refs[R] ? j({ object: { sha: refs[R] } }) : j({}, 409);
-    if (at.startsWith('git/trees/') ) { const id = at.slice(10), c = commits[id === 'main' ? refs[R] : id]; return c ? j({ tree: asTree(trees[c.tree]), truncated: false }) : j({}, 404); }
+    if (at.startsWith('git/trees/') ) { const id = at.slice(10), c = commits[id === 'main' || id === 'HEAD?recursive=1' || id === 'HEAD' ? refs[R] : id]; return c ? j({ tree: asTree(trees[c.tree]), truncated: false }) : j({}, 404); }
     if (at === 'git/blobs') { blobTries.push(q.headers['content-length'] ?? 'поток'); return j({ sha: blob(Buffer.from(D.content, 'base64').toString('latin1')) }, 201); }
     if (at === 'git/trees') { const m = { ...trees[commits[D.base_tree]?.tree ?? D.base_tree] }; for (const f of D.tree) { if (f.sha) m[f.path] = f.sha; else if (f.content === undefined) delete m[f.path]; else m[f.path] = blob(f.content); } return j({ sha: treeOf(m) }, 201); }
     if (at.startsWith('git/blobs/')) { const t = blobs[at.slice(10)]; return j({ size: t.length, content: Buffer.from(t).toString('base64') }); }
