@@ -12,8 +12,8 @@ import UserNotifications
                     #if DEBUG
                     if let r = ProcessInfo.processInfo.environment["CV_OPEN"], let u = URL(string: r) { store.open(u) }
                     if let t = ProcessInfo.processInfo.environment["CV_TAB"], let n = Int(t) { store.tab = n }
-                    if let c = ProcessInfo.processInfo.environment["CV_PUSH"], !c.isEmpty { let a = c.split(separator: ":", maxSplits: 2).map(String.init)
-                        switch a[0] { case "code": store.path = [.code(a[1], nil, nil)]; case "edit": store.path = [.code(a[1], a[2], 3)]; case "ai": store.path = [.ai(a[1], a.last)]; case "versions": store.path = [.versions(a[1])]; case "web": store.path = [.web("Инструмент", a[1])]; default: store.testNew = true } }
+                    if let c = ProcessInfo.processInfo.environment["CV_PUSH"], !c.isEmpty { let a = c.split(separator: ":", maxSplits: 2).map(String.init) + ["", ""]
+                        switch a[0] { case "code": store.path = [.code(a[1], nil, nil)]; case "edit": store.path = [.code(a[1], a[2], 3)]; case "ai": store.path = [.ai(a[1], a[2])]; case "versions": store.path = [.versions(a[1])]; case "web": store.path = [.web("Инструмент", a[1])]; default: store.testNew = true } }
                     #endif
                 }
         }
@@ -70,7 +70,7 @@ struct Login: View {
         ZStack(alignment: .bottom) {
             Color.clear.overlay { Image("Hero").resizable().scaledToFill() }.clipped().overlay { LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.25), .init(color: .clear, location: 0.42), .init(color: .ground, location: 0.86)], startPoint: .top, endPoint: .bottom) }.ignoresSafeArea().accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 18) {
-                Text("CODER\nVERIFURE").font(.show(92)).lineSpacing(-22).minimumScaleFactor(0.5).accessibilityLabel("Coder Verifure").accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: -20) { Text("CODER"); Text("VERIFURE") }.font(.show(104)).lineLimit(1).minimumScaleFactor(0.5).accessibilityElement(children: .ignore).accessibilityLabel("Coder Verifure").accessibilityAddTraits(.isHeader)
                 Text("Соберите приложение для iPhone прямо с iPhone. Mac не нужен.").font(.title3).foregroundStyle(.white.opacity(0.85))
                 Button { busy = true; Task { await store.signIn(window); busy = false } } label: { HStack { if busy { ProgressView().tint(.onGold) }; Text("Войти через GitHub").fontWeight(.semibold) }.frame(maxWidth: .infinity).padding(.vertical, 5) }.mainButton().disabled(busy)
                 Link("Задать вопрос в Telegram", destination: URL(string: "https://t.me/verifure")!).font(.subheadline).frame(maxWidth: .infinity).foregroundStyle(.secondary)
