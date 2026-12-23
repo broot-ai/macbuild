@@ -15,7 +15,7 @@ struct EngineSheet: View {
         NavigationStack {
             ScrollView { VStack(spacing: 22) {
                 head(name: install ? (r?.name.isEmpty == false ? r!.name : build?.name ?? "Приложение") : t?.title ?? "Установщик", on: on, part: part, done: done, bad: !error.isEmpty)
-                if let e = engine.broken { card { Text("Установщик не запустился").font(.headline); Text(e).font(.footnote).foregroundStyle(.secondary) } }
+                if let e = engine.broken { card { Text("Установщик не запустился").font(.headline); Text(e).font(.footnote).foregroundStyle(Color(.secondaryLabel)) } }
                 else if let q { QuestionView(q: q).id(q.id) }
                 else if let p = s?.pairing { Pair(code: p.code, status: status) }
                 else if on { Text(status.isEmpty ? "Начинаем" : status).font(.headline).multilineTextAlignment(.center).frame(minHeight: 44) }
@@ -56,8 +56,8 @@ struct EngineSheet: View {
     private func success(_ r: EState.Run?, _ t: EState.Task_?) -> some View {
         VStack(spacing: 14) {
             Text(install ? r?.done?.title ?? "Готово" : t?.result.isEmpty == false ? t!.result : "Готово").font(.headline).multilineTextAlignment(.center)
-            if install { Text("Значок уже на экране «Домой».").foregroundStyle(.secondary) }
-            if let l = r?.done?.notes, install, !l.isEmpty { ForEach(l, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) } }
+            if install { Text("Значок уже на экране «Домой».").foregroundStyle(Color(.secondaryLabel)) }
+            if let l = r?.done?.notes, install, !l.isEmpty { ForEach(l, id: \.self) { Text($0).font(.footnote).foregroundStyle(Color(.secondaryLabel)).multilineTextAlignment(.center) } }
             if install, r?.done?.trust == true { card { Text("Не открывается?").font(.headline); Row(n: 1, text: "Откройте «Настройки», «Основные», «VPN и управление устройством»."); Row(n: 2, text: "Нажмите на свой Apple ID и «Доверять». Это нужно один раз.") } }
         }
     }
@@ -81,12 +81,12 @@ struct QuestionView: View {
     @EnvironmentObject private var engine: Engine; @State private var mail = ""; @State private var pass = ""; @State private var code = ""; @State private var sent = false; @FocusState private var focus: Int?
     var body: some View {
         VStack(spacing: 16) {
-            if q.kind != "loopback" { VStack(spacing: 6) { Text(q.title).font(.title3.bold()); if !q.message.isEmpty { Text(q.message).foregroundStyle(.secondary) } }.multilineTextAlignment(.center) }
+            if q.kind != "loopback" { VStack(spacing: 6) { Text(q.title).font(.title3.bold()); if !q.message.isEmpty { Text(q.message).foregroundStyle(Color(.secondaryLabel)) } }.multilineTextAlignment(.center) }
             switch q.kind {
             case "signin":
                 VStack(spacing: 0) { TextField("Почта Apple ID", text: $mail).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus, equals: 0).submitLabel(.next).onSubmit { focus = 1 }.padding(16); Divider().padding(.leading, 16); SecureField("Пароль", text: $pass).textContentType(.password).focused($focus, equals: 1).submitLabel(.go).onSubmit(signIn).padding(16) }.background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 main("Войти", signIn).disabled(mail.isEmpty || pass.isEmpty || sent)
-                Label("Пароль уходит с этого iPhone прямо в Apple. Мы его не видим и не храним. Советуем отдельный Apple ID, не основной.", systemImage: "lock.shield.fill").font(.footnote).foregroundStyle(.secondary)
+                Label("Пароль уходит с этого iPhone прямо в Apple. Мы его не видим и не храним. Советуем отдельный Apple ID, не основной.", systemImage: "lock.shield.fill").font(.footnote).foregroundStyle(Color(.secondaryLabel))
             case "code":
                 TextField("000000", text: $code).keyboardType(.numberPad).textContentType(.oneTimeCode).font(.system(size: 40, weight: .bold, design: .rounded)).monospacedDigit().multilineTextAlignment(.center).focused($focus, equals: 2).padding(14).background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous)).change(of: code) { _, v in let n = String(v.filter(\.isNumber).prefix(6)); if n != v { code = n }; if n.count == 6, !sent { sent = true; engine.answer(q, n) } }.onAppear { focus = 2 }
                 ForEach(q.options) { o in Button(o.text) { engine.answer(q, o.value) } }
@@ -94,7 +94,7 @@ struct QuestionView: View {
             case "loopback": LoopbackGuide(waiting: q.waiting)
             default:
                 if !q.steps.isEmpty { VStack(alignment: .leading, spacing: 12) { ForEach(q.steps.indices, id: \.self) { Row(n: $0 + 1, text: q.steps[$0]) } }.panel() }
-                ForEach(q.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                ForEach(q.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(Color(.secondaryLabel)).multilineTextAlignment(.center) }
                 if let w = q.waiting { HStack(spacing: 10) { ProgressView(); Text(w) } } else { main(q.button.isEmpty ? "Понятно" : q.button) { sent = true; engine.answer(q, true) }.disabled(sent); if q.kind == "confirm" { Button("Не надо") { engine.answer(q, false) } } }
             }
         }.onAppear { mail = q.email; if q.kind == "signin" { focus = q.email.isEmpty ? 0 : 1 } }
@@ -106,7 +106,7 @@ struct LoopbackGuide: View {
     var waiting: String?; @EnvironmentObject private var engine: Engine; @State private var conf: URL?
     var body: some View {
         VStack(spacing: 16) {
-            VStack(spacing: 6) { Text("Включите Loopback").font(.title3.bold()); Text("Это VPN, который ведёт на этот же iPhone. Через него приложение и ставит программы.").foregroundStyle(.secondary) }.multilineTextAlignment(.center)
+            VStack(spacing: 6) { Text("Включите Loopback").font(.title3.bold()); Text("Это VPN, который ведёт на этот же iPhone. Через него приложение и ставит программы.").foregroundStyle(Color(.secondaryLabel)) }.multilineTextAlignment(.center)
             VStack(alignment: .leading, spacing: 14) {
                 Row(n: 1, text: "Поставьте WireGuard из App Store."); Link("Открыть App Store", destination: URL(string: "https://apps.apple.com/app/id1441195209")!).padding(.leading, 36)
                 Row(n: 2, text: "Добавьте в него Loopback: нажмите кнопку и выберите WireGuard."); Button("Добавить Loopback") { Task { if let p: String = try? await engine.ask("wireguard", ["folder": FileManager.default.temporaryDirectory.path]) { conf = URL(fileURLWithPath: p) } } }.padding(.leading, 36)
@@ -136,7 +136,7 @@ struct Installer: View {
         let s = engine.state
         NavigationStack(path: $store.paths[4]) { List {
             if let e = engine.broken { Section { Label("Установщик не запустился: \(e)", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) } }
-            if engine.busy { Section { Button { store.work = s?.run.running == true ? .install(nil) : .task } label: { HStack(spacing: 14) { ProgressView(); VStack(alignment: .leading) { Text(s?.run.running == true ? "Ставим «\(s?.run.name ?? "")»" : s?.task?.title ?? "Работаем").foregroundStyle(Color.primary); Text((s?.run.running == true ? s?.run.status : s?.task?.status) ?? "").font(.subheadline).foregroundStyle(.secondary) }; Spacer(); Text("Открыть") } } } }
+            if engine.busy { Section { Button { store.work = s?.run.running == true ? .install(nil) : .task } label: { HStack(spacing: 14) { ProgressView(); VStack(alignment: .leading) { Text(s?.run.running == true ? "Ставим «\(s?.run.name ?? "")»" : s?.task?.title ?? "Работаем").foregroundStyle(Color.primary); Text((s?.run.running == true ? s?.run.status : s?.task?.status) ?? "").font(.subheadline).foregroundStyle(Color(.secondaryLabel)) }; Spacer(); Text("Открыть") } } } }
             Section {
                 Button { pick = true } label: { Label("IPA из «Файлов»", systemImage: "folder.fill") }; Button { link = true } label: { HStack { Label("IPA по ссылке", systemImage: "link"); if let part { Spacer(); Donut(part: part, icon: "arrow.down") } } }.disabled(part != nil)
             } header: { Head("Установить") } footer: { Text("Свои приложения ставьте кнопкой «Установить» в первом разделе.") }
@@ -165,7 +165,7 @@ struct Installer: View {
             .sheet(isPresented: $log) { LogView() }
         }
     }
-    private func ready(_ t: String, _ s: String, _ ok: Bool, _ i: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { HStack(spacing: 14) { Image(systemName: i).font(.title3).foregroundStyle(.tone).frame(width: 30); VStack(alignment: .leading, spacing: 1) { Text(t).foregroundStyle(Color.primary); Text(s).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }; Spacer(); Image(systemName: ok ? "checkmark.circle.fill" : "chevron.right").foregroundStyle(ok ? Color.green : Color(.tertiaryLabel)) }.padding(.vertical, 3) }.disabled(engine.busy) }
+    private func ready(_ t: String, _ s: String, _ ok: Bool, _ i: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { HStack(spacing: 14) { Image(systemName: i).font(.title3).foregroundStyle(.tone).frame(width: 30); VStack(alignment: .leading, spacing: 1) { Text(t).foregroundStyle(Color.primary); Text(s).font(.subheadline).foregroundStyle(Color(.secondaryLabel)).lineLimit(1) }; Spacer(); Image(systemName: ok ? "checkmark.circle.fill" : "chevron.right").foregroundStyle(ok ? Color.green : Color(.tertiaryLabel)) }.padding(.vertical, 3) }.disabled(engine.busy) }
     private func run(_ w: String, _ m: [String: Any] = [:]) { store.engine(w, m) }
     private func file(_ u: URL) async {
         let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }
@@ -177,27 +177,27 @@ struct Installer: View {
     }
 }
 struct LoopbackPage: View { @EnvironmentObject private var engine: Engine
-    var body: some View { ScrollView { VStack(spacing: 18) { if engine.state?.device.vpn == true { Label("Loopback включён", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(.green) }; LoopbackGuide(); Button { Task { let _: Engine.Skip? = try? await engine.ask("check"); await engine.look() } } label: { Text("Проверить").fontWeight(.semibold).frame(maxWidth: .infinity) }.mainButton(); if let e = engine.state?.loopback.error { Text(e).font(.footnote).foregroundStyle(.secondary) } }.padding(18).frame(maxWidth: 560).frame(maxWidth: .infinity) }.background(Color.ground).navigationTitle("Loopback").navigationBarTitleDisplayMode(.inline).onAppear { Awake.hold(true); engine.watch(true) }.onDisappear { Awake.hold(false); engine.watch(false) } } }
+    var body: some View { ScrollView { VStack(spacing: 18) { if engine.state?.device.vpn == true { Label("Loopback включён", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(.green) }; LoopbackGuide(); Button { Task { let _: Engine.Skip? = try? await engine.ask("check"); await engine.look() } } label: { Text("Проверить").fontWeight(.semibold).frame(maxWidth: .infinity) }.mainButton(); if let e = engine.state?.loopback.error { Text(e).font(.footnote).foregroundStyle(Color(.secondaryLabel)) } }.padding(18).frame(maxWidth: 560).frame(maxWidth: .infinity) }.background(Color.ground).navigationTitle("Loopback").navigationBarTitleDisplayMode(.inline).onAppear { Awake.hold(true); engine.watch(true) }.onDisappear { Awake.hold(false); engine.watch(false) } } }
 struct PairingPage: View { @EnvironmentObject private var engine: Engine; @EnvironmentObject private var store: Store
     var body: some View { ScrollView { VStack(spacing: 18) {
         if engine.state?.device.paired == true { Label("Связка готова", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(.green) }
-        VStack(alignment: .leading, spacing: 12) { Text("Почему нужен компьютер").font(.headline); Text("iPhone с iOS \(UIDevice.current.systemVersion) не умеет связываться сам с собой: Apple добавила это только в iOS 27. Файл с компьютера делается один раз, дальше всё работает без него.").foregroundStyle(.secondary) }.panel()
+        VStack(alignment: .leading, spacing: 12) { Text("Почему нужен компьютер").font(.headline); Text("iPhone с iOS \(UIDevice.current.systemVersion) не умеет связываться сам с собой: Apple добавила это только в iOS 27. Файл с компьютера делается один раз, дальше всё работает без него.").foregroundStyle(Color(.secondaryLabel)) }.panel()
         VStack(alignment: .leading, spacing: 12) { Row(n: 1, text: "На компьютере откройте idevice_pair и подключите iPhone кабелем."); Row(n: 2, text: engine.state?.lockdown_works == true ? "Выберите Lockdown, нажмите Create, потом Save to file." : "Выберите Remote pairing, нажмите Create, потом Save to file."); Row(n: 3, text: "Передайте файл на iPhone: AirDrop, Telegram или iCloud Drive.") }.panel()
         PairFile(); if engine.state?.device.paired == true { Button("Проверить связь") { store.engine("connect") } }
     }.padding(18).frame(maxWidth: 560).frame(maxWidth: .infinity) }.background(Color.ground).navigationTitle("Связка").navigationBarTitleDisplayMode(.inline) } }
 struct AppleIDPage: View { @EnvironmentObject private var engine: Engine; @EnvironmentObject private var store: Store; @State private var out = false
     var body: some View { let a = engine.state?.account; List {
         Section { LabeledContent("Apple ID", value: a?.email ?? ""); if let n = a?.team_name, !n.isEmpty { LabeledContent("Команда", value: n) }; if let f = a?.free { LabeledContent("Подпись работает", value: f ? "7 дней" : "Год") } } footer: { Text("Пароль не хранится. На iPhone остаётся только ключ входа от Apple.") }
-        Section { if let l = engine.state?.app_ids { ForEach(l) { i in VStack(alignment: .leading) { Text(i.name); Text("\(i.identifier), до \(Date(timeIntervalSince1970: i.expires).formatted(date: .abbreviated, time: .omitted))").font(.footnote).foregroundStyle(.secondary) } } } else { Button("Показать App ID") { store.engine("app_ids") } } } header: { Head("App ID") } footer: { Text("Бесплатный Apple ID даёт 10 App ID в неделю.") }
+        Section { if let l = engine.state?.app_ids { ForEach(l) { i in VStack(alignment: .leading) { Text(i.name); Text("\(i.identifier), до \(Date(timeIntervalSince1970: i.expires).formatted(date: .abbreviated, time: .omitted))").font(.footnote).foregroundStyle(Color(.secondaryLabel)) } } } else { Button("Показать App ID") { store.engine("app_ids") } } } header: { Head("App ID") } footer: { Text("Бесплатный Apple ID даёт 10 App ID в неделю.") }
         Section { Button("Выйти из Apple ID", role: .destructive) { out = true } }
     }.navigationTitle("Apple ID").navigationBarTitleDisplayMode(.inline).confirmationDialog("Выйти из Apple ID?", isPresented: $out, titleVisibility: .visible) { Button("Выйти", role: .destructive) { engine.go("sign_out"); store.path = [] } } message: { Text("Установленные приложения продолжат работать до конца подписи.") } } }
 struct CertsPage: View { @EnvironmentObject private var engine: Engine; @EnvironmentObject private var store: Store; @State private var kill: EState.Cert?
-    var body: some View { List { if let l = engine.state?.certs { Section { ForEach(l) { c in VStack(alignment: .leading, spacing: 2) { HStack { Text(c.name); if c.current { Text("Наш").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 2).background(Color.green.opacity(0.2), in: .capsule) } }; Text("…\(c.serial.suffix(6)), до \(Date(timeIntervalSince1970: c.expires).formatted(date: .abbreviated, time: .omitted))").font(.footnote).foregroundStyle(.secondary) }.swipeActions { Button("Отозвать", role: .destructive) { kill = c } } } } footer: { Text("Отозвать: смахните влево. Приложения с этим сертификатом перестанут открываться, пока их не подпишут заново.") } } else { Button("Показать сертификаты") { store.engine("certs") } } }.navigationTitle("Сертификаты").navigationBarTitleDisplayMode(.inline)
+    var body: some View { List { if let l = engine.state?.certs { Section { ForEach(l) { c in VStack(alignment: .leading, spacing: 2) { HStack { Text(c.name); if c.current { Text("Наш").font(.caption.bold()).padding(.horizontal, 8).padding(.vertical, 2).background(Color.green.opacity(0.2), in: .capsule) } }; Text("…\(c.serial.suffix(6)), до \(Date(timeIntervalSince1970: c.expires).formatted(date: .abbreviated, time: .omitted))").font(.footnote).foregroundStyle(Color(.secondaryLabel)) }.swipeActions { Button("Отозвать", role: .destructive) { kill = c } } } } footer: { Text("Отозвать: смахните влево. Приложения с этим сертификатом перестанут открываться, пока их не подпишут заново.") } } else { Button("Показать сертификаты") { store.engine("certs") } } }.navigationTitle("Сертификаты").navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Отозвать «\(kill?.name ?? "")»?", isPresented: Binding(get: { kill != nil }, set: { if !$0 { kill = nil } }), titleVisibility: .visible) { Button("Отозвать", role: .destructive) { if let k = kill { store.engine("revoke", ["serial": k.serial]) } } } } }
 /// Сертификат из siboot: без него Apple попросит отозвать старый, и приложения из siboot перестанут открываться
 struct MovePage: View { @EnvironmentObject private var store: Store; @State private var pick = false; @State private var data: Data?; @State private var pass = ""
     var body: some View { ScrollView { VStack(spacing: 18) {
-        Text("Если вы уже ставили приложения через siboot, перенесите его сертификат. Тогда они продолжат открываться, и их можно будет продлевать здесь после новой установки.").foregroundStyle(.secondary)
+        Text("Если вы уже ставили приложения через siboot, перенесите его сертификат. Тогда они продолжат открываться, и их можно будет продлевать здесь после новой установки.").foregroundStyle(Color(.secondaryLabel))
         VStack(alignment: .leading, spacing: 12) { Row(n: 1, text: "В siboot откройте Tools, Certificates и нажмите Export."); Row(n: 2, text: "Придумайте пароль. Файл .p12 появится в «Файлах», a-Shell mini, siboot."); Row(n: 3, text: "Выберите этот файл здесь и введите тот же пароль.") }.panel()
         Button { pick = true } label: { Label("Выбрать .p12", systemImage: "doc.badge.plus").fontWeight(.semibold).frame(maxWidth: .infinity) }.mainButton()
     }.padding(18).frame(maxWidth: 560).frame(maxWidth: .infinity) }.background(Color.ground).navigationTitle("Перенести из siboot").navigationBarTitleDisplayMode(.inline)

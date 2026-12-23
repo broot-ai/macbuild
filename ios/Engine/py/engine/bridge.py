@@ -153,6 +153,8 @@ def act(r):
         return "\n".join(state.read_text("siboot.log").splitlines()[-600:])
     if a == "crypto":
         return crypto_check()
+    if a == "selftest":
+        return self_test()
     raise app_mod.Failure("unknown request %s" % a)
 
 
@@ -191,3 +193,30 @@ def crypto_check():
     except ValueError:
         pass
     return ", ".join(bad)
+
+
+def self_test():
+    """What has to work before a person is sent here: every module loads, the
+    crypto answers, Apple and the anisette servers are reachable over TLS."""
+    import importlib
+    import pkgutil
+    pkg = importlib.import_module(__package__)
+    out, bad = [], []
+    for m in pkgutil.walk_packages(pkg.__path__, __package__ + "."):
+        try:
+            importlib.import_module(m.name)
+        except Exception as e:
+            bad.append("%s: %s" % (m.name, e))
+    out.append("модули: " + (", ".join(bad) or "все"))
+    out.append("криптография: " + (crypto_check() or "в порядке"))
+    from .http import Client
+    c = Client(timeout=12)
+    for name, url in [("Apple", "https://gsa.apple.com/grandslam/GsService2/lookup")] + [
+            (s.split("//")[-1], s.rstrip("/") + "/v3/client_info") for s in anisette.SERVERS]:
+        try:
+            r = c.get(url)
+            r.read()
+            out.append("%s: %s" % (name, r.status))
+        except Exception as e:
+            out.append("%s: %s" % (name, e))
+    return "\n".join(out)

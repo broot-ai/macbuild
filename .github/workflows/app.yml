@@ -21,6 +21,11 @@ jobs:
           cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app" "$RUNNER_TEMP/out/Payload/"; cd "$RUNNER_TEMP/out" && zip -qry CoderVerifure.ipa Payload && rm -rf Payload && ls -l
       - uses: actions/upload-artifact@v4
         with: { name: "CoderVerifure-${{ matrix.os }}", path: "${{ runner.temp }}/out/CoderVerifure.ipa", retention-days: 7 }
+      - name: Пробный файл
+        if: startsWith(github.ref, 'refs/heads/app-check-')
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa" && cd "$RUNNER_TEMP/ipa" && cp ../out/CoderVerifure.ipa . && echo "$N" > build && git init -qb ci-ipa && git add -A . && git -c user.name=vibemac -c user.email=vibemac@users.noreply.github.com commit -qm "Пробный файл" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" ci-ipa
       - name: Проверка на симуляторе
         if: startsWith(github.ref, 'refs/heads/app-check-')
         timeout-minutes: 45
