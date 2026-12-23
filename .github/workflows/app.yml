@@ -7,7 +7,7 @@ jobs:
   app:
     strategy: { fail-fast: false, matrix: { os: [macos-26, macos-latest] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    timeout-minutes: 75
     env: { N: "${{ github.run_number }}" }
     steps:
       - uses: actions/checkout@v6
@@ -23,13 +23,13 @@ jobs:
         with: { name: "CoderVerifure-${{ matrix.os }}", path: "${{ runner.temp }}/out/CoderVerifure.ipa", retention-days: 7 }
       - name: Проверка на симуляторе
         if: startsWith(github.ref, 'refs/heads/app-check-')
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: |
           xcrun simctl list devices available | grep -E "iPhone" | tail -8; ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;d=json.load(sys.stdin)["devices"];l=[(k,x["udid"]) for k in sorted(d) if "iOS" in k for x in d[k] if "Pro Max" in x["name"]];print(l[-1][1])')
           xcrun simctl boot "$ID"; cd ios; xcodebuild -project CoderVerifure.xcodeproj -scheme CoderVerifure -configuration Debug -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/dd2" -quiet CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO build
           xcrun simctl bootstatus "$ID" -b >/dev/null; xcrun simctl install booted "$RUNNER_TEMP/dd2/Build/Products/Debug-iphonesimulator/CoderVerifure.app"; cd ..
           npm ci --no-audit --no-fund >/dev/null 2>&1; (cd web && npm ci --no-audit --no-fund >/dev/null 2>&1 && npx next build >/dev/null 2>&1); ls web/out | head -3
-          perl -e 'alarm 900; exec @ARGV' bash ios/screens.sh "$RUNNER_TEMP/shots" </dev/null || true
+          perl -e 'alarm 2400; exec @ARGV' bash ios/screens.sh "$RUNNER_TEMP/shots" </dev/null || true
           cd "$RUNNER_TEMP/shots" && for f in *.png; do sips -Z 1100 "$f" >/dev/null; done; pkill -f wrangler; pkill -f mock.mjs; pkill -f mac.mjs; true
       - name: Отдаём результат
         if: always()
