@@ -50,7 +50,7 @@ struct NewProject: View {
         NavigationStack {
             List {
                 if let pick { chosen(pick) } else {
-                    Section { ForEach((repos ?? []).filter { find.isEmpty || $0.full.localizedCaseInsensitiveContains(find) }) { r in Button { choose(r) } label: { HStack { Image(systemName: r.private ? "lock.fill" : "folder.fill").foregroundStyle(.gold).frame(width: 28); VStack(alignment: .leading) { Text(r.name).foregroundStyle(.primary); Text(r.full).font(.caption).foregroundStyle(.secondary) } } } } } header: { Text("Выберите репозиторий") } footer: { Text("Репозиторий это папка с кодом на GitHub. Подойдёт и пустой.") }
+                    Section { ForEach((repos ?? []).filter { find.isEmpty || $0.full.localizedCaseInsensitiveContains(find) }) { r in Button { choose(r) } label: { HStack { Image(systemName: r.private ? "lock.fill" : "folder.fill").foregroundStyle(.gold).frame(width: 28); VStack(alignment: .leading) { Text(r.name).foregroundStyle(Color.primary); Text(r.full).font(.caption).foregroundStyle(.secondary) } } } } } header: { Text("Выберите репозиторий") } footer: { Text("Репозиторий это папка с кодом на GitHub. Подойдёт и пустой.") }
                     Section { Link(destination: URL(string: "https://github.com/new")!) { Label("Создать репозиторий", systemImage: "plus.square.on.square") }; if let i = store.me?.install, let u = URL(string: i) { Link(destination: u) { Label("Открыть доступ к репозиторию", systemImage: "key.fill") } }; Button { Task { await load() } } label: { Label("Обновить список", systemImage: "arrow.clockwise") } }
                 }
             }
@@ -97,6 +97,7 @@ struct ProjectView: View {
                     }
                 } }.disabled(busy)
                 if live == nil { Button { go(p, live: true) } label: { HStack(spacing: 14) { Image(systemName: "hand.tap.fill").font(.title2).foregroundStyle(.gold); VStack(alignment: .leading) { Text("Живой iPhone").font(.headline); Text("Нажимайте на своё приложение сами").font(.subheadline).foregroundStyle(.secondary) }; Spacer() }.padding(18).contentShape(.rect) }.buttonStyle(.plain).glass(24, tap: true).disabled(busy) }
+                if let last, last.status == .failure { Button { store.path.append(.build(last.id)) } label: { HStack(spacing: 14) { Mark(s: .failure); VStack(alignment: .leading) { Text("Последняя сборка не удалась").font(.headline); Text("Посмотреть причину").font(.subheadline).foregroundStyle(.secondary) }; Spacer() }.panel() }.buttonStyle(.plain) }
                 VStack(spacing: 0) {
                     row("Код", "chevron.left.forwardslash.chevron.right", store.drafts[id].map { "Не сохранено: \($0.count)" }, .code(id, nil, nil)); Divider().padding(.leading, 56)
                     row("Написать с ИИ", "sparkles", nil, .ai(id, last?.status == .failure ? last?.id : nil)); Divider().padding(.leading, 56)
@@ -113,9 +114,9 @@ struct ProjectView: View {
     }
     @ViewBuilder private func screen(_ last: Build?) -> some View {
         if let s = shots.first { TabView { ForEach(shots.indices, id: \.self) { Image(uiImage: shots[$0]).resizable().scaledToFit().accessibilityLabel("Снимок экрана \($0 + 1)") } }.tabViewStyle(.page(indexDisplayMode: shots.count > 1 ? .always : .never)).id(s) }
-        else { VStack(spacing: 10) { Mark(s: last?.status, size: 54); Text(last?.status.name ?? "Здесь появится ваше приложение").font(.subheadline.weight(.medium)).multilineTextAlignment(.center); if last?.status.active == true { Tick(since: Date(ms: last!.created)).font(.footnote).foregroundStyle(.secondary) } }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.card) }
+        else { VStack(spacing: 10) { Mark(s: last?.status, size: 54); Text(last?.status.name ?? "Здесь появится ваше приложение").font(.subheadline.weight(.medium)).minimumScaleFactor(0.5).multilineTextAlignment(.center); if last?.status.active == true { Tick(since: Date(ms: last!.created)).font(.footnote).foregroundStyle(.secondary) } }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.card) }
     }
-    private func row(_ t: String, _ i: String, _ s: String?, _ r: Route) -> some View { NavigationLink(value: r) { HStack(spacing: 14) { Image(systemName: i).foregroundStyle(.gold).frame(width: 28); Text(t); Spacer(); if let s { Text(s).font(.subheadline).foregroundStyle(.gold) }; Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }.padding(.horizontal, 14).padding(.vertical, 15).contentShape(.rect) }.buttonStyle(.plain) }
+    private func row(_ t: String, _ i: String, _ s: String?, _ r: Route) -> some View { NavigationLink(value: r) { HStack(spacing: 14) { Image(systemName: i).foregroundStyle(.gold).frame(minWidth: 28); Text(t); Spacer(); if let s { Text(s).font(.subheadline).foregroundStyle(.gold) }; Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }.padding(.horizontal, 14).padding(.vertical, 15).contentShape(.rect) }.buttonStyle(.plain) }
     private func go(_ p: Project, fast: Bool = false, live: Bool = false) {
         busy = true; Task { do { if store.drafts[id] != nil { _ = try await store.saveDrafts(id) } } catch { store.fail(error); busy = false; return }; if let b = await store.start(p, fast: fast, live: live) { store.path.append(live ? .live(b) : .build(b)) }; busy = false }
     }

@@ -20,7 +20,7 @@ struct Tools: View {
 struct WebPanel: View {
     let title: String; let path: String; @State private var busy = true; @State private var share: URL?; @State private var problem: String?
     var body: some View {
-        Web(path: path, busy: $busy, share: $share, problem: $problem).ignoresSafeArea(.container, edges: .bottom).background { Backdrop() }.overlay { if let problem { ContentUnavailableView("Не открылось", systemImage: "wifi.slash", description: Text(problem)) } else if busy { ProgressView().controlSize(.large) } }.navigationTitle(title).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
+        Web(path: path, busy: $busy, share: $share, problem: $problem).background { Backdrop() }.overlay { if let problem { ContentUnavailableView("Не открылось", systemImage: "wifi.slash", description: Text(problem)) } else if busy { ProgressView().controlSize(.large) } }.navigationTitle(title).navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
             .sheet(isPresented: Binding(get: { share != nil }, set: { if !$0 { share = nil } })) { if let share { ShareSheet(url: share).presentationDetents([.medium, .large]) } }
     }
 }

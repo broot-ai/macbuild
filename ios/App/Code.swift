@@ -11,7 +11,7 @@ struct CodeView: View {
     var body: some View {
         List {
             if find.isEmpty { Branch(all: paths, dir: "", marked: Set(mine.keys), pick: { file = Pick(path: $0, line: nil) }, remove: { p in drop = list?.files.first { $0.path == p } ?? CodeFile(path: p, sha: "", size: 0, text: true) }) }
-            else { ForEach(paths.filter { $0.localizedCaseInsensitiveContains(find) }, id: \.self) { p in Button { file = Pick(path: p, line: nil) } label: { VStack(alignment: .leading) { Text(p.split(separator: "/").last ?? "").foregroundStyle(.primary); Text(p).font(.caption).foregroundStyle(.secondary) } } }.listRowBackground(Color.card) }
+            else { ForEach(paths.filter { $0.localizedCaseInsensitiveContains(find) }, id: \.self) { p in Button { file = Pick(path: p, line: nil) } label: { VStack(alignment: .leading) { Text(p.split(separator: "/").last ?? "").foregroundStyle(Color.primary); Text(p).font(.caption).foregroundStyle(.secondary) } } }.listRowBackground(Color.card) }
             if list?.cut == true { Text("Показаны не все файлы: репозиторий очень большой.").font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear) }
         }
         .overlay { if list == nil { ProgressView().controlSize(.large) } else if paths.isEmpty { Empty_(icon: "doc", title: "Файлов нет", text: "Загрузите ZIP или создайте первый файл.") } }
@@ -36,8 +36,8 @@ struct Branch: View {
     var body: some View {
         let inside = all.filter { $0.hasPrefix(dir) }.map { String($0.dropFirst(dir.count)) }
         let dirs = Array(Set(inside.filter { $0.contains("/") }.map { String($0.split(separator: "/")[0]) })).sorted { $0.localizedStandardCompare($1) == .orderedAscending }, files = inside.filter { !$0.contains("/") }
-        ForEach(dirs, id: \.self) { d in Folder(name: d, start: dir.isEmpty && dirs.count < 4) { Branch(all: all, dir: dir + d + "/", marked: marked, pick: pick, remove: remove) } }
-        ForEach(files, id: \.self) { f in Button { pick(dir + f) } label: { HStack(spacing: 12) { Image(systemName: icon(f)).foregroundStyle(f.hasSuffix(".swift") ? Color.gold : .secondary).frame(width: 24); Text(f).foregroundStyle(.primary); Spacer(); if marked.contains(dir + f) { Circle().fill(.gold).frame(width: 8).accessibilityLabel("Изменён") } } }.swipeActions { Button(role: .destructive) { remove(dir + f) } label: { Label("Удалить", systemImage: "trash") } } }.listRowBackground(Color.card)
+        ForEach(dirs, id: \.self) { d in Folder(name: d, start: dir.isEmpty && !d.hasPrefix(".") && dirs.count < 5) { Branch(all: all, dir: dir + d + "/", marked: marked, pick: pick, remove: remove) } }
+        ForEach(files, id: \.self) { f in Button { pick(dir + f) } label: { HStack(spacing: 12) { Image(systemName: icon(f)).foregroundStyle(f.hasSuffix(".swift") ? Color.gold : .secondary).frame(width: 24); Text(f).foregroundStyle(Color.primary); Spacer(); if marked.contains(dir + f) { Circle().fill(.gold).frame(width: 8).accessibilityLabel("Изменён") } } }.swipeActions { Button(role: .destructive) { remove(dir + f) } label: { Label("Удалить", systemImage: "trash") } } }.listRowBackground(Color.card)
     }
     private func icon(_ f: String) -> String { f.hasSuffix(".swift") ? "swift" : f.range(of: #"\.(png|jpe?g|webp|svg|heic)$"#, options: [.regularExpression, .caseInsensitive]) != nil ? "photo" : f.range(of: #"\.(ya?ml|json|plist)$"#, options: .regularExpression) != nil ? "gearshape" : "doc.text" }
 }
@@ -121,7 +121,7 @@ struct AIView: View {
 struct VersionsView: View {
     let project: String; @Environment(Store.self) private var store; @State private var list: [Version]?; @State private var pick: Version?
     var body: some View {
-        List { ForEach(list ?? []) { v in Button { if v.id != list?.first?.id { pick = v } } label: { VStack(alignment: .leading, spacing: 4) { Text(v.message).foregroundStyle(.primary).lineLimit(3); Text("\(Date(ms: v.at).ago)\(v.id == list?.first?.id ? ", текущая" : "")").font(.subheadline).foregroundStyle(v.id == list?.first?.id ? Color.gold : .secondary) }.padding(.vertical, 4) } }.listRowBackground(Color.card) }
+        List { ForEach(list ?? []) { v in Button { if v.id != list?.first?.id { pick = v } } label: { VStack(alignment: .leading, spacing: 4) { Text(v.message).foregroundStyle(Color.primary).lineLimit(3); Text("\(Date(ms: v.at).ago)\(v.id == list?.first?.id ? ", текущая" : "")").font(.subheadline).foregroundStyle(v.id == list?.first?.id ? Color.gold : .secondary) }.padding(.vertical, 4) } }.listRowBackground(Color.card) }
             .overlay { if list == nil { ProgressView().controlSize(.large) } else if list!.isEmpty { Empty_(icon: "clock", title: "Версий нет", text: "Они появятся после первого сохранения.") } }.ground().navigationTitle("Версии").navigationBarTitleDisplayMode(.inline)
             .confirmationDialog("Вернуть эту версию?", isPresented: Binding(get: { pick != nil }, set: { if !$0 { pick = nil } }), titleVisibility: .visible, presenting: pick) { v in Button("Вернуть") { Task { do { let _: CodeList = try await API.post("/code/restore", ["project": project, "sha": v.sha]); store.note = "Версия возвращена"; await load() } catch { store.fail(error) } } } } message: { Text("\($0.message)\nТекущий код останется в списке, к нему можно вернуться.") }.task { await load() }
     }

@@ -51,7 +51,7 @@ struct Tabs: View {
             Builds().tabItem { Label("Сборки", systemImage: "hammer.fill") }.tag(1)
             Tools().tabItem { Label("Инструменты", systemImage: "wrench.and.screwdriver.fill") }.tag(2)
             Profile().tabItem { Label("Профиль", systemImage: "person.crop.circle.fill") }.tag(3).badge(store.update == nil ? 0 : 1)
-        }.shrinkingTabs().modifier(NowBar(build: store.active))
+        }.shrinkingTabs().modifier(NowBar(build: store.active.flatMap { b in store.path.last == .build(b.id) || store.path.last == .live(b.id) ? nil : b }))
     }
 }
 /// Идущая сборка видна над вкладками из любого раздела, как музыка в плеере
