@@ -61,7 +61,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   useEffect(() => { api<Cloud>('/cloud').then(setCloud, () => setCloud([])); const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setFind(true); } }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   const items: Item[] = [...NAV, ...(me?.user?.admin ? [['/admin', 'Админка', ShieldUser] as Item] : [])], here = path === '/' ? items[0] : items.slice(1).find(n => path.startsWith(n[0])), actions = cloud?.find(c => c.name === 'Actions'), icon = 'size-11 grid place-items-center rounded-full text-dim hover:text-ink hover:bg-card2 transition-colors';
   if (me?.user && me.tg?.bot && me.tg.must && !me.tg.on && !(me.user.admin && path.startsWith('/admin'))) return <Gate />;
-  if (path.startsWith('/studio') || (path === '/' && !me?.user)) return <>{children}</>;
+  if (path.startsWith('/studio') || path.startsWith('/live') || (path === '/' && !me?.user)) return <>{children}</>;
   return <div className="md:grid md:grid-cols-[248px_1fr] min-h-dvh">
     <aside className="hidden md:flex flex-col sticky top-0 h-dvh overflow-auto border-r border-line p-4 gap-5"><Link href="/" className="flex items-center gap-3 px-2 min-h-11"><Brand /></Link>
       <nav aria-label="Разделы" className="grid gap-0.5">{items.map(([h, t, I]) => { const on = here?.[0] === h; return <Link key={h} href={h === '/' ? h : h + '/'} aria-current={on ? 'page' : undefined} className={cx('flex items-center gap-3 rounded-xl px-3 min-h-10 font-medium transition-colors', on ? 'bg-card2 text-ink' : 'text-dim hover:text-ink')}><I size={18} strokeWidth={1.9} aria-hidden className={on ? 'text-lime' : ''} />{t}</Link>; })}</nav>

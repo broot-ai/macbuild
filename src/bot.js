@@ -79,13 +79,14 @@ export function makeBot(env, K, D, b) {
     async p({ user }, id) {
       const p = await project(user, id), l = await row1('SELECT * FROM builds WHERE project_id=? AND user_id=? ORDER BY created DESC LIMIT 1', p.id, user), on = l && LIVEST(l.status);
       return [`<h2>${e(p.name)}</h2><table compact><tr><td>Репозиторий</td><td>${e(p.repo)}</td></tr><tr><td>Тип</td><td>${{ xcode: 'Приложение на Swift', repo: 'Сайт из репозитория', url: 'Сайт по адресу' }[p.mode]}</td></tr><tr><td>Последняя сборка</td><td>${l ? `${NAME[l.status]}, ${ago(l.created)}` : 'Ещё не было'}</td></tr></table>`,
-        [on ? [B('Смотреть сборку', `v:${l.id}`, 'primary')] : [B('Собрать', `r:${p.id}`, 'primary'), B('Только IPA, быстрее', `rf:${p.id}`)], [B('Код', `f:${p.id}`), B('Сборки', `h:${p.id}`), B('Версии', `vs:${p.id}`)], [app('Открыть в студии', `/studio/?p=${p.id}`)], [back]]];
+        [on ? [B('Смотреть сборку', `v:${l.id}`, 'primary')] : [B('Собрать', `r:${p.id}`, 'primary'), B('Только IPA, быстрее', `rf:${p.id}`)], ...(on ? [] : [[B('Живой iPhone: нажимать самому', `lv:${p.id}`)]]), [B('Код', `f:${p.id}`), B('Сборки', `h:${p.id}`), B('Версии', `vs:${p.id}`)], [app('Открыть в студии', `/studio/?p=${p.id}`)], [back]]];
     },
     async bs({ user }) { return history(await all('SELECT * FROM builds WHERE user_id=? ORDER BY created DESC LIMIT 10', user), 'Последние сборки', [back]); },
     async h({ user }, id) { const p = await project(user, id); return history(await all('SELECT * FROM builds WHERE user_id=? AND project_id=? ORDER BY created DESC LIMIT 10', user, p.id), e(p.name), [B('К проекту', `p:${p.id}`)]); },
     async b(c, id) {
       const s = await D.buildState(env, await c.me(), id), steps = (s.steps || []).filter(x => x.result !== 'skipped'), kb = [];
-      if (LIVEST(s.status)) kb.push([B('Смотреть вживую', `v:${id}`, 'primary'), B('Остановить', `x:${id}`, 'danger')]);
+      if (LIVEST(s.status) && s.sim?.live) kb.push([app('Открыть живой iPhone', `/live/?id=${id}`), B('Остановить', `x:${id}`, 'danger')]);
+      else if (LIVEST(s.status)) kb.push([B('Смотреть ход', `v:${id}`, 'primary'), B('Остановить', `x:${id}`, 'danger')]);
       if (s.files?.ipa) kb.push([B('Прислать IPA', `i:${id}`, 'primary'), app('Установить', `/builds/?id=${id}&install=1`)]);
       if (s.files?.screens) kb.push([B('Снимки экрана', `c:${id}`)]);
       if (s.status === 'failure') kb.push([B('Задача для ИИ', `a:${id}`, 'primary'), B('Журнал', `l:${id}`)]);
@@ -214,6 +215,10 @@ export function makeBot(env, K, D, b) {
   const A = {
     async w(c, kind) { const d = kind === 'desk' ? await deskData(c.user) : kind === 'signs' ? await signData(c.user) : null; if (!W[kind]) return; if (!(await widget(c.chat, kind, d)).ok) await say(c, kind === 'signs' ? `<h3>Подписи</h3>${d.l.length ? `<ul>${d.l.map(x => `<li>${e(x[1])}: до ${ago(x[2] * 1000)}</li>`).join('')}</ul>` : '<p>Пока пусто.</p>'}` : '<p>Карточка не открылась. Обновите Telegram.</p>', [[back]]); },
     async r(c, id) { await run(c, id, false); }, async rf(c, id) { await run(c, id, true); },
+    async lv(c, id) {
+      const p = await project(c.user, id), r = await D.startBuild(env, await c.me(), { project: p.id, live: true });
+      await say(c, `<p><b>${e(p.name)}</b>: включаю iPhone на Mac. Обычно это 5–12 минут.</p><p>Напишу, когда можно будет нажимать. Показ длится до 15 минут.</p>`, [[app('Открыть', `/live/?id=${r.id}`)], [B('Отменить', `x:${r.id}`)]]);
+    },
     async v(c, id) { if (!await sendLive(c.user, c.chat, await D.buildState(env, await c.me(), id))) await show(c, 'b', id); },
     async x(c, id) { await D.stop(env, await c.me(), id); await say(c, '<p>Останавливаю сборку.</p>', [[B('К сборке', `b:${id}`)]]); },
     async i(c, id) { await call(env, b, 'sendChatAction', { chat_id: c.chat, action: 'upload_document' }); await sendIpa(c, id); },
@@ -333,7 +338,7 @@ export function makeBot(env, K, D, b) {
         const [k, ...a] = String(q.data || '').split(':'); let told = false; const ok = text => { if (told) return; told = true; return call(env, b, 'answerCallbackQuery', { callback_query_id: q.id, ...(text ? { text } : {}) }); };
         // Под файлом, фото и виджетом текст заменить нельзя, там отвечаем новым сообщением
         if (!q.message?.rich_message && !q.message?.text) c.mid = undefined;
-        if (k !== 'g') await ok({ r: 'Запускаю', rf: 'Запускаю', i: 'Готовлю файл', c: 'Готовлю снимки', a: 'Собираю задачу' }[k]);
+        if (k !== 'g') await ok({ lv: 'Включаю', r: 'Запускаю', rf: 'Запускаю', i: 'Готовлю файл', c: 'Готовлю снимки', a: 'Собираю задачу' }[k]);
         const r = S[k] ? await show(c, k, ...a) : A[k] ? await A[k](c, ...a) : await show(c, 'm');
         await ok(typeof r === 'string' ? r : undefined); return;
       }

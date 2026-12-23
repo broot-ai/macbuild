@@ -8,7 +8,7 @@ export async function api<T = any>(path: string, body?: unknown): Promise<T> {
   return d;
 }
 export type Status = 'queued' | 'running' | 'success' | 'failure' | 'cancelled';
-export type Sim = { device?: string; time?: string; battery?: string; net?: string; place?: string; dark?: boolean; bigText?: boolean; fast?: boolean };
+export type Sim = { device?: string; time?: string; battery?: string; net?: string; place?: string; dark?: boolean; bigText?: boolean; fast?: boolean; live?: boolean };
 export type Step = { tap?: string; type?: string; see?: string; gone?: string; swipe?: 'up' | 'down' | 'left' | 'right'; wait?: number; back?: boolean; shot?: boolean };
 export type FlowResult = { ok: boolean; error?: string; shot?: string; end?: boolean };
 export type Agent = { id: string; name: string; host: string; mode: 'read' | 'write'; created: number; used: number; calls: number };

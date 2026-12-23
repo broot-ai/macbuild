@@ -5,11 +5,13 @@ import { AGENT_SQL, metadata, register, authorize, finish, token, revoke } from 
 import { mcp } from './mcp.js';
 import { TG_SQL, MINE, tgState, setBot, linkUser, watch, forget, keepAccess, enter } from './telegram.js';
 import { hook, tick } from './bot.js';
+import { liveRoom, enterRoom } from './live.js';
 import { blocker } from '../web/lib/check.js';
 import { explain, splitLog } from '../web/lib/errors.js';
 
 const FILE = '.github/workflows/vibemac.yml';
 const MARK = '# vibemac:';
+const LIVE_LIMIT = 8;
 const DAY_LIMIT = 40;
 const DONE = ['success', 'failure', 'cancelled'];
 
@@ -213,6 +215,7 @@ function readForm(b) {
     sim[k] = v;
   }
   for (const k of ['dark', 'bigText', 'fast']) if (b.sim?.[k]) sim[k] = true;
+  if (b.live) { sim.live = true; delete sim.fast; }
   const flow = readFlow(b.flow);
   return { name, mode, url, root, bundle, scheme, flow, configuration: b.configuration === 'Debug' ? 'Debug' : 'Release', sim, repo: b.repo };
 }
@@ -257,12 +260,14 @@ async function startBuild(env, me, body) {
   const p = await env.DB.prepare('SELECT * FROM projects WHERE id=? AND user_id=?').bind(String(body.project || ''), me.id).first();
   if (!p) throw new Oops(404, 'Проект не найден.');
   const saved = JSON.parse(p.settings);
-  const f = readForm({ ...saved, repo: p.repo, configuration: body.configuration || saved.configuration, scheme: body.scheme ?? saved.scheme, sim: body.sim || saved.sim, flow: body.flow ?? saved.flow });
+  const show = body.live === true;
+  const f = readForm({ ...saved, live: show, repo: p.repo, configuration: body.configuration || saved.configuration, scheme: body.scheme ?? saved.scheme, sim: body.sim || saved.sim, flow: show ? [] : body.flow ?? saved.flow });
   // Двойное нажатие не должно создавать второй запуск
   const live = await env.DB.prepare("SELECT id, created FROM builds WHERE project_id=? AND user_id=? AND status IN ('queued','running') ORDER BY created DESC LIMIT 1").bind(p.id, me.id).first();
-  if (live) { const now = await buildState(env, me, live.id).catch(() => null); if (!now || now.status === 'queued' || now.status === 'running') return { id: live.id, same: true }; }
+  if (live) { const now = await buildState(env, me, live.id).catch(() => null); if (!now || now.status === 'queued' || now.status === 'running') { if (show && !now.sim?.live) throw new Oops(409, 'Этот проект сейчас собирается. Дождитесь конца или остановите сборку.'); return { id: live.id, same: true, live: !!now.sim?.live }; } }
   const n = await env.DB.prepare('SELECT COUNT(*) c FROM builds WHERE user_id=? AND created>?').bind(me.id, Date.now() - 864e5).first();
   if (n.c >= DAY_LIMIT) throw new Oops(429, `Не больше ${DAY_LIMIT} сборок в сутки. Продолжите завтра.`);
+  if (show && (await env.DB.prepare("SELECT COUNT(*) c FROM builds WHERE user_id=? AND created>? AND json_extract(settings,'$.sim.live')=1").bind(me.id, Date.now() - 864e5).first()).c >= LIVE_LIMIT) throw new Oops(429, `Живой iPhone можно включать до ${LIVE_LIMIT} раз в сутки. Обычная сборка работает.`);
   const repo = await ghJson(env, me.t, `/repos/${f.repo}`, 'Репозиторий');
   if (!repo.permissions?.push) throw new Oops(403, 'У вас нет права менять этот репозиторий.');
   const branch = repo.default_branch;
@@ -286,7 +291,7 @@ async function dispatch(env, me, repo, branch, id, f) {
   // Новый файл сборки GitHub замечает не сразу
   for (let i = 0; i < 6; i++) {
     r = await gh(env, me.t, `/repos/${repo.full_name}/actions/workflows/vibemac.yml/dispatches`, {
-      method: 'POST', body: { ref: branch, inputs: { build_id: id, mode: f.mode, url: f.url, app_name: f.name, bundle_id: f.bundle || 'app.vibemac.app', root: f.root, scheme: f.scheme, configuration: f.configuration, sim: JSON.stringify(f.sim), flow: JSON.stringify(f.flow) } },
+      method: 'POST', body: { ref: branch, inputs: { build_id: id, mode: f.mode, url: f.url, app_name: f.name, bundle_id: f.bundle || 'app.vibemac.app', root: f.root, scheme: f.scheme, configuration: f.configuration, sim: JSON.stringify(f.sim.live ? { ...f.sim, live: env.SITE } : f.sim), flow: JSON.stringify(f.flow) } },
     });
     if (r.status !== 404 && r.status !== 422) break;
     if (i < 5) await new Promise(ok => setTimeout(ok, 1500));
@@ -524,6 +529,8 @@ async function route(req, env) {
   }
   let ipa = p.match(/^\/i\/([\w-]{40,2000})\/app\.ipa$/);
   if (ipa && (req.method === 'GET' || req.method === 'HEAD')) return serveIpa(env, ipa[1], req);
+  const mac = p.match(/^\/live\/mac\/([0-9a-f]{10})$/);
+  if (mac) return req.headers.get('upgrade') === 'websocket' ? enterRoom(env, mac[1], 'mac') : new Response(null, { status: 426 });
   if (p === '/setup') return setup(env, url);
   if (p === '/setup/done') return setupDone(env, url, req);
   if (p === '/login') return login(env, url);
@@ -588,6 +595,12 @@ async function route(req, env) {
     if ((await getConf(env.DB, 'admin')) !== String(me.id)) await env.DB.prepare('DELETE FROM users WHERE id=? AND blocked=0').bind(me.id).run();
     return json({ ok: true }, 200, { 'set-cookie': drop('me') });
   }
+  const room = p.match(/^\/api\/live\/([0-9a-f]{10})$/);
+  if (room) {
+    if (req.headers.get('upgrade') !== 'websocket' || req.headers.get('origin') !== url.origin) throw new Oops(400, 'Откройте показ со страницы сервиса.');
+    const b = await myBuild(env, me, room[1]); if (!JSON.parse(b.settings || '{}').sim?.live) throw new Oops(409, 'Это обычная сборка.');
+    return enterRoom(env, b.id, 'view');
+  }
   if (p === '/api/signs' && !post) return json((await env.DB.prepare('SELECT build_id id, name, at+864e5 until FROM remind WHERE user_id=? ORDER BY at').bind(me.id).all()).results);
   if (p === '/api/signs') {
     const id = String(body.id || '');
@@ -624,6 +637,7 @@ async function route(req, env) {
   throw new Oops(404, 'Не найдено.');
 }
 
+export const LiveRoom = liveRoom(K);
 export default {
   async scheduled(_, env, ctx) { ctx.waitUntil(init(env.DB).then(() => tick(env, K, LIB)).catch(e => console.error(e.stack || e))); },
   async fetch(req, env) {

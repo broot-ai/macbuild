@@ -15,6 +15,7 @@ export const GUIDE: [string, Topic[]][] = [
     { id: 'upload', title: 'Загрузить готовый код', hint: 'ZIP или отдельные файлы' },
     { id: 'edit', title: 'Изменить и удалить файл', hint: 'И как не потерять правки' },
     { id: 'ai', title: 'Писать код с ИИ', hint: 'ChatGPT, Claude и другие' },
+    { id: 'live', title: 'Живой iPhone', hint: 'Нажимать на приложение прямо в браузере' },
     { id: 'bot', title: 'Всё делать в Telegram', hint: 'Сборка, IPA и правка кода прямо в чате' },
     { id: 'name', title: 'Название и иконка', hint: 'Что видно на экране «Домой»' },
   ]],

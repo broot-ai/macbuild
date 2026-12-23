@@ -9,7 +9,7 @@ with sync_playwright() as p:
     for w in (320,390,1440):
         g.set_viewport_size({'width':w,'height':844}); g.goto(B+'/guide/'); g.wait_for_selector('h1:has-text("Инструкции")'); over(f'список {w}'); g.wait_for_timeout(2300); g.screenshot(path=f'{O}/g-list-{w}.png',full_page=True)
         ids=g.eval_on_selector_all('main ol a',"a=>a.map(x=>x.getAttribute('href'))")
-        if len(ids)!=17: bad.append(f'тем {len(ids)}')
+        if len(ids)!=18: bad.append(f'тем {len(ids)}')
         for h in ids:
             g.goto(B+h); g.wait_for_selector('text=Все инструкции'); g.wait_for_timeout(150); over(h+f' {w}')
             for l in g.eval_on_selector_all('main a[href^="/guide/?t="]',"a=>a.map(x=>x.getAttribute('href'))"):
