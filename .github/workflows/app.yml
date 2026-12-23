@@ -18,8 +18,10 @@ jobs:
           xcodebuild -project CoderVerifure.xcodeproj -scheme CoderVerifure -configuration Release -destination generic/platform=iOS -derivedDataPath "$RUNNER_TEMP/dd" -quiet CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO CURRENT_PROJECT_VERSION="$N" build 2>&1 | tee "$RUNNER_TEMP/out/build.log" | grep -E "error|warning: .*(deprec|unused)" || true
           test -d "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app"
           cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app" "$RUNNER_TEMP/out/Payload/"; cd "$RUNNER_TEMP/out" && zip -qry CoderVerifure.ipa Payload && rm -rf Payload && ls -l
+      - uses: actions/upload-artifact@v4
+        with: { name: CoderVerifure-ipa, path: "${{ runner.temp }}/out/CoderVerifure.ipa", retention-days: 7 }
       - name: Проверка на симуляторе
-        if: startsWith(github.ref, 'refs/heads/app-')
+        if: startsWith(github.ref, 'refs/heads/app-check-')
         timeout-minutes: 30
         run: |
           xcrun simctl list devices available | grep -E "iPhone" | tail -8; ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;d=json.load(sys.stdin)["devices"];l=[(k,x["udid"]) for k in sorted(d) if "iOS" in k for x in d[k] if "Pro Max" in x["name"]];print(l[-1][1])')
