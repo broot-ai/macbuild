@@ -71,7 +71,7 @@ import BackgroundTasks
         do {
             var sim = p.sim ?? Sim(); sim.fast = fast ? true : nil; sim.live = nil
             let r: ID = try await API.post("/builds", ["project": p.id, "sim": API.json(sim), "live": live])
-            Buzz.tap(); await Notify.ask(); Refresh.plan(); builds = (try? await API.get("/builds")) ?? builds; seen[r.id] = .queued; return r.id
+            Buzz.tap(); Task { await Notify.ask() }; Refresh.plan(); builds = (try? await API.get("/builds")) ?? builds; seen[r.id] = .queued; return r.id
         } catch { fail(error); return nil }
     }
     func project(_ id: String?) -> Project? { projects.first { $0.id == id } }

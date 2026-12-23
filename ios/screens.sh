@@ -2,6 +2,7 @@
 set -uo pipefail
 OUT="$1"; mkdir -p "$OUT"; cd "$(dirname "$0")/.."
 python3 -c 'import PIL' 2>/dev/null || python3 -m pip install -q --break-system-packages pillow 2>&1 | tail -1
+rm -rf .wrangler/state /tmp/app.json
 node test/mock.mjs > "$OUT/mock.log" 2>&1 &
 sed 's/"build": {[^}]*},//' wrangler.jsonc > .wr-test.jsonc
 npx wrangler dev -c .wr-test.jsonc --port 8787 --test-scheduled --var GH_API:http://localhost:8899 --var GH_WEB:http://localhost:8899 --var TG_API:http://localhost:8899 --var OIDC:http://localhost:8898 > "$OUT/wrangler.log" 2>&1 &

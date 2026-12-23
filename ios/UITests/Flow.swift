@@ -9,7 +9,7 @@ final class Flow: XCTestCase {
     func test1Code() {
         let a = start(["CV_PUSH": "code:\(env["CV_PROJECT"]!)"]); see(a.staticTexts["README.md"]); a.staticTexts["README.md"].tap()
         let t = a.textViews["Код"]; see(t); t.tap(); t.typeText("Правка из теста\n"); a.navigationBars.buttons.element(boundBy: 0).tap()
-        let s = a.buttons["Сохранить и собрать"]; see(s); s.tap(); see(a.buttons["Остановить"], 30)
+        let s = a.buttons["Сохранить и собрать"]; see(s); s.tap(); sleep(6); a.swipeDown(); see(a.buttons["Остановить"], 30)
     }
     func test2Settings() {
         let a = start(["CV_OPEN": "coderverifure://project/\(env["CV_PROJECT"]!)"]); let m = a.buttons["Ещё"]; see(m); m.tap(); a.buttons["Настройки"].tap()
