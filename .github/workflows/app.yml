@@ -5,7 +5,7 @@ permissions: { contents: write }
 concurrency: { group: "app-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   app:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 50
     env: { N: "${{ github.run_number }}" }
     steps:
@@ -13,7 +13,7 @@ jobs:
         with: { persist-credentials: false }
       - name: IPA
         run: |
-          xcodebuild -version; brew list xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen
+          X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); [ -n "$X" ] && sudo xcode-select -s "$X"; xcodebuild -version; brew list xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen
           mkdir -p "$RUNNER_TEMP/out/Payload"; cd ios && xcodegen generate -q
           xcodebuild -project CoderVerifure.xcodeproj -scheme CoderVerifure -configuration Release -destination generic/platform=iOS -derivedDataPath "$RUNNER_TEMP/dd" -quiet CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO CURRENT_PROJECT_VERSION="$N" build 2>&1 | tee "$RUNNER_TEMP/out/build.log" | grep -E "error|warning: .*(deprec|unused)" || true
           test -d "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app"
@@ -39,5 +39,5 @@ jobs:
             gh release view ios -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create ios -R "$GITHUB_REPOSITORY" --title "Приложение Coder Verifure" --notes "Готовый IPA. Подпишите его своим Apple ID." --latest=false
             gh release upload ios out/CoderVerifure.ipa out/version.json -R "$GITHUB_REPOSITORY" --clobber
           elif [ "$GITHUB_REF" != refs/heads/main ]; then
-            mkdir -p shots && cp out/build.log shots/ 2>/dev/null; ls -l out > shots/size.txt; cd shots && git init -qb ci-app && git add -A . && git -c user.name=vibemac -c user.email=vibemac@users.noreply.github.com commit -qm "Результат" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" ci-app
+            mkdir -p shots && cp out/build.log shots/ 2>/dev/null; ls -l out > shots/size.txt; cd shots && git init -qb ci-app2 && git add -A . && git -c user.name=vibemac -c user.email=vibemac@users.noreply.github.com commit -qm "Результат" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" ci-app2
           fi
