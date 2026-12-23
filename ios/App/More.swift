@@ -89,7 +89,7 @@ struct SignRow: View { let name: String; let until: Date
 // Siri и «Команды»: «Собери Далию в Coder Verifure»
 struct ProjectEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Проект"; static let defaultQuery = Ask()
-    let id: String, name: String; var displayRepresentation: DisplayRepresentation { "\(name)" }
+    let id: String, name: String; var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
     struct Ask: EntityQuery { @MainActor func entities(for ids: [String]) async throws -> [ProjectEntity] { try await all().filter { ids.contains($0.id) } }; @MainActor func suggestedEntities() async throws -> [ProjectEntity] { try await all() }
         @MainActor private func all() async throws -> [ProjectEntity] { let l: [Project] = try await API.get("/projects"); return l.filter { !$0.archived }.map { ProjectEntity(id: $0.id, name: $0.name) } } }
 }

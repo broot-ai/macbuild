@@ -6,9 +6,19 @@ import BackgroundTasks
 
 @MainActor @Observable final class Store {
     static let shared = Store()
-    var signedIn = API.token != nil, me: Me?, projects: [Project] = [], builds: [Build] = [], loaded = false, problem: String?, note: String?, release: Release?, testNew = false
-    var tab = 0, paths: [[Route]] = [[], [], [], []], drafts: [String: [String: Edit]] = [:]
-    private var seen: [String: Status] = [:]
+    var signedIn = API.token != nil
+    var me: Me?
+    var projects: [Project] = []
+    var builds: [Build] = []
+    var loaded = false
+    var problem: String?
+    var note: String?
+    var release: Release?
+    var testNew = false
+    var tab = 0
+    var paths: [[Route]] = [[], [], [], []]
+    var drafts: [String: [String: Edit]] = [:]
+    @ObservationIgnored private var seen: [String: Status] = [:]
 
     /// У каждой вкладки свой путь, как принято в iOS
     var path: [Route] { get { paths[tab] } set { paths[tab] = newValue } }

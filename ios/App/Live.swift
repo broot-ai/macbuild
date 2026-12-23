@@ -4,9 +4,21 @@ import CoreMedia
 
 /// Живой iPhone: видео H.264 с Mac рисует сама система, касания уходят обратно
 @MainActor @Observable final class LiveRoom {
-    var mac = false, picture = false, end: String?, until: Date?, log: [String] = [], closed = false, note: String?, aspect: CGFloat = 1206.0 / 2622
+    var mac = false
+    var picture = false
+    var end: String?
+    var until: Date?
+    var log: [String] = []
+    var closed = false
+    var note: String?
     let layer = AVSampleBufferDisplayLayer()
-    @ObservationIgnored private var ws: URLSessionWebSocketTask?; @ObservationIgnored private var format: CMVideoFormatDescription?; @ObservationIgnored private var n = 0, epoch = 0, need = true, tries = 0, stop = false, turn = 0
+    @ObservationIgnored private var ws: URLSessionWebSocketTask?; @ObservationIgnored private var format: CMVideoFormatDescription?
+    @ObservationIgnored private var n = 0
+    @ObservationIgnored private var epoch = 0
+    @ObservationIgnored private var need = true
+    @ObservationIgnored private var tries = 0
+    @ObservationIgnored private var stop = false
+    @ObservationIgnored private var turn = 0
     let id: String
     init(id: String) { self.id = id; layer.videoGravity = .resizeAspect; layer.backgroundColor = UIColor.black.cgColor }
     func open() {
@@ -38,7 +50,7 @@ import CoreMedia
     private func frame(_ d: Data) {
         n += 1; if n % 3 == 0 { say("ack", ["n": n, "e": epoch]) }; let b = Data(d.dropFirst())
         switch d.first {
-        case 1: format = Self.describe([UInt8](b)); need = true; if let f = format { let s = CMVideoFormatDescriptionGetDimensions(f); if s.height > 0 { aspect = CGFloat(s.width) / CGFloat(s.height) } }
+        case 1: format = Self.describe([UInt8](b)); need = true
         case 2, 3:
             guard let f = format, !(need && d.first == 3) else { return }
             if layer.status == .failed || layer.requiresFlushToResumeDecoding { layer.flush(); if d.first == 3 { need = true; return } }
