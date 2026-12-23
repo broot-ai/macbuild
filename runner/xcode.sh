@@ -29,6 +29,8 @@ PY
 )
 [ -n "$scheme" ] || fail MB_SCHEME "Схема «${MB_SCHEME:-}» не найдена. Список схем есть в журнале"
 echo "Собираем схему: $scheme"
+# Живому iPhone файл IPA не нужен, сразу собираем копию для симулятора
+if [[ "$MB_SIM" == *'"live":'* ]]; then { printf 'cd %q\n' "$PWD"; declare -p box scheme; } > "$T/project.sh"; exit 0; fi
 xcodebuild "${box[@]}" -scheme "$scheme" -configuration "$MB_CONFIG" -destination "generic/platform=iOS" \
   -derivedDataPath "$T/dd" -skipMacroValidation -skipPackagePluginValidation -quiet \
   CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf build || fail MB_XCODE "Xcode не собрал проект"

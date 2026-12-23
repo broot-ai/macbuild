@@ -5,14 +5,17 @@ const { DEV, LIVE_URL, LIVE_BUILD, LIVE_BUNDLE, LIVE_DIR, ACTIONS_ID_TOKEN_REQUE
 const MIN = 6e4, WAIT = 5 * MIN, EMPTY = 2 * MIN, MAX = +(process.env.LIVE_MINUTES || 15) * MIN, PORT = 3111;
 const sleep = ms => new Promise(r => setTimeout(r, ms)), clamp = n => Math.min(1, Math.max(0, +n || 0));
 const sim = (args, input) => new Promise(ok => { const p = execFile('xcrun', ['simctl', ...args], { timeout: 20000, env: { ...process.env, LANG: 'en_US.UTF-8' } }, (e, out, err) => ok(e ? String(err || e.message).trim().slice(0, 300) : '')); if (input !== undefined) p.stdin.end(input); });
-let ws, video, hid, watching = false, sent = 0, seen = 0, late = false, until = 0, idle = Date.now() + WAIT - EMPTY, app, lines = [], off = false;
+let ws, video, hid, watching = false, sent = 0, seen = 0, turn = 0, late = false, until = 0, idle = Date.now() + WAIT - EMPTY, app, lines = [], off = false;
 const say = m => { if (ws?.readyState === 1) ws.send(JSON.stringify(m)); };
 function quit(why) { if (off) return; off = true; console.log('Конец:', why); say({ t: 'end', why }); setTimeout(() => process.exit(0), 800); }
+// serve-sim живёт отдельным процессом: не закрыть его, и шаг на Mac никогда не закончится
+let srv; process.on('exit', () => { for (const p of [app, srv]) try { p?.kill('SIGKILL'); } catch {} });
 
 // ---------- экран ----------
 const local = path => new WebSocket(`ws://127.0.0.1:${PORT}/helper/${DEV}/${path}`);
 function show() {
   video?.close(); late = false; sent = seen = 0; if (!watching) return;
+  say({ t: 'new', e: ++turn });
   const v = video = local('stream.avcc'); v.binaryType = 'arraybuffer';
   v.onmessage = e => {
     if (v !== video || ws?.readyState !== 1) return;
@@ -29,7 +32,7 @@ const input = (tag, body) => { if (hid?.readyState !== 1) return; const j = Buff
 function launch() {
   const old = app; app = null; old?.kill();
   const p = app = spawn('xcrun', ['simctl', 'launch', '--console-pty', '--terminate-running-process', DEV, LIVE_BUNDLE], { stdio: ['ignore', 'pipe', 'pipe'] });
-  for (const s of [p.stdout, p.stderr]) createInterface({ input: s }).on('line', l => { if (l.trim() && p === app && lines.length < 200) lines.push(l.slice(0, 500)); });
+  for (const s of [p.stdout, p.stderr]) createInterface({ input: s }).on('line', l => { if (l.trim() && !/^objc\[\d+\]: Class/.test(l) && p === app && lines.length < 200) lines.push(l.slice(0, 500)); });
   p.on('exit', () => { if (p === app && !off) { app = null; say({ t: 'closed' }); } });
 }
 setInterval(() => { if (lines.length && watching) say({ t: 'log', l: lines.splice(0) }); }, 700);
@@ -37,7 +40,7 @@ setInterval(() => { if (lines.length && watching) say({ t: 'log', l: lines.splic
 const DO = {
   go: m => { watching = true; idle = 0; until ||= Date.now() + MAX; say({ t: 'info', left: until - Date.now() }); show(); },
   stop: () => { watching = false; idle = Date.now(); video?.close(); },
-  ack: m => { seen = Math.max(seen, +m.n || 0); if (late && sent - seen < 3) show(); },
+  ack: m => { if (m.e !== turn) return; seen = Math.max(seen, +m.n || 0); if (late && sent - seen < 3) show(); },
   touch: m => { if (['begin', 'move', 'end'].includes(m.k)) input(3, { type: m.k, x: clamp(m.x), y: clamp(m.y), ...(m.e === 3 ? { edge: 3 } : {}) }); },
   pinch: m => { if (['begin', 'move', 'end'].includes(m.k)) input(5, { type: m.k, x1: clamp(m.x), y1: clamp(m.y), x2: clamp(m.x2), y2: clamp(m.y2) }); },
   home: () => input(4, { button: 'home' }),
@@ -75,7 +78,7 @@ async function connect() {
 setInterval(() => { const now = Date.now(); if (until && now > until) quit('Время вышло'); else if (idle && now - idle > EMPTY) quit('Никто не смотрит'); }, 3000);
 setInterval(() => say({ t: 'ping' }), 25000);
 
-const srv = spawn(process.execPath, [`${LIVE_DIR}/node_modules/serve-sim/dist/serve-sim.js`, DEV, '-p', String(PORT), '--max-bitrate', '3'], { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, ACTIONS_ID_TOKEN_REQUEST_TOKEN: '', ACTIONS_ID_TOKEN_REQUEST_URL: '' } });
+srv = spawn(process.execPath, [`${LIVE_DIR}/node_modules/serve-sim/dist/serve-sim.js`, DEV, '-p', String(PORT), '--max-bitrate', '3'], { stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, ACTIONS_ID_TOKEN_REQUEST_TOKEN: '', ACTIONS_ID_TOKEN_REQUEST_URL: '' } });
 srv.on('exit', c => quit(`serve-sim закрылся (${c})`));
 for (let i = 0; ; i++) { if (await fetch(`http://127.0.0.1:${PORT}/helper/${DEV}/health`).then(r => r.ok, () => false)) break; if (i > 60) { quit('serve-sim не запустился'); await sleep(5000); } await sleep(1000); }
 control(); launch(); connect();

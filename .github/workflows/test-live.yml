@@ -16,6 +16,7 @@ jobs:
           (cd example/swift && xcodegen generate -q && printf 'cd %q\nbox=(-project App.xcodeproj)\nscheme=App\n' "$PWD" > "$T/project.sh")
           bash runner/sim.sh && bash runner/boot.sh
       - name: Живой экран
+        timeout-minutes: 10
         shell: bash
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -23,6 +24,7 @@ jobs:
           xcrun simctl install "$DEV" "$T/sim/App.app"
           npm install --prefix "$LIVE_DIR" --ignore-scripts --no-audit --no-fund serve-sim@0.1.50
           curl -s "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=coder-verifure-live" -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" | python3 -c 'import sys,json,base64;t=json.load(sys.stdin)["value"].split(".")[1];d=json.loads(base64.urlsafe_b64decode(t+"=="));print({k:d.get(k) for k in ("iss","aud","repository","run_id","event_name","job_workflow_ref","ref")})' | tee "$OUT/claims.txt"
-          env -u ACTIONS_ID_TOKEN_REQUEST_URL node runner/live-check.mjs 2>&1 | tee "$OUT/out.txt" || true
+          env -u ACTIONS_ID_TOKEN_REQUEST_URL perl -e 'alarm 300; exec @ARGV' node runner/live-check.mjs > "$OUT/out.txt" 2>&1 < /dev/null || true
+          pkill -9 -f serve-sim || true; cut -c1-300 "$OUT/out.txt" | tail -80
           cd "$OUT"; for f in *.png; do sips -Z 700 "$f" >/dev/null; done; ls -l
           git init -qb ci-live && git add . && git -c user.name=vibemac -c user.email=vibemac@users.noreply.github.com commit -qm "Результат проверки" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" ci-live
