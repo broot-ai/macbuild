@@ -5,7 +5,8 @@ permissions: { contents: write }
 concurrency: { group: "app-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   app:
-    runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-latest] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     env: { N: "${{ github.run_number }}" }
     steps:
@@ -19,7 +20,7 @@ jobs:
           test -d "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app"
           cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app" "$RUNNER_TEMP/out/Payload/"; cd "$RUNNER_TEMP/out" && zip -qry CoderVerifure.ipa Payload && rm -rf Payload && ls -l
       - uses: actions/upload-artifact@v4
-        with: { name: CoderVerifure-ipa, path: "${{ runner.temp }}/out/CoderVerifure.ipa", retention-days: 7 }
+        with: { name: "CoderVerifure-${{ matrix.os }}", path: "${{ runner.temp }}/out/CoderVerifure.ipa", retention-days: 7 }
       - name: Проверка на симуляторе
         if: startsWith(github.ref, 'refs/heads/app-check-')
         timeout-minutes: 30
@@ -38,7 +39,7 @@ jobs:
           if [ "$GITHUB_REF" = refs/heads/main ] && [ -f out/CoderVerifure.ipa ]; then
             V=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' "$GITHUB_WORKSPACE/ios/project.yml")
             python3 -c 'import json,os,sys;p="out/CoderVerifure.ipa";n=open(sys.argv[2]).read().strip();json.dump({"version":sys.argv[1],"build":int(os.environ["N"]),"size":os.path.getsize(p),"notes":n},open("out/version.json","w"),ensure_ascii=False)' "$V" "$GITHUB_WORKSPACE/ios/notes.txt"
-            gh release view ios -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create ios -R "$GITHUB_REPOSITORY" --title "Приложение Coder Verifure" --notes "Готовый IPA. Подпишите его своим Apple ID." --latest=false
+            gh release view ios -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create ios -R "$GITHUB_REPOSITORY" --title "Приложение Coder Verifure" --notes "Готовый IPA. Подпишите его своим Apple ID." --latest=false || true
             gh release upload ios out/CoderVerifure.ipa out/version.json -R "$GITHUB_REPOSITORY" --clobber
           elif [ "$GITHUB_REF" != refs/heads/main ]; then
             mkdir -p shots && cp out/build.log shots/ 2>/dev/null; ls -l out > shots/size.txt; cd shots && git init -qb ci-app && git add -A . && git -c user.name=vibemac -c user.email=vibemac@users.noreply.github.com commit -qm "Результат" && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" ci-app
