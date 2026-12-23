@@ -1,5 +1,5 @@
 name: Живой iPhone, проверка
-on: { push: { branches: ["live-*"] } }
+on: { push: { branches: ["live-check-*"] } }
 permissions: { contents: write, id-token: write }
 jobs:
   live:
