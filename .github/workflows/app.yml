@@ -5,7 +5,7 @@ permissions: { contents: write }
 concurrency: { group: "app-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   app:
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 50
     env: { N: "${{ github.run_number }}" }
     steps:

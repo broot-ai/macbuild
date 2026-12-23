@@ -117,7 +117,7 @@ struct LiveView: View {
             if over, let p = store.project(b?.project) { Button("Включить снова") { Task { if let n = await store.start(p, live: true) { store.path.removeLast(); store.path.append(.live(n)) } } }.mainButton().controlSize(.regular) }
         }.multilineTextAlignment(.center).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.card)
     }
-    private func key(_ t: String, _ i: String, _ f: @escaping () -> Void) -> some View { Button { Buzz.tap(); f() } label: { VStack(spacing: 5) { Image(systemName: i).font(.title3).frame(height: 22); Text(t).font(.caption2.weight(.medium)) }.frame(maxWidth: .infinity).padding(.vertical, 11).contentShape(.rect) }.buttonStyle(.plain).glass(20, tap: true) }
+    private func key(_ t: String, _ i: String, _ f: @escaping () -> Void) -> some View { Button { Buzz.tap(); f() } label: { VStack(spacing: 5) { Image(systemName: i).font(.title3).frame(height: 22); Text(t).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.5) }.frame(maxWidth: .infinity).padding(.vertical, 11).contentShape(.rect) }.buttonStyle(.plain).glass(20, tap: true) }
     private var options: some View {
         NavigationStack { SwiftUI.Form {
             Section { Toggle("Тёмная тема", isOn: $dark).onChange(of: dark) { _, v in room.say("dark", ["on": v]) }; Toggle("Крупный текст", isOn: $big).onChange(of: big) { _, v in room.say("big", ["on": v]) }; Toggle("Горизонтально", isOn: $side).onChange(of: side) { _, v in room.say("turn", ["k": v ? "landscape_left" : "portrait"]) } }
