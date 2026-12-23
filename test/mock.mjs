@@ -25,6 +25,7 @@ http.createServer(async (q, s) => {
   if (p === '/_seen') return j({ seen, file: file && Buffer.from(file, 'base64').toString().slice(0, 20), runs });
   // Telegram: запоминаем всё, что бот отправил
   if (p === '/_tg') return j(tg);
+  if (p.includes('/releases/download/ios/')) return p.endsWith('.json') ? j({ version: '1.0', build: 1, size: 5000000, notes: 'Первая версия' }) : (s.writeHead(200, { 'content-length': 4 }), s.end('PK\x03\x04'));
   if (p === '/_tgfile') { tgFiles[u.searchParams.get('id')] = u.searchParams.get('path'); return j(1); }
   if (p.startsWith('/file/bot')) { s.writeHead(200); return s.end(readFileSync(tgFiles[p.split('/').pop()])); }
   if (p.startsWith('/bot')) {

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BookOpen, Bot, Hammer, PackageSearch, Image as Img, Wrench, FolderGit2, HardDrive, Settings, ShieldUser, Search, Bell, Send, Menu, X, Smartphone, type LucideIcon } from 'lucide-react';
+import { BookOpen, Bot, Hammer, PackageSearch, Image as Img, Wrench, FolderGit2, HardDrive, Settings, ShieldUser, Search, Bell, Send, Menu, X, Smartphone, type LucideIcon, AppWindow } from 'lucide-react';
 import { api, ago, STATUS, type Build, type Project } from '@/lib/api';
 import { useMe } from '@/lib/me';
 import { TOOLS } from '@/lib/tools';
@@ -10,7 +10,7 @@ import { TOPICS } from '@/lib/guide';
 import Gate from './gate';
 import { Ask, cx, LinkBtn, TG } from './ui';
 
-const NAV: [string, string, LucideIcon][] = [['/', 'Проекты', FolderGit2], ['/builds', 'Запуски', Hammer], ['/install', 'Установка', Smartphone], ['/guide', 'Инструкции', BookOpen], ['/agents', 'ИИ-агенты', Bot], ['/ipa', 'Проверка IPA', PackageSearch], ['/screenshots', 'Скриншоты', Img], ['/toolkit', 'Инструменты', Wrench], ['/storage', 'Файлы', HardDrive], ['/settings', 'Настройки', Settings]];
+const NAV: [string, string, LucideIcon][] = [['/', 'Проекты', FolderGit2], ['/builds', 'Запуски', Hammer], ['/mobile', 'Приложение', AppWindow], ['/install', 'Установка', Smartphone], ['/guide', 'Инструкции', BookOpen], ['/agents', 'ИИ-агенты', Bot], ['/ipa', 'Проверка IPA', PackageSearch], ['/screenshots', 'Скриншоты', Img], ['/toolkit', 'Инструменты', Wrench], ['/storage', 'Файлы', HardDrive], ['/settings', 'Настройки', Settings]];
 
 function Palette({ close }: { close: () => void }) {
   const [q, setQ] = useState(''), [data, setData] = useState<{ p: Project[]; b: Build[] }>({ p: [], b: [] }), [at, setAt] = useState(0), me = useMe(), router = useRouter(), ref = useRef<HTMLDialogElement>(null);
@@ -66,7 +66,7 @@ export default function Shell({ children }: { children: ReactNode }) {
     <aside className="hidden md:flex flex-col sticky top-0 h-dvh overflow-auto border-r border-line p-4 gap-5"><Link href="/" className="flex items-center gap-3 px-2 min-h-11"><Brand /></Link>
       <nav aria-label="Разделы" className="grid gap-0.5">{items.map(([h, t, I]) => { const on = here?.[0] === h; return <Link key={h} href={h === '/' ? h : h + '/'} aria-current={on ? 'page' : undefined} className={cx('flex items-center gap-3 rounded-xl px-3 min-h-10 font-medium transition-colors', on ? 'bg-card2 text-ink' : 'text-dim hover:text-ink')}><I size={18} strokeWidth={1.9} aria-hidden className={on ? 'text-lime' : ''} />{t}</Link>; })}</nav>
       <div className="mt-auto grid gap-3"><Ask />{me?.user ? <Link href="/settings/" className="flex items-center gap-3 px-2 min-h-11 font-medium">{me.user.avatar && <img src={me.user.avatar} alt="" width={30} height={30} className="rounded-full" />}<span className="truncate">{me.user.login}</span></Link> : me && <LinkBtn href={me.ready ? '/login' : '/setup'} kind="main">{me.ready ? 'Войти через GitHub' : 'Запустить сервис'}</LinkBtn>}</div></aside>
-    <div className="min-w-0 flex flex-col"><header className="sticky top-0 z-30 bg-bg/80 backdrop-blur-xl pt-[env(safe-area-inset-top)]"><div className="flex items-center gap-2 px-4 md:px-8 min-h-16 max-w-[1120px] mx-auto"><Link href="/" className="md:hidden flex items-center gap-2.5 min-h-11"><Brand /></Link>
+    <div className="min-w-0 flex flex-col"><header data-bar className="sticky top-0 z-30 bg-bg/80 backdrop-blur-xl pt-[env(safe-area-inset-top)]"><div className="flex items-center gap-2 px-4 md:px-8 min-h-16 max-w-[1120px] mx-auto"><Link href="/" className="md:hidden flex items-center gap-2.5 min-h-11"><Brand /></Link>
       <div className="ml-auto flex items-center gap-1 -mr-2">{actions && !actions.ok && <a href="https://www.githubstatus.com" target="_blank" rel="noopener" className="hidden sm:block text-warn px-2">У GitHub сбои, Mac могут задержаться</a>}<button onClick={() => setFind(true)} aria-label="Поиск" className={icon}><Search size={21} /></button>{me?.user && <Notices />}<button onClick={() => setMenu(true)} aria-label="Меню" aria-expanded={menu} className={cx(icon, 'md:hidden !text-ink')}><Menu size={24} /></button></div></div></header>
       <main className="flex-1 min-w-0 w-full max-w-[1120px] mx-auto px-4 md:px-8 pt-3 md:pt-6 pb-[calc(48px+env(safe-area-inset-bottom))] md:pb-14">{children}</main></div>
     {menu && <Drawer items={items} here={here?.[0]} close={() => setMenu(false)} />}{find && <Palette close={() => setFind(false)} />}</div>;

@@ -51,7 +51,7 @@ with sync_playwright() as p:
     m=say('/start '+code); ok('привязался, видно чей аккаунт',me()['on'] and 'broot-ai' in html(m[0])); ok('меню с проектом',find(last(m),'Далия')=='p:'+d); g.wait_for_selector('h1:has-text("Настройки")',timeout=8000); ok('сайт открылся сам',True); shot('settings')
     ok('ссылка одноразовая','устарела' in html(last(say('/start '+code,77))))
     # экраны
-    for s in ('m','ps:0','p:'+d,'bs','h:'+d,'n:0','se','tl','he','off'): m=tap(s); ok('экран '+s,m[0]['how']=='answerCallbackQuery' and last(m)['how']=='editMessageText' and len(btns(last(m)))>0)
+    for s in ('m','ps:0','p:'+d,'bs','h:'+d,'n:0','se','tl','he','off','ap'): m=tap(s); ok('экран '+s,m[0]['how']=='answerCallbackQuery' and last(m)['how']=='editMessageText' and len(btns(last(m)))>0)
     for s in ('/menu','/new','/builds','/tools','/settings','/help','/stats','/projects'): ok(s,len(btns(last(say(s))))>0)
     ok('чужой человек ничего не видит','войдите' in html(last(tap('p:'+d,66)))); ok('чужой проект не открыть','уже нет' in html(last(tap('p:zzz'))))
     # сборка
@@ -79,6 +79,7 @@ with sync_playwright() as p:
     m=send('/tmp/look/b.zip','b.zip'); ok('ZIP загружен','загружено файлов: 3' in html(last(m)) and '.env' in html(last(m)) and R()['App/i.png'].encode('latin1')==bytes(range(256)))
     x=last(tap('n:0')); x=last(tap(find(x,'new-app'))); ok('пустой репозиторий',find(x,'Чистое')=='ns'); tap('ns'); m=say('Мои заметки'); ok('стартовое приложение','Мои заметки' in html(last(m)) and 'project.yml' in get(M+'/_repo?r=new-app'))
     open('/tmp/look/e.log','w').write('x\nfoo.swift:3:5: error: cannot find \'Foo\' in scope\n'); ok('журнал объяснён',len(html(last(send('/tmp/look/e.log','e.log'))))>40); ok('текст ошибки',len(html(last(say("App/A.swift:3:5: error: cannot find 'Foo' in scope"))))>40)
+    m=tap('apf'); ok('бот присылает приложение',any('Coder Verifure.ipa' in x.get('form',[]) for x in m))
     # Пульт, настройки
     m=wid('d:'); ok('пульт',len(json.loads(m[0]['data'])['l'])==2); m=wid('o:'+d); ok('открыл проект из пульта','Далия' in html(last(m))); m=wid('w:'+d); ok('смотреть из пульта',any(y['how']=='sendWidget' for y in m)); m=wid('zzz:1'); ok('мусор из виджета получил ответ',m[0]['how']=='answerWidgetQuery')
     for k in ('desk','signs','color'): ok('виджет '+k,any(y['how']=='sendWidget' for y in tap('w:'+k)))
@@ -96,6 +97,9 @@ with sync_playwright() as p:
     # выключатель
     post('/api/telegram/off',{}); ok('снова закрыто',c.request.get(B+'/api/projects').status==428); post('/api/admin/telegram',{'must':False}); ok('выключатель работает',c.request.get(B+'/api/projects').status==200)
     ok('ключ бота не лежит открыто','111111:' not in c.request.get(B+'/api/admin').text())
+    # приложение
+    g.goto(B+'/'); g.wait_for_selector('text=Поставьте приложение'); shot('offer'); g.click('section >> text=Установить'); g.wait_for_selector('text=Скачать IPA'); g.wait_for_selector('text=Версия 1.0'); shot('mobile'); r=c.request.get(B+'/app/CoderVerifure.ipa'); ok('IPA скачивается',r.status==200 and r.body()[:2]==b'PK' and 'attachment' in r.headers['content-disposition'])
+    ia=b.new_context(storage_state=c.storage_state(),user_agent='Mozilla/5.0 (iPhone) CoderVerifureApp/1.0',**V); q=ia.new_page(); q.goto(B+'/toolkit/?tool=project'); q.wait_for_selector('pre'); ok('внутри приложения нет шапки сайта',not q.locator('[data-bar]').is_visible() and not q.locator('main h1').first.is_visible()); shot('inapp',q); ia.close()
     # новые инструменты и студия
     g.goto(B+'/toolkit/'); shot('toolkit')
     for t in ('project','perms','codable','prompt','store','strings','scale','diff'):
@@ -113,5 +117,5 @@ with sync_playwright() as p:
     g.goto(B+'/install/'); g.wait_for_selector('text=Мои подписи'); g.locator('button:has-text("Поставил «")').first.click(); g.wait_for_selector('text=Осталось 7 дн.'); g.locator('text=Мои подписи').scroll_into_view_if_needed(); shot('signs')
     for w in (320,1440):
         g.set_viewport_size({'width':w,'height':800})
-        for u in ('/settings/','/admin/','/toolkit/?tool=project','/toolkit/?tool=store','/install/'): g.goto(B+u); g.wait_for_timeout(700); ok(f'{u} {w}',g.evaluate('document.documentElement.scrollWidth-innerWidth')<=0)
+        for u in ('/settings/','/admin/','/mobile/','/toolkit/?tool=project','/toolkit/?tool=store','/install/'): g.goto(B+u); g.wait_for_timeout(700); ok(f'{u} {w}',g.evaluate('document.documentElement.scrollWidth-innerWidth')<=0)
     print('ПРОБЛЕМ',len(bad),bad)

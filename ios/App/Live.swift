@@ -59,7 +59,7 @@ import CoreMedia
         guard CMVideoFormatDescriptionCreateFromH264ParameterSets(allocator: nil, parameterSetCount: sets.count, parameterSetPointers: ptr, parameterSetSizes: sets.map(\.count), nalUnitHeaderLength: Int32(b[4] & 3) + 1, formatDescriptionOut: &out) == noErr else { return nil }; return out
     }
 }
-struct Glass: UIViewRepresentable {
+struct LiveScreen: UIViewRepresentable {
     let room: LiveRoom
     func makeUIView(context: Context) -> Pad { Pad(room) }
     func updateUIView(_ v: Pad, context: Context) {}
@@ -86,7 +86,7 @@ struct LiveView: View {
     var ready: Bool { room.mac && room.picture && !over }
     var body: some View {
         VStack(spacing: 14) {
-            Phone { ZStack { Glass(room: room); if !ready { cover }; if ready, room.closed { Button { room.closed = false; room.say("again") } label: { VStack(alignment: .leading) { Text("Приложение закрылось").bold().foregroundStyle(.bad); Text("Нажмите, чтобы запустить снова") }.font(.footnote).padding(14) }.glass(18, tap: true).frame(maxHeight: .infinity, alignment: .top).padding(.top, 56) } } }
+            Phone { ZStack { LiveScreen(room: room); if !ready { cover }; if ready, room.closed { Button { room.closed = false; room.say("again") } label: { VStack(alignment: .leading) { Text("Приложение закрылось").bold().foregroundStyle(.bad); Text("Нажмите, чтобы запустить снова") }.font(.footnote).padding(14) }.glass(18, tap: true).frame(maxHeight: .infinity, alignment: .top).padding(.top, 56) } } }
             Glasses(gap: 8) { HStack(spacing: 8) { key("Домой", "circle") { room.say("home") }; key("Текст", "keyboard") { typing = true }; key("Журнал", "text.alignleft") { journal = true }; key("Ещё", "ellipsis") { more = true } } }.disabled(!ready).opacity(ready ? 1 : 0.4)
         }.padding(.horizontal, 14).padding(.bottom, 8).background { Backdrop() }.navigationTitle(b?.name ?? "Живой iPhone").navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
         .toolbar { ToolbarItem(placement: .primaryAction) { if ready, let u = room.until { TimelineView(.periodic(from: .now, by: 1)) { _ in Text(Duration.seconds(max(0, u.timeIntervalSinceNow)).formatted(.time(pattern: .minuteSecond))).monospacedDigit().foregroundStyle(u.timeIntervalSinceNow < 120 ? Color.gold : .secondary).accessibilityLabel("Осталось времени") } } }; ToolbarItem(placement: .primaryAction) { if !over { Button("Закончить") { finish() } } } }

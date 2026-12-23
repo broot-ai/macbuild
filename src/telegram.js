@@ -1,7 +1,7 @@
 // Связь с Telegram: подключение бота, привязка людей, доступ к GitHub для бота, слежение за сборками.
 import { Oops, web } from './github.js';
 
-export const VER = 3; // меняется, когда боту нужны новые команды или виды событий
+export const VER = 4; // меняется, когда боту нужны новые команды или виды событий
 export const TG_SQL = [
   `CREATE TABLE IF NOT EXISTS tg (user_id INTEGER PRIMARY KEY, chat INTEGER, code TEXT, exp INTEGER)`,
   `CREATE TABLE IF NOT EXISTS tgbox (user_id INTEGER PRIMARY KEY, box TEXT, gh_exp INTEGER, busy INTEGER, st TEXT, prefs TEXT)`,
@@ -46,7 +46,7 @@ export async function rich(env, b, chat, html, kb, { edit, user } = {}) {
 }
 
 // ---------- владелец подключает бота ----------
-const COMMANDS = [['menu', 'Главное меню'], ['run', 'Собрать приложение'], ['desk', 'Пульт: все проекты сразу'], ['new', 'Новый проект'], ['builds', 'Последние сборки'], ['signs', 'Сроки подписи на iPhone'], ['tools', 'Инструменты'], ['settings', 'Что присылать'], ['help', 'Как всё устроено']];
+const COMMANDS = [['menu', 'Главное меню'], ['run', 'Собрать приложение'], ['desk', 'Пульт: все проекты сразу'], ['new', 'Новый проект'], ['builds', 'Последние сборки'], ['app', 'Приложение для iPhone'], ['signs', 'Сроки подписи на iPhone'], ['tools', 'Инструменты'], ['settings', 'Что присылать'], ['help', 'Как всё устроено']];
 async function install(env, b) {
   const h = await call(env, b, 'setWebhook', { url: `${b.origin}/api/tg`, secret_token: b.secret, allowed_updates: ['message', 'callback_query', 'widget_query'] });
   if (!h.ok) return false;

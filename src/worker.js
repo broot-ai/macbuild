@@ -509,7 +509,7 @@ async function admin(env) {
 }
 
 // ---------- маршруты ----------
-const LIB = { getApp, repos, detect, saveProject, startBuild, buildState, file, stop, openIpa, admin: env => getConf(env.DB, 'admin'), installUrl: async env => `${web(env)}/apps/${(await getApp(env)).slug}/installations/new` };
+const LIB = { appInfo: env => appFile(env, '/app/version.json', { method: 'GET' }).then(r => r.json(), () => null), appIpa: env => appFile(env, '/app/CoderVerifure.ipa', { method: 'GET' }), getApp, repos, detect, saveProject, startBuild, buildState, file, stop, openIpa, admin: env => getConf(env.DB, 'admin'), installUrl: async env => `${web(env)}/apps/${(await getApp(env)).slug}/installations/new` };
 async function route(req, env) {
   const url = new URL(req.url), p = url.pathname, post = req.method === 'POST';
   await init(env.DB);

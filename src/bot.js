@@ -69,7 +69,7 @@ export function makeBot(env, K, D, b) {
       const l = await myProjects(user), kb = [];
       for (let i = 0; i < Math.min(l.length, 6); i += 2) kb.push(l.slice(i, Math.min(i + 2, 6)).map(p => B(cut(nameOf(p), 28), `p:${p.id}`)));
       if (l.length > 6) kb.push([B(`Все проекты: ${l.length}`, 'ps:0')]);
-      kb.push([B('Новый проект', 'n:0', 'primary'), B('Пульт', 'w:desk')], [B('Сборки', 'bs'), B('Подписи', 'w:signs')], [B('Инструменты', 'tl'), B('Настройки', 'se')], [app('Открыть студию', '/')]);
+      kb.push([B('Новый проект', 'n:0', 'primary'), B('Пульт', 'w:desk')], [B('Сборки', 'bs'), B('Подписи', 'w:signs')], [B('Инструменты', 'tl'), B('Настройки', 'se')], [B('Приложение для iPhone', 'ap'), app('Открыть студию', '/')]);
       return [`<h2>Coder Verifure</h2><p>${l.length ? 'Выберите проект или действие.' : `Привет, ${e(login)}! Начните с нового проекта: подойдёт и пустой репозиторий.`}</p>${l.length ? `<table compact><tr><th>Проект</th><th>Последняя сборка</th></tr>${l.slice(0, 6).map(p => `<tr><td>${e(cut(nameOf(p), 24))}</td><td>${p.status ? `${NAME[p.status]}, ${ago(p.bc)}` : 'Ещё не было'}</td></tr>`).join('')}</table>` : ''}`, kb];
     },
     async ps({ user }, at) {
@@ -125,6 +125,10 @@ export function makeBot(env, K, D, b) {
     async tl() {
       return ['<h3>Инструменты</h3><p>Пришлите прямо сюда:</p><ul><li>журнал сборки или текст с ошибкой: объясню причину</li><li>отчёт о сбое <code>.ips</code>: скажу, почему приложение закрылось</li><li>ZIP с кодом: разложу файлы в проект</li><li>ответ ИИ с кодом: вставлю в проект</li></ul><p>Остальное открывается в приложении.</p>',
         [[B('Цвет для Swift', 'w:color', 'primary')], [app('project.yml', '/toolkit/?tool=project'), app('Задание для ИИ', '/toolkit/?tool=prompt')], [app('JSON в Swift', '/toolkit/?tool=codable'), app('Иконка', '/toolkit/?tool=icon')], [app('Все инструменты', '/toolkit/')], [back]]];
+    },
+    async ap() {
+      const r = await D.appInfo(env);
+      return r ? [`<h2>Приложение Coder Verifure</h2><p>Проекты, код, сборка и живой iPhone на Swift, без браузера. Версия ${e(r.version)}, ${size(r.size)}.</p><p>Скачайте IPA здесь и поставьте через siboot, как обычный файл.</p>`, [[B('Прислать IPA', 'apf', 'primary')], [app('Как поставить', '/mobile/')], [back]]] : ['<h3>Приложение ещё собирается</h3><p>Зайдите чуть позже.</p>', [[back]]];
     },
     async he() {
       return [`<h2>Как всё устроено</h2><p>Вы пишете код, Mac на GitHub собирает приложение, я присылаю готовый IPA. IPA это файл приложения для iPhone.</p>
@@ -201,6 +205,11 @@ export function makeBot(env, K, D, b) {
   const A = {
     async w(c, kind) { const d = kind === 'desk' ? await deskData(c.user) : kind === 'signs' ? await signData(c.user) : null; if (!W[kind]) return; if (!(await widget(c.chat, kind, d)).ok) await say(c, kind === 'signs' ? `<h3>Подписи</h3>${d.l.length ? `<ul>${d.l.map(x => `<li>${e(x[1])}: до ${ago(x[2] * 1000)}</li>`).join('')}</ul>` : '<p>Пока пусто.</p>'}` : '<p>Карточка не открылась. Обновите Telegram.</p>', [[back]]); },
     async r(c, id) { await run(c, id, false); }, async rf(c, id) { await run(c, id, true); },
+    async apf(c) {
+      await call(env, b, 'sendChatAction', { chat_id: c.chat, action: 'upload_document' }); const r = await D.appIpa(env), f = new FormData();
+      f.set('chat_id', String(c.chat)); f.set('document', new File([await r.arrayBuffer()], 'Coder Verifure.ipa', { type: 'application/octet-stream' })); f.set('caption', '<b>Coder Verifure</b>\nСохраните в «Файлы» и поставьте через siboot. Потом откройте приложение и войдите через GitHub.'); f.set('parse_mode', 'HTML');
+      if (!(await call(env, b, 'sendDocument', f)).ok) throw new Oops(502, 'Telegram не принял файл. Скачайте его на сайте в разделе «Приложение».');
+    },
     async lv(c, id) {
       const p = await project(c.user, id), r = await D.startBuild(env, await c.me(), { project: p.id, live: true });
       await say(c, `<p><b>${e(p.name)}</b>: включаю iPhone на Mac. Обычно это 5–12 минут.</p><p>Напишу, когда можно будет нажимать. Показ длится до 15 минут.</p>`, [[app('Открыть', `/live/?id=${r.id}`)], [B('Отменить', `x:${r.id}`)]]);
@@ -257,7 +266,7 @@ export function makeBot(env, K, D, b) {
       if (cmd === 'desk' || cmd === 'signs') return A.w(c, cmd);
       if (cmd === 'stop') return show(c, 'off');
       if (cmd === 'stats' && String(c.user) === await D.admin(env)) { const s = await row1("SELECT (SELECT COUNT(*) FROM users) u, (SELECT COUNT(*) FROM tg WHERE chat IS NOT NULL) t, COUNT(*) b, COALESCE(SUM(status='success'),0) ok, COALESCE(SUM(status='failure'),0) bad FROM builds WHERE created>?", Date.now() - 7 * DAY); return say(c, `<h3>Сервис</h3><table compact><tr><td>Людей</td><td>${s.u}</td></tr><tr><td>С Telegram</td><td>${s.t}</td></tr><tr><td>Сборок за 7 дней</td><td>${s.b}</td></tr><tr><td>Удачных</td><td>${s.ok}</td></tr><tr><td>С ошибкой</td><td>${s.bad}</td></tr></table>`, [[app('Админка', '/admin/')]]); }
-      return show(c, { projects: 'ps', new: 'n', builds: 'bs', tools: 'tl', settings: 'se', help: 'he' }[cmd] || 'm');
+      return show(c, { projects: 'ps', new: 'n', builds: 'bs', tools: 'tl', settings: 'se', help: 'he', app: 'ap' }[cmd] || 'm');
     }
     const st = await getSt(c.user);
     if (f) {
@@ -324,7 +333,7 @@ export function makeBot(env, K, D, b) {
         const [k, ...a] = String(q.data || '').split(':'); let told = false; const ok = text => { if (told) return; told = true; return call(env, b, 'answerCallbackQuery', { callback_query_id: q.id, ...(text ? { text } : {}) }); };
         // Под файлом, фото и виджетом текст заменить нельзя, там отвечаем новым сообщением
         if (!q.message?.rich_message && !q.message?.text) c.mid = undefined;
-        if (k !== 'g') await ok({ lv: 'Включаю', r: 'Запускаю', rf: 'Запускаю', i: 'Готовлю файл', c: 'Готовлю снимки', a: 'Собираю задачу' }[k]);
+        if (k !== 'g') await ok({ apf: 'Готовлю файл', lv: 'Включаю', r: 'Запускаю', rf: 'Запускаю', i: 'Готовлю файл', c: 'Готовлю снимки', a: 'Собираю задачу' }[k]);
         const r = S[k] ? await show(c, k, ...a) : A[k] ? await A[k](c, ...a) : await show(c, 'm');
         await ok(typeof r === 'string' ? r : undefined); return;
       }
