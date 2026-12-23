@@ -27,7 +27,7 @@ struct Settings: View {
         }.navigationTitle("Настройки").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .cancellationAction) { if #available(iOS 26, *) { Button(role: .close) { dismiss() } } else { Button("Закрыть") { dismiss() } } } }
             .task { await store.loadSigns(); devices = (try? await API.get("/apps")) ?? [] }
             .confirmationDialog("Выйти из приложения?", isPresented: $out, titleVisibility: .visible) { Button("Выйти", role: .destructive) { Task { await store.signOut() } } } message: { Text(store.drafts.isEmpty ? "Приложения останутся на месте." : "Несохранённые правки кода останутся на этом iPhone.") } }
-            .preferredColorScheme([nil, .light, .dark][look])
+            .preferredColorScheme(scheme(look))
     }
     private func page(_ t: String, _ p: String) -> some View { NavigationLink { WebPanel(title: t, path: p) } label: { Text(t).foregroundStyle(.tone) } }
     private func drop(_ d: Device) { Task { do { let _: Done = try await API.post("/apps/delete", ["id": d.id]); withAnimation { devices.removeAll { $0.id == d.id } } } catch { store.fail(error) } } }

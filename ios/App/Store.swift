@@ -37,14 +37,29 @@ import BackgroundTasks
     func sign(_ p: Project) -> Sign? { signs.first { s in builds.contains { $0.id == s.id && $0.project == p.id } } ?? signs.first { $0.name == p.name } }
     /// Когда, скорее всего, закончится: по прошлым сборкам этого же проекта
     func eta(_ b: Build) -> Date {
-        let l = builds.filter { $0.project == b.project && $0.status == .success && $0.sim?.live != true && ($0.sim?.fast == true) == (b.sim?.fast == true) }.compactMap { x in x.finished.map { ($0 - x.created) / 1000 } }.filter { $0 > 20 && $0 < 3000 }.prefix(5).sorted()
-        let d = l.isEmpty ? (b.sim?.fast == true ? 200 : 420) : l[l.count / 2], e = b.begun.addingTimeInterval(d); return e.timeIntervalSinceNow > 15 ? e : Date(timeIntervalSinceNow: 60)
+        let fast = b.sim?.fast == true; var l: [Double] = []
+        for x in builds where x.project == b.project && x.status == .success && x.sim?.live != true && (x.sim?.fast == true) == fast { if let f = x.finished { let t = (f - x.created) / 1000; if t > 20, t < 3000 { l.append(t) } } }
+        let few = l.prefix(5).sorted(), usual: Double = few.isEmpty ? (fast ? 200 : 420) : few[few.count / 2], e = b.begun.addingTimeInterval(usual)
+        return e.timeIntervalSinceNow > 15 ? e : Date(timeIntervalSinceNow: 60)
     }
     /// Виджеты живут отдельно и видят только то, что мы им оставили
     func share() {
-        var s = Snapshot(signedIn: signedIn); s.apps = projects.filter { !$0.archived }.prefix(12).map { p in let b = builds.first { $0.project == p.id }, r = ready(p); return .init(id: p.id, name: p.name, state: b?.phase, at: b.map { Date(ms: $0.finished ?? $0.created) }, build: b?.id, num: b?.num, ready: r != nil, until: sign(p).map { Date(ms: $0.until) }, start: b.flatMap { $0.status.active ? ($0.status == .running ? $0.begun : Date(ms: $0.created)) : nil }, eta: b.flatMap { $0.status == .running ? Date(timeIntervalSince1970: (eta($0).timeIntervalSince1970 / 30).rounded() * 30) : nil }) }
-        s.signs = signs.map { x in .init(id: x.id, name: x.name, project: projects.first { sign($0)?.id == x.id }?.id, until: Date(ms: x.until)) }
-        if let u = OwnSign.until, signedIn { s.signs.append(.init(id: "self", name: "Coder Verifure", project: nil, until: u)) }; s.save()
+        var s = Snapshot(signedIn: signedIn)
+        for p in projects.filter({ !$0.archived }).prefix(12) {
+            let b = builds.first { $0.project == p.id }
+            var x = Snapshot.App(id: p.id, name: p.name, ready: ready(p) != nil)
+            x.until = sign(p).map { Date(ms: $0.until) }
+            if let b {
+                x.state = b.phase; x.build = b.id; x.num = b.num; x.at = Date(ms: b.finished ?? b.created)
+                if b.status.active { x.start = b.status == .running ? b.begun : Date(ms: b.created) }
+                // Округляем, чтобы виджеты не перерисовывались из-за каждой секунды
+                if b.status == .running { let t: Double = (eta(b).timeIntervalSince1970 / 30).rounded() * 30; x.eta = Date(timeIntervalSince1970: t) }
+            }
+            s.apps.append(x)
+        }
+        for x in signs { let p = projects.first { sign($0)?.id == x.id }; s.signs.append(Snapshot.Sign(id: x.id, name: x.name, project: p?.id, until: Date(ms: x.until))) }
+        if let u = OwnSign.until, signedIn { s.signs.append(Snapshot.Sign(id: "self", name: "Coder Verifure", project: nil, until: u)) }
+        s.save()
     }
     private func loadIcons() async {
         for p in projects.prefix(40) { let f = Shared.icon(p.id), at = (try? FileManager.default.attributesOfItem(atPath: f.path)[.modificationDate]) as? Date; if let at, at.timeIntervalSinceNow > -86400 { continue }

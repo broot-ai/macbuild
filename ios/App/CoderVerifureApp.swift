@@ -7,7 +7,7 @@ import UserNotifications
     @Environment(\.scenePhase) private var phase; @AppStorage("look") private var look = 0
     var body: some Scene {
         WindowGroup {
-            Root().environment(store).tint(.tone).preferredColorScheme(store.dark ? .dark : [nil, .light, .dark][look]).onOpenURL { store.open($0) }
+            Root().environment(store).tint(.tone).preferredColorScheme(store.dark ? ColorScheme.dark : scheme(look)).onOpenURL { store.open($0) }
                 .task { await store.refresh(); if let u = OwnSign.until { Notify.sign(id: "self", name: "Coder Verifure", until: u) }
                     #if DEBUG
                     if let r = ProcessInfo.processInfo.environment["CV_OPEN"], let u = URL(string: r) { store.open(u) }
@@ -34,6 +34,8 @@ final class Hands: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
     func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async { if let s = r.notification.request.content.userInfo["url"] as? String, let u = URL(string: s) { await MainActor.run { Store.shared.open(u) } } }
 }
 
+/// 0: как в системе, 1: светлое, 2: тёмное
+func scheme(_ n: Int) -> ColorScheme? { n == 1 ? .light : n == 2 ? .dark : nil }
 struct Root: View {
     @Environment(Store.self) private var store
     @ViewBuilder private var wall: some View {

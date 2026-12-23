@@ -54,7 +54,9 @@ struct Projects: View {
     var body: some View {
         @Bindable var store = store
         let all = store.projects.filter { $0.archived == archive }, busy = Set(store.builds.filter { $0.status.active }.compactMap(\.project))
-        let now = all.filter { busy.contains($0.id) }, good = all.filter { !busy.contains($0.id) && store.ready($0) != nil && store.last($0)?.status != .failure }, rest = all.filter { p in !now.contains(p) && !good.contains(p) }
+        let now: [Project] = all.filter { busy.contains($0.id) }
+        let good: [Project] = all.filter { p in !busy.contains(p.id) && store.ready(p) != nil && store.last(p)?.status != .failure }
+        let rest: [Project] = all.filter { p in !now.contains(p) && !good.contains(p) }
         NavigationStack(path: $store.paths[0]) {
             List {
                 if !now.isEmpty { Section { ForEach(now) { AppRow(p: $0) } } header: { Head("Собираются") } }

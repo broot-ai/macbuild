@@ -31,7 +31,13 @@ struct Build: Decodable, Identifiable, Hashable {
     static func == (a: Build, b: Build) -> Bool { a.id == b.id && a.status == b.status && a.steps == b.steps && a.files == b.files && a.why == b.why }
     func hash(into h: inout Hasher) { h.combine(id) }
     var phase: Phase {
-        switch status { case .success: .ready; case .failure: .failed; case .cancelled, .unknown: .stopped; case .queued: .queued; case .running: sim?.live == true && steps?.contains { $0.name == "Живой iPhone" && $0.status == "in_progress" } == true ? .live : .running }
+        switch status {
+        case .success: return .ready
+        case .failure: return .failed
+        case .cancelled, .unknown: return .stopped
+        case .queued: return .queued
+        case .running: let on = steps?.contains { $0.name == "Живой iPhone" && $0.status == "in_progress" } ?? false; return sim?.live == true && on ? .live : .running
+        }
     }
     var begun: Date { started.flatMap { ISO8601DateFormatter().date(from: $0) } ?? Date(ms: created) }
 }
