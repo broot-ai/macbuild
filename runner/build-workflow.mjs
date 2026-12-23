@@ -6,7 +6,7 @@ const read = f => text(f).replace('#XCODEGEN', () => pad(text('xcodegen.sh'), 2)
 const pad = (s, n) => s.split('\n').map(l => (l ? ' '.repeat(n) + l : '')).join('\n');
 const put = f => `cat > "$T/${f}" <<'MB_EOF'\n${read(f)}\nMB_EOF`;
 const files = ['App.swift', 'icon.swift', 'plist.py'].map(put).join('\n');
-const head = `# vibemac:3 Файл создан сервисом VibeMac. Его можно удалить в любой момент.
+const head = `# vibemac:4 Файл создан сервисом VibeMac. Его можно удалить в любой момент.
 name: VibeMac
 run-name: VibeMac \${{ inputs.build_id }}
 on:
@@ -24,9 +24,11 @@ on:
       flow: { description: Сценарий проверки в JSON, required: false, type: string, default: "[]" }
 permissions:
   contents: read
+  id-token: write # живой iPhone доказывает сервису, что это ваш запуск
 `;
 // Режим «Только IPA» пропускает всё, что нужно лишь для снимков экрана
 const FULL = `!contains(env.MB_SIM, '"fast":true')`;
+const LIVE = `contains(env.MB_SIM, '"live":')`;
 const job = (id, v, extra = '') => `  ${id}:
     runs-on: macos-latest
     timeout-minutes: 60
@@ -62,11 +64,12 @@ ${pad(read('web.sh'), 10)}
 ${pad(files, 10)}
 ${pad(read('app.sh'), 10)}
       - name: Сохраняем IPA
+        if: \${{ !${LIVE} }}
         uses: actions/upload-artifact@v6
         with: { name: "vibemac-ipa${v.suffix || ''}", path: "\${{ runner.temp }}/mb/out/App.ipa", if-no-files-found: error, retention-days: 14, compression-level: 0 }
       - name: Готовим копию для снимков
         if: \${{ ${FULL} && env.MB_MODE == 'xcode' }}
-        continue-on-error: true
+        continue-on-error: \${{ !${LIVE} }}
         timeout-minutes: 25
         shell: bash
         run: |
@@ -78,8 +81,16 @@ ${pad(read('sim.sh'), 10)}
         shell: bash
         run: |
 ${pad(read('boot.sh'), 10)}
+      - name: Живой iPhone
+        if: \${{ ${LIVE} }}
+        timeout-minutes: 25
+        shell: bash
+        env: { LIVE_BUILD: "\${{ inputs.build_id }}" }
+        run: |
+${pad(put('live.mjs').replace('"$T/', '"$RUNNER_TEMP/mb/'), 10)}
+${pad(read('live.sh'), 10)}
       - name: Запускаем на iPhone
-        if: \${{ ${FULL} }}
+        if: \${{ ${FULL} && !${LIVE} }}
         continue-on-error: true
         timeout-minutes: 15
         shell: bash
@@ -87,11 +98,11 @@ ${pad(read('boot.sh'), 10)}
 ${pad(put('Flow.swift').replace('"$T/', '"$RUNNER_TEMP/mb/'), 10)}
 ${pad(read('screens.sh'), 10)}
       - name: Сохраняем скриншоты
-        if: always()
+        if: \${{ always() && !${LIVE} }}
         uses: actions/upload-artifact@v6
         with: { name: "vibemac-screens${v.suffix || ''}", path: "\${{ runner.temp }}/mb/screens", if-no-files-found: ignore, retention-days: 14 }
       - name: Сохраняем превью
-        if: always()
+        if: \${{ always() && !${LIVE} }}
         uses: actions/upload-artifact@v6
         with: { name: "vibemac-preview${v.suffix || ''}", path: "\${{ runner.temp }}/mb/preview", if-no-files-found: ignore, retention-days: 14, compression-level: 0 }
 ${extra}`;

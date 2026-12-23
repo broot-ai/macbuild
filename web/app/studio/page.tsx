@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { Check, Code2, Download, FolderTree, History, Loader2, Play, Save, Settings2, Smartphone, Sparkles, ListChecks, Square, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Check, Code2, Download, FolderTree, Hand, History, Loader2, Play, Save, Settings2, Smartphone, Sparkles, ListChecks, Square, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { api, ApiError, ago, downloadIpa, loadShots, save, type Build, type BuildFull, type Code, type Issue, type Project, type Shots, type Sim, type Step } from '@/lib/api';
 import type { Change } from '@/lib/ai';
 import { minIos } from '@/lib/check';
@@ -18,6 +18,8 @@ const Editor = dynamic(() => import('@/components/editor'), { ssr: false, loadin
 type Draft = { text: string | null; was: string | null };
 type View = 'phone' | 'code' | 'issues' | 'ai' | 'versions';
 const key = (id: string) => `vm-draft-${id}`, NONE: Issue[] = [];
+// Законченный показ живого iPhone ничего не оставляет, поэтому в студии показываем обычную сборку
+const newest = (l: Build[], id: string) => l.find(y => y.project === id && (!y.sim?.live || y.status === 'queued' || y.status === 'running'));
 const since = (t: number) => { const s = Math.max(0, Math.floor((Date.now() - t) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 const Mid = ({ children }: { children: ReactNode }) => <div className="size-full grid place-content-center justify-items-center gap-3 text-center px-[12%] bg-bg3">{children}</div>;
@@ -26,6 +28,7 @@ function Screen({ b, shots, at, video, stale, run, ask, error }: { b?: BuildFull
   const [, tick] = useState(0), live = b?.status === 'queued' || b?.status === 'running';
   useEffect(() => { if (!live) return; const t = setInterval(() => tick(x => x + 1), 1000); return () => clearInterval(t); }, [live]);
   if (!b) return <Mid><Smartphone size={26} className="text-dim" /><p className="font-medium">Здесь появится ваше приложение</p><p className="text-dim text-sm">Mac соберёт проект и запустит его на iPhone</p><Btn kind="main" icon={Play} onClick={run}>Запустить</Btn></Mid>;
+  if (live && b.sim?.live) return <Mid><Hand size={26} className="text-lime" /><p className="font-medium">Живой iPhone</p><p className="text-dim text-[13px]">{b.status === 'queued' ? 'Ждём свободный Mac' : b.steps.find(x => x.status === 'in_progress')?.name ?? 'Готовим Mac'}</p><LinkBtn kind="main" href={`/live/?id=${b.id}`}>Открыть</LinkBtn></Mid>;
   if (live) return <div className="size-full bg-bg3 flex flex-col justify-end px-[11%] pb-[16%] gap-1 text-[13px]"><p className="text-3xl font-semibold tabular-nums tracking-tight">{since(b.started ? Date.parse(b.started) : b.created)}</p><p className="font-medium text-sm mb-3">{b.status === 'queued' ? 'Ждём свободный Mac' : b.files?.ipa ? 'IPA готов, делаем снимки' : 'Mac собирает проект'}</p>{b.status === 'queued' ? <p className="text-dim">{(b.attempt ?? 1) > 1 ? 'GitHub не нашёл Mac за 15 минут, мы сами встали в очередь ещё раз.' : 'Очередь зависит от GitHub, обычно 5–10 минут.'} Можно закрыть страницу.</p> : b.steps.filter(s => s.result !== 'skipped').map(s => <p key={s.name} className={cx('flex items-center gap-2 py-0.5', s.status === 'in_progress' ? 'text-ink' : s.result ? 'text-good' : 'text-dim')}>{s.status === 'in_progress' ? <Loader2 size={13} className="animate-spin text-lime shrink-0" /> : s.result === 'success' ? <Check size={13} className="shrink-0" /> : <span className="size-[13px] shrink-0" />}{s.name}</p>)}</div>;
   if (b.status === 'failure') return <Mid><TriangleAlert size={26} className="text-bad" /><p className="font-medium">{b.why?.title ?? 'Сборка не удалась'}</p><p className="text-dim text-[13px]">{b.why?.text}</p>{b.why?.code === 'NO_RUNNER' ? <Btn kind="main" icon={Play} onClick={run}>Запустить ещё раз</Btn> : <Btn kind="main" icon={Sparkles} onClick={ask}>Исправить с ИИ</Btn>}</Mid>;
   if (b.status === 'cancelled') return <Mid><p className="text-dim">Запуск остановлен</p><Btn kind="main" icon={Play} onClick={run}>Запустить</Btn></Mid>;
@@ -36,7 +39,7 @@ function Screen({ b, shots, at, video, stale, run, ask, error }: { b?: BuildFull
 }
 
 function Work({ p }: { p: Project }) {
-  const toast = useToast(), code = useLoad(() => api<Code>(`/code/files?project=${p.id}`), [p.id]);
+  const toast = useToast(), router = useRouter(), code = useLoad(() => api<Code>(`/code/files?project=${p.id}`), [p.id]);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({}), [open, setOpen] = useState(''), [cache, setCache] = useState<Record<string, string>>({}), [jump, setJump] = useState<{ line: number; n: number } | null>(null), [side, setSide] = useState<'files' | 'ai' | 'versions'>('files'), [view, setView] = useState<View>('phone'), [tree, setTree] = useState(false), [low, setLow] = useState(false);
   const [bid, setBid] = useState(''), [b, setB] = useState<BuildFull>(), [shots, setShots] = useState<Shots>(), [shotErr, setShotErr] = useState<unknown>(), [at, setAt] = useState(0), [stale, setStale] = useState(false), [busy, setBusy] = useState(''), [simOpen, setSimOpen] = useState(false), [sim, setSim] = useState<Sim>(p.sim ?? {}), [tick, setTick] = useState(0), [fixed, setFixed] = useState(false), [err, setErr] = useState<unknown>(), [clash, setClash] = useState(''), [inst, setInst] = useState(false), [flow, setFlow] = useState<Step[]>(p.flow ?? []), [flowEdit, setFlowEdit] = useState<Step[] | null>(null), going = useRef(false);
   const video = useUrl(shots?.video), files = useMemo(() => { const l = (code.data?.files ?? []).filter(f => drafts[f.path]?.text !== null); for (const [path, d] of Object.entries(drafts)) if (d.text !== null && !l.some(f => f.path === path)) l.push({ path, sha: '', size: d.text.length, text: true }); return l; }, [code.data, drafts]);
@@ -60,7 +63,7 @@ function Work({ p }: { p: Project }) {
   const [ios, setIos] = useState<string | null>(null);
   useEffect(() => { if (p.mode !== 'xcode' || !code.data) return; const f = code.data.files.find(x => /(^|\/)project\.yml$/.test(x.path)) ?? code.data.files.find(x => /\.pbxproj$/.test(x.path)); if (f?.text) load(f.path).then(t => setIos(minIos(t)), () => {}); }, [code.data]); // eslint-disable-line
 
-  useEffect(() => { api<Build[]>('/builds').then(l => { const x = l.find(y => y.project === p.id); if (x) setBid(x.id); }, () => {}); }, [p.id]);
+  useEffect(() => { api<Build[]>('/builds').then(l => { const x = newest(l, p.id); if (x) setBid(x.id); }, () => {}); }, [p.id]);
   useEffect(() => {
     if (!bid) return; let on = true, t: ReturnType<typeof setTimeout>;
     const pull = () => api<BuildFull>('/builds/' + bid).then(x => { if (!on) return; setB(x); if (x.status === 'queued' || x.status === 'running') t = setTimeout(pull, 6000); else if (x.status === 'failure') setLow(true); else if (x.status === 'success' && x.files?.screens) loadShots(bid).then(s => on && setShots(s), e => on && setShotErr(e)); else if (x.status === 'success') setShotErr(new Error(x.files?.ipa ? 'Собрали только IPA, без снимков. Он готов к установке.' : 'Снимки уже удалены: GitHub хранит их 14 дней.')); }, e => { if (on) { toast(e.message, true); if (e.status !== 401) t = setTimeout(pull, 15000); } });
@@ -71,7 +74,7 @@ function Work({ p }: { p: Project }) {
     const t = setInterval(async () => {
       if (document.visibilityState !== 'visible' || going.current) return;
       try {
-        const l = await api<Build[]>('/builds'), x = l.find(y => y.project === p.id); if (x && x.id !== bid) { setBid(x.id); setStale(false); if (x.agent) toast(`${x.agent} запускает проект`); }
+        const l = await api<Build[]>('/builds'), x = newest(l, p.id); if (x && x.id !== bid) { setBid(x.id); setStale(false); if (x.agent) toast(`${x.agent} запускает проект`); }
         if (!Object.keys(ref.current.drafts).length) { const h = await api<{ sha: string }>(`/code/head?project=${p.id}`); if (code.data && h.sha !== code.data.head) { code.reload(); setTick(v => v + 1); setStale(true); } }
       } catch {}
     }, 20000); return () => clearInterval(t);
@@ -79,6 +82,7 @@ function Work({ p }: { p: Project }) {
   const store = async () => { const list = Object.entries(ref.current.drafts); if (!list.length) return; const r = await api<Code>('/code/save', { project: p.id, files: list.map(([path, d]) => ({ path, text: d.text, was: d.was })) }); setCache(x => ({ ...x, ...Object.fromEntries(list.flatMap(([path, d]) => { const f = r.files.find(y => y.path === path); return f && d.text !== null ? [[f.sha, d.text]] : []; })) })); code.setData(r); keep({}); setTick(x => x + 1); setStale(true); };
   const act = async (k: string, f: () => Promise<unknown>) => { setBusy(k); try { await f(); } catch (e) { if ((e as ApiError).status === 409 && /^Файл изменился/.test((e as Error).message)) { setClash((e as Error).message.split('. ')[0]); code.reload(); } else toast((e as Error).message, true); } setBusy(''); };
   const run = (s: Sim = sim, f: Step[] = flow) => { if (going.current) return; going.current = true; act('run', async () => { await store(); const r = await api<{ id: string; same?: boolean }>('/builds', { project: p.id, sim: s, flow: f }); if (r.same) toast('Этот проект уже запущен. Показываем текущий запуск.'); setB(undefined); setBid(r.id); setStale(false); setLow(false); setView('phone'); code.reload(); }).finally(() => { going.current = false; }); };
+  const touch = () => { if (going.current) return; going.current = true; act('live', async () => { await store(); const r = await api<{ id: string }>('/builds', { project: p.id, sim, live: true }); router.push(`/live/?id=${r.id}`); }).finally(() => { going.current = false; }); };
   const change = (path: string, text: string) => { const s = drafts[path]?.was ?? sha(path), base = s ? cache[s] : undefined, d = { ...ref.current.drafts }; if (text === base) delete d[path]; else d[path] = { text, was: s }; keep(d); };
   const apply = (cs: Change[]) => { const d = { ...ref.current.drafts }; for (const c of cs) { const was = d[c.path] ? d[c.path].was : sha(c.path); if (c.text === null && !was) delete d[c.path]; else d[c.path] = { text: c.text, was }; } keep(d); const f = cs.find(c => c.text !== null); if (f) { setOpen(f.path); setView('code'); } if (cs.some(c => c.path === open && c.text === null)) setOpen(f?.path ?? ''); toast('Вставлено. Нажмите «Запустить», чтобы проверить на iPhone.'); };
   useEffect(() => { if (open && !drafts[open] && sha(open) && cache[sha(open)!] === undefined) load(open).catch(setErr); }, [open, drafts, cache, sha, load]);
@@ -99,7 +103,7 @@ function Work({ p }: { p: Project }) {
   const frameTabs = frames.length > 1 && <div className="flex flex-wrap justify-center gap-1">{frames.map((f, i) => <button key={f} aria-label={f} aria-pressed={i === at} onClick={() => setAt(i)} className={cx('min-h-9 min-w-9 px-2 rounded-md text-[13px]', i === at ? 'bg-card2 text-ink' : 'text-dim hover:text-ink')}>{i === 0 && shots?.video ? 'Видео' : i + (shots?.video ? 0 : 1)}</button>)}</div>;
   const controls = <div className="grid gap-3 justify-items-center content-center w-full">{frameTabs}{b?.files?.ipa && <Btn kind="main" icon={Smartphone} onClick={() => setInst(true)}>Установить на iPhone</Btn>}
     {shots?.info && <p className="text-dim text-[13px] text-center">{shots.info.device}, iOS {shots.info.ios}{b?.agent ? `, запустил ${b.agent}` : ''}</p>}
-    <div className="flex flex-wrap justify-center gap-2"><Btn icon={Settings2} onClick={() => setSimOpen(true)}>iPhone</Btn><Btn icon={ListChecks} onClick={() => setFlowEdit(flow)}>Сценарий{flow.length ? ` (${flow.length})` : ''}</Btn>{b?.files?.ipa && <Btn icon={Download} busy={busy === 'ipa'} onClick={() => act('ipa', () => downloadIpa(b.id, b.name))}>IPA</Btn>}{shots && !!shots.images.length && <LinkBtn href={`/screenshots/?build=${b!.id}`}>App Store</LinkBtn>}</div>
+    <div className="flex flex-wrap justify-center gap-2">{!live && <Btn icon={Hand} busy={busy === 'live'} onClick={touch}>Живой iPhone</Btn>}<Btn icon={Settings2} onClick={() => setSimOpen(true)}>iPhone</Btn><Btn icon={ListChecks} onClick={() => setFlowEdit(flow)}>Сценарий{flow.length ? ` (${flow.length})` : ''}</Btn>{b?.files?.ipa && <Btn icon={Download} busy={busy === 'ipa'} onClick={() => act('ipa', () => downloadIpa(b.id, b.name))}>IPA</Btn>}{shots && !!shots.images.length && <LinkBtn href={`/screenshots/?build=${b!.id}`}>App Store</LinkBtn>}</div>
     {ios && <p className={cx('text-[13px] text-center', +ios >= 26 ? 'text-warn' : 'text-dim')}>Приложению нужна iOS {ios} или новее</p>}
     {shots?.info?.crashed && <div role="alert" className="card alarm p-3 w-full"><p className="text-bad font-medium">Приложение само закрылось после запуска</p>{shots.crash && <div className="flex flex-wrap gap-2 mt-2"><Btn onClick={() => save(shots.crash!, 'crash.ips')}>Скачать отчёт</Btn><LinkBtn href="/toolkit/?tool=crash">Разобрать причину</LinkBtn></div>}</div>}
     {shots?.info?.flowFailed && <p className="text-warn text-center">Сценарий не удалось выполнить. Снимки сделаны сразу после запуска.</p>}
