@@ -24,7 +24,7 @@ struct Builds: View {
     }
     private func row(_ b: Build) -> some View { NavigationLink(value: Route.build(b.id)) { BuildRow(b: b).padding(.vertical, 4) } }
 }
-struct Head: View { let t: String; init(_ t: String) { self.t = t }; var body: some View { Text(t).font(.headline).foregroundStyle(.secondary).textCase(nil) } }
+struct Head: View { let t: String; init(_ t: String) { self.t = t }; var body: some View { Text(t).font(.headline).foregroundStyle(Color(.secondaryLabel)).textCase(nil) } }
 struct History: View {
     let project: String; @Environment(Store.self) private var store
     var body: some View { List { ForEach(store.builds.filter { $0.project == project }) { b in NavigationLink(value: Route.build(b.id)) { BuildRow(b: b, icon: false).padding(.vertical, 2) } } }.navigationTitle("Предыдущие сборки").navigationBarTitleDisplayMode(.inline) }

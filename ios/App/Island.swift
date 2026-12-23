@@ -62,17 +62,18 @@ import ActivityKit
 final class Waiter: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     static let shared = Waiter(); static let id = "app.verifure.coder.wait"
     @MainActor var done: (() -> Void)?
-    private lazy var net: URLSession = { let c = URLSessionConfiguration.background(withIdentifier: Self.id); c.sessionSendsLaunchEvents = true; c.isDiscretionary = false; c.timeoutIntervalForResource = 3600; c.httpCookieStorage = nil; return URLSession(configuration: c, delegate: self, delegateQueue: nil) }()
+    // Создание такого сеанса ждёт системную службу, поэтому делаем это не на главном потоке
+    private static let net: URLSession = { let c = URLSessionConfiguration.background(withIdentifier: Waiter.id); c.sessionSendsLaunchEvents = true; c.isDiscretionary = false; c.timeoutIntervalForResource = 3600; c.httpCookieStorage = nil; return URLSession(configuration: c, delegate: Waiter.shared, delegateQueue: nil) }()
     @MainActor private var works: [Task<Void, Never>] = []
-    func wake() { _ = net }
+    func wake() { DispatchQueue.global(qos: .utility).async { _ = Self.net } }
     @MainActor func arm(_ b: Build) {
         guard b.status.active, API.token != nil else { return }; let was = b.status == .running && b.files?["ipa"] != nil ? "ipa" : b.status.rawValue, id = b.id
-        net.getAllTasks { [net] l in
+        DispatchQueue.global(qos: .utility).async { let net = Self.net; net.getAllTasks { l in
             if l.contains(where: { $0.taskDescription == "\(id) \(was)" && $0.state == .running }) { return }; l.filter { $0.taskDescription?.hasPrefix(id) == true }.forEach { $0.cancel() }
             let t = net.downloadTask(with: API.request("/api/builds/\(id)/wait?was=\(was)")); t.taskDescription = "\(id) \(was)"; t.resume()
-        }
+        } }
     }
-    @MainActor func disarm() { net.getAllTasks { $0.forEach { $0.cancel() } } }
+    @MainActor func disarm() { DispatchQueue.global(qos: .utility).async { Self.net.getAllTasks { $0.forEach { $0.cancel() } } } }
     func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo u: URL) {
         guard (t.response as? HTTPURLResponse)?.statusCode == 200, let id = t.taskDescription?.split(separator: " ").first.map(String.init) else { return }
         Task { @MainActor in self.works.append(Task { await Store.shared.woke(id) }) }

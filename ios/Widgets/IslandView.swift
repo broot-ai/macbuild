@@ -46,11 +46,14 @@ struct IslandWidget: Widget {
             }.padding(16).activityBackgroundTint(nil).widgetURL(c.attributes.link)
         } dynamicIsland: { c in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { AppIcon(id: c.attributes.project, name: c.attributes.name, size: 44).padding(.leading, 4).padding(.top, 2) }
-                DynamicIslandExpandedRegion(.trailing) { Group { if c.state.phase.busy { Clock(s: c.state).font(.title3.weight(.medium)) } else { Image(systemName: "\(c.state.phase.icon).circle.fill").font(.title).foregroundStyle(c.state.phase.color) } }.frame(width: 74, height: 44, alignment: .trailing).padding(.trailing, 4) }
-                DynamicIslandExpandedRegion(.center) { VStack(alignment: .leading, spacing: 1) { Text(c.attributes.name).font(.headline); Text(c.state.step).font(.subheadline).foregroundStyle(.secondary) }.lineLimit(1).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading) }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 12) {
+                        HStack(spacing: 12) {
+                            AppIcon(id: c.attributes.project, name: c.attributes.name, size: 46)
+                            VStack(alignment: .leading, spacing: 1) { Text(c.attributes.name).font(.headline); Text(c.state.step).font(.subheadline).foregroundStyle(.secondary) }.lineLimit(1)
+                            Spacer(minLength: 8)
+                            if c.state.phase.busy { Clock(s: c.state).font(.title2.weight(.medium)).foregroundStyle(c.state.phase.color).frame(width: 84, alignment: .trailing) } else { Image(systemName: "\(c.state.phase.icon).circle.fill").font(.title).foregroundStyle(c.state.phase.color) }
+                        }
                         if c.state.phase.busy, c.state.phase != .live { Bar(s: c.state) }
                         switch c.state.phase {
                         case .queued, .running: Button(intent: StopIntent(c.attributes.build)) { Text("Остановить").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity) }.buttonBorderShape(.capsule).tint(.gray)

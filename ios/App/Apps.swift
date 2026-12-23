@@ -139,10 +139,9 @@ struct AppPage: View {
             AppIcon(id: id, name: p.name, size: 132, stamp: store.icons).id(store.icons).shadow(color: .black.opacity(0.25), radius: 18, y: 8)
             Text(p.name).font(.title.bold()).multilineTextAlignment(.center)
             HStack(spacing: 10) {
-                if let on { wide(on.sim?.live == true ? "Открыть iPhone" : "Смотреть сборку") { store.path.append(on.sim?.live == true ? .live(on.id) : .build(on.id)) } }
-                else {
+                Group {
                     if let r { if let part = Loads.shared.parts[r.id] { wide("Загрузка \(Int(part * 100)) %") { Loads.shared.stop(r.id) } } else { wide("Установить") { Task { await store.install(r) } } } }
-                    wide(r == nil ? "Собрать" : "Собрать снова") { go(p) }
+                    if let on { wide(on.sim?.live == true ? "Открыть iPhone" : "Смотреть сборку") { store.path.append(on.sim?.live == true ? .live(on.id) : .build(on.id)) } } else { wide(r == nil ? "Собрать" : "Собрать снова") { go(p) } }
                 }
             }.disabled(busy)
         }.foregroundStyle(.white).padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 26).frame(maxWidth: .infinity)
@@ -153,7 +152,8 @@ struct AppPage: View {
     private func strip(_ p: Project, _ b: Build?, _ s: Sign?) -> some View {
         HStack(spacing: 0) {
             cell("Сборка", b?.num.map(String.init) ?? "–", b.map { $0.status.name } ?? "Ещё не было"); Divider().frame(height: 44)
-            cell("Размер", full?.files?["ipa"].map { String(format: "%.1f", $0 / 1_048_576).replacingOccurrences(of: ".", with: ",") } ?? "–", "МБ"); Divider().frame(height: 44)
+let size = full?.files?["ipa"].map { Int($0).bytes.components(separatedBy: .whitespaces.union(.init(charactersIn: "\u{a0}\u{202f}"))) } ?? []
+            cell("Размер", size.first ?? "–", size.count > 1 ? size[1] : "ещё неизвестен"); Divider().frame(height: 44)
             let u = s.map { Date(ms: $0.until) } ?? b.flatMap { $0.status == .success ? Date(ms: $0.created + 14 * 864e5) : nil }, x = u?.left.split(separator: " ").map(String.init) ?? []
             cell(s == nil ? "Хранится" : "Истекает", x.count > 1 ? x[0] : "–", x.last ?? "Нет файла")
         }.padding(.vertical, 14).background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -170,8 +170,8 @@ struct AppPage: View {
     private func mark(_ b: String, _ v: Bool) { Task { do { let _: Done = try await API.post("/signs", ["id": b, "drop": !v]); if v { await Notify.ask() } else { Notify.drop(b) }; await store.loadSigns() } catch { store.fail(error) } } }
     private func load(_ p: Project) async {
         if let i = UIImage(contentsOfFile: Shared.icon(id).path), let c = i.average { withAnimation { hue = Color(c) } }
-        if let r = store.ready(p) { full = try? await API.get("/builds/\(r.id)"); if shots.isEmpty, r.sim?.fast != true, let d = try? await API.data("/builds/\(r.id)/preview"), let z = try? Zip.read(d) { withAnimation { shots = Shots.images(z) } } }
-        let l: [Version]? = try? await API.get("/code/versions?project=\(id)"); news = l?.first
+        if let r = store.ready(p) { if let f: Build = try? await API.get("/builds/\(r.id)") { full = f }; if shots.isEmpty, r.sim?.fast != true, let d = try? await API.data("/builds/\(r.id)/preview"), let z = try? Zip.read(d) { withAnimation { shots = Shots.images(z) } } }
+        let l: [Version]? = try? await API.get("/code/versions?project=\(id)"); if let l { news = l.first { !$0.message.hasPrefix("Coder Verifure:") && !$0.message.hasPrefix("VibeMac") } }
     }
 }
 extension Color { func mix_(_ k: Double) -> Color { var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a); let top = max(r, g, b, 0.01), s = min(1, 0.62 / top) * (1 - k); return Color(red: r * s, green: g * s, blue: b * s) } }

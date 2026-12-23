@@ -8,6 +8,7 @@ sed 's/"build": {[^}]*},//' wrangler.jsonc > .wr-test.jsonc
 npx wrangler dev -c .wr-test.jsonc --port 8787 --test-scheduled --var GH_API:http://localhost:8899 --var GH_WEB:http://localhost:8899 --var TG_API:http://localhost:8899 --var OIDC:http://localhost:8898 > "$OUT/wrangler.log" 2>&1 &
 for i in $(seq 60); do curl -s localhost:8787/api/me && break; sleep 1; done; echo
 node test/app.mjs | tee "$OUT/api.txt"; [ -f /tmp/app.json ] || { echo 'нет ключа'; exit 1; }; J() { node -p "JSON.parse(require('fs').readFileSync('/tmp/app.json'))['$1']"; }
+xcrun simctl ui booted appearance light
 export SIMCTL_CHILD_CV_SITE=http://localhost:8787; TOKEN=$(J token); P=$(J project); G=$(J good); E_=$(J bad)
 APP=app.verifure.coder; n=0
 shot() { n=$((n + 1)); SIMCTL_CHILD_CV_TOKEN="$TOKEN" SIMCTL_CHILD_CV_OPEN="${2:-}" SIMCTL_CHILD_CV_TAB="${3:-}" SIMCTL_CHILD_CV_PUSH="${4:-}" xcrun simctl launch --terminate-running-process booted $APP ${6:-} > /dev/null; sleep "${5:-7}"; xcrun simctl io booted screenshot "$OUT/$(printf %02d $n)-$1.png" 2>/dev/null; xcrun simctl spawn booted launchctl list | grep "$APP" > /dev/null || { echo "УПАЛО: $1"; }; }

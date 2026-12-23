@@ -49,8 +49,12 @@ struct BuildsView: View {
     private func list(_ l: [Snapshot.App], all: [Snapshot.App]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack { Text("Приложения").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary); Spacer(); if let n = all.first(where: { $0.state?.busy == true }), let s = n.start { Text(s, style: .timer).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(.blue).multilineTextAlignment(.trailing).frame(width: 70, alignment: .trailing) } }.padding(.bottom, 6)
-            ForEach(l) { a in Link(destination: a.link) { HStack(spacing: 11) { AppIcon(id: a.id, name: a.name, size: 38); VStack(alignment: .leading, spacing: 1) { Text(a.name).font(.subheadline.weight(.semibold)).lineLimit(1); Text(a.line(m.date)).font(.caption).foregroundStyle(a.state == .failed ? .red : .secondary).lineLimit(1) }; Spacer(minLength: 4); State_(a: a, size: 30) } }.frame(maxHeight: .infinity); if a.id != l.last?.id { Divider().padding(.leading, 49) } }
-            if family == .systemLarge, l.count < 5 { Spacer(minLength: 0).layoutPriority(1) }
+            let big = family == .systemLarge
+            ForEach(l) { a in
+                Link(destination: a.link) { HStack(spacing: 11) { AppIcon(id: a.id, name: a.name, size: big ? 42 : 38); VStack(alignment: .leading, spacing: 1) { Text(a.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary).lineLimit(1); Text(a.line(m.date)).font(.caption).foregroundStyle(a.state == .failed ? Color.red : Color.secondary).lineLimit(1) }; Spacer(minLength: 4); State_(a: a, size: 30) } }.frame(height: big ? 58 : nil).frame(maxHeight: big ? 58 : .infinity)
+                if a.id != l.last?.id { Divider().padding(.leading, big ? 53 : 49) }
+            }
+            if big { Spacer(minLength: 0) }
         }
     }
 }
