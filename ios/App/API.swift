@@ -5,18 +5,18 @@ struct Oops: LocalizedError { let text: String; let code: Int; var errorDescript
 
 /// Ключ устройства лежит в связке ключей и не уходит в резервную копию
 enum Vault {
-    private static let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "coder-verifure", kSecAttrAccount as String: "token"]
-    static func read() -> String? {
+    private static func base(_ k: String) -> [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "coder-verifure", kSecAttrAccount as String: k] }
+    static func read(_ k: String = "token") -> String? {
         #if DEBUG
-        if let t = ProcessInfo.processInfo.environment["CV_TOKEN"], !t.isEmpty { return t }
+        if k == "token", let t = ProcessInfo.processInfo.environment["CV_TOKEN"], !t.isEmpty { return t }
         #endif
-        var q = base; q[kSecReturnData as String] = true; var r: AnyObject?
+        var q = base(k); q[kSecReturnData as String] = true; var r: AnyObject?
         guard SecItemCopyMatching(q as CFDictionary, &r) == errSecSuccess, let d = r as? Data else { return nil }
         return String(data: d, encoding: .utf8)
     }
-    @discardableResult static func write(_ t: String?) -> Bool {
-        SecItemDelete(base as CFDictionary); guard let t else { return true }
-        var q = base; q[kSecValueData as String] = Data(t.utf8); q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+    @discardableResult static func write(_ t: String?, _ k: String = "token") -> Bool {
+        SecItemDelete(base(k) as CFDictionary); guard let t else { return true }
+        var q = base(k); q[kSecValueData as String] = Data(t.utf8); q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
 }

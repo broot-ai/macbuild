@@ -72,7 +72,11 @@ struct Login: View {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: -20) { Text("CODER"); Text("VERIFURE") }.font(.show(104)).lineLimit(1).minimumScaleFactor(0.5).accessibilityElement(children: .ignore).accessibilityLabel("Coder Verifure").accessibilityAddTraits(.isHeader)
                 Text("Соберите приложение для iPhone прямо с iPhone. Mac не нужен.").font(.title3).foregroundStyle(.white.opacity(0.85))
-                Button { busy = true; Task { await store.signIn(window); busy = false } } label: { HStack { if busy { ProgressView().tint(.onGold) }; Text("Войти через GitHub").fontWeight(.semibold) }.frame(maxWidth: .infinity).padding(.vertical, 5) }.mainButton().disabled(busy)
+                Button { busy = true; Task { await store.signIn(); busy = false } } label: { Text(store.waiting ? "Открыть браузер ещё раз" : "Войти через GitHub").fontWeight(.semibold).frame(maxWidth: .infinity).padding(.vertical, 5) }.mainButton().disabled(busy)
+                if store.waiting {
+                    HStack(spacing: 10) { ProgressView().tint(.gold); Text("Ждём вход в браузере. Нажмите там «Войти в приложение».").font(.subheadline) }
+                    Button("Не получается? Войти прямо здесь") { Task { await store.signInHere(window) } }.font(.subheadline).frame(maxWidth: .infinity)
+                }
                 Link("Задать вопрос в Telegram", destination: URL(string: "https://t.me/verifure")!).font(.subheadline).frame(maxWidth: .infinity).foregroundStyle(.secondary)
             }.padding(24)
         }.background(WindowReader(window: $window))

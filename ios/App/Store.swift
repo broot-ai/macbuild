@@ -15,6 +15,8 @@ import BackgroundTasks
     var note: String?
     var release: Release?
     var testNew = false
+    var waiting = false
+    @ObservationIgnored private var pending: String?
     var tab = 0
     var paths: [[Route]] = [[], [], [], []]
     var drafts: [String: [String: Edit]] = [:]
@@ -30,16 +32,30 @@ import BackgroundTasks
     init() { if let d = try? Data(contentsOf: Self.draftFile), let v = try? JSONDecoder().decode([String: [String: Edit]].self, from: d) { drafts = v } }
 
     // MARK: вход
-    func signIn(_ anchor: ASPresentationAnchor?) async {
-        let bytes = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }, verifier = bytes.url64, challenge = Data(SHA256.hash(data: Data(verifier.utf8))).url64, name = UIDevice.current.name
-        let link = URL(string: "/app/login?challenge=\(challenge)&name=\(API.query(name))", relativeTo: API.site)!.absoluteURL
+    /// Обычный путь: вход в браузере, который выбран на iPhone. Там человек уже вошёл в GitHub
+    func signIn() async {
+        let link = ask()
+        if await UIApplication.shared.open(link) { waiting = true } else { fail(Oops(text: "Браузер не открылся. Попробуйте войти внутри приложения.", code: 0)) }
+    }
+    /// Запасной путь: окно входа поверх приложения
+    func signInHere(_ anchor: ASPresentationAnchor?) async {
+        do { let back = try await WebLogin(anchor).run(ask()); await finish(back) }
+        catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {} catch { fail(error) }
+    }
+    private func ask() -> URL {
+        let verifier = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }.url64, challenge = Data(SHA256.hash(data: Data(verifier.utf8))).url64
+        // Пока открыт браузер, система может закрыть приложение, поэтому секрет входа ждёт в связке ключей
+        Vault.write(verifier, "login"); pending = verifier
+        return URL(string: "/app/login?challenge=\(challenge)&name=\(API.query(UIDevice.current.name))", relativeTo: API.site)!.absoluteURL
+    }
+    private func finish(_ back: URL) async {
+        guard !signedIn else { return }
         do {
-            let back = try await WebLogin(anchor).run(link)
-            guard let code = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value else { throw Oops(text: "Вход не завершился. Попробуйте ещё раз.", code: 0) }
+            guard let code = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value, let verifier = pending ?? Vault.read("login") else { throw Oops(text: "Вход не завершился. Нажмите «Войти» ещё раз.", code: 0) }
             struct T: Decodable { let token: String }
-            let t: T = try await API.post("/app/token", ["code": code, "verifier": verifier, "name": name])
-            Vault.write(t.token); API.token = t.token; signedIn = true; await refresh(); Buzz.good()
-        } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {} catch { fail(error) }
+            let t: T = try await API.post("/app/token", ["code": code, "verifier": verifier, "name": UIDevice.current.name])
+            Vault.write(nil, "login"); pending = nil; waiting = false; Vault.write(t.token); API.token = t.token; signedIn = true; await refresh(); Buzz.good()
+        } catch { waiting = false; fail(error) }
     }
     func signOut(tell: Bool = true) async {
         if tell { let _: Done? = try? await API.post("/logout") }
@@ -84,7 +100,7 @@ import BackgroundTasks
     }
     // MARK: ссылки coderverifure://
     func open(_ u: URL) {
-        guard u.scheme == "coderverifure" else { return }; let id = u.lastPathComponent
+        guard u.scheme == "coderverifure" else { return }; if u.host() == "auth" { Task { await finish(u) }; return }; guard signedIn else { return }; let id = u.lastPathComponent
         switch u.host() { case "project": tab = 0; path = [.project(id)]; case "build": tab = 0; path = [.build(id)]; case "live": tab = 0; path = [.live(id)]; default: break }
     }
 }

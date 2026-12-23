@@ -22,7 +22,10 @@ export async function appLogin(env, K, me, url, req, { seal, drop }) {
     await keepAccess(env, K, me);
     const code = K.rand(24), now = Date.now();
     await env.DB.batch([env.DB.prepare('DELETE FROM appcode WHERE exp<?').bind(now), env.DB.prepare('INSERT INTO appcode (id,user_id,challenge,exp) VALUES (?,?,?,?)').bind(await sha(code), me.id, ask.challenge, now + 12e4)]);
-    return new Response(null, { status: 303, headers: { location: `${SCHEME}://auth?code=${code}`, 'cache-control': 'no-store', 'set-cookie': drop('toapp') } });
+    // Не каждый браузер сам переходит в приложение, поэтому на странице остаётся кнопка
+    const back = `${SCHEME}://auth?code=${code}`;
+    return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="0;url=${back}"><title>Возвращаемся в приложение</title><link rel="icon" href="/logo-32.png"><link rel="stylesheet" href="/plain.css"><main class="wrap narrow stack" style="align-content:center"><img src="/logo-96.png" alt="" width="64" height="64" style="border-radius:16px"><h1>Почти готово</h1><p>Если браузер спросит, открыть ли Coder Verifure, согласитесь.</p><a class="btn main" href="${back}">Открыть приложение</a><p>Кнопка работает 2 минуты.</p></main></html>`,
+      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'set-cookie': drop('toapp') } });
   }
   return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Вход в приложение</title><link rel="icon" href="/logo-32.png"><link rel="stylesheet" href="/plain.css"><main class="wrap narrow stack" style="align-content:center"><img src="/logo-96.png" alt="" width="64" height="64" style="border-radius:16px"><h1>Войти в приложение?</h1>
 <p>Аккаунт GitHub: <b>${esc(me.login)}</b><br>Устройство: <b>${esc(ask.name)}</b></p><p>Приложение сможет собирать проекты и менять код. Отключить его можно в настройках сайта.</p>

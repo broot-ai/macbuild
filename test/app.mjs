@@ -12,7 +12,7 @@ r = await follow('/login'); ok('после GitHub вернулись к прил
 const html = await (await web(ask)).text(); ok('имя устройства безопасно', !html.includes('<b>Ани') && html.includes('Ани'));
 const form = o => web('/app/login', { method: 'POST', headers: { origin: B, 'content-type': 'application/x-www-form-urlencoded', ...o }, body: new URLSearchParams({ challenge, name: 'iPhone' }) });
 ok('чужой сайт не выдаст ключ', (await form({ origin: 'https://evil.x' })).status === 403); ok('кривой запрос', (await web('/app/login?challenge=1')).status === 400);
-const code = async () => new URL((await form()).headers.get('location')).searchParams.get('code'), tok = (c, v = verifier) => fetch(B + '/api/app/token', { method: 'POST', body: JSON.stringify({ code: c, verifier: v, name: 'iPhone' }) });
+const code = async () => /href="coderverifure:\/\/auth\?code=([0-9a-f]+)"/.exec(await (await form()).text())[1], tok = (c, v = verifier) => fetch(B + '/api/app/token', { method: 'POST', body: JSON.stringify({ code: c, verifier: v, name: 'iPhone' }) });
 const c1 = await code(); ok('без секрета приложения код бесполезен', (await tok(c1, 'x'.repeat(43))).status === 400 && (await tok(c1)).status === 400);
 const c2 = await code(), { token } = await (await tok(c2)).json(); ok('ключ получен', /^cva_[0-9a-f]{64}$/.test(token)); ok('код одноразовый', (await tok(c2)).status === 400);
 const A = async (u, o = {}) => fetch(B + '/api' + u, { ...o, headers: { authorization: `Bearer ${token}`, ...o.headers } }), J = async (u, b) => (await A(u, b ? { method: 'POST', body: JSON.stringify(b) } : {})).json();
