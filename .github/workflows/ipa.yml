@@ -1,0 +1,19 @@
+name: IPA
+on: { push: { branches: ["ipa-*"] } }
+permissions: { contents: read }
+jobs:
+  ipa:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-latest] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - run: |
+          set -eo pipefail
+          xcodebuild -version; brew list xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen
+          cd ios; xcodegen generate -q
+          xcodebuild -project CoderVerifure.xcodeproj -scheme CoderVerifure -configuration Release -destination generic/platform=iOS -derivedDataPath "$RUNNER_TEMP/dd" -quiet CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build
+          mkdir -p "$RUNNER_TEMP/o/Payload"; cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app" "$RUNNER_TEMP/o/Payload/"; cd "$RUNNER_TEMP/o"; zip -qry CoderVerifure.ipa Payload; ls -l
+      - uses: actions/upload-artifact@v4
+        with: { name: "ipa-${{ matrix.os }}", path: "${{ runner.temp }}/o/CoderVerifure.ipa", retention-days: 1 }
