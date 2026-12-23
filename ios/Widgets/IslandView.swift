@@ -47,22 +47,22 @@ struct IslandWidget: Widget {
         } dynamicIsland: { c in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 12) {
+                    VStack(spacing: 10) {
                         HStack(spacing: 12) {
-                            AppIcon(id: c.attributes.project, name: c.attributes.name, size: 46)
+                            AppIcon(id: c.attributes.project, name: c.attributes.name, size: 40)
                             VStack(alignment: .leading, spacing: 1) { Text(c.attributes.name).font(.headline); Text(c.state.step).font(.subheadline).foregroundStyle(.secondary) }.lineLimit(1)
                             Spacer(minLength: 8)
                             if c.state.phase.busy { Clock(s: c.state).font(.title2.weight(.medium)).foregroundStyle(c.state.phase.color).frame(width: 84, alignment: .trailing) } else { Image(systemName: "\(c.state.phase.icon).circle.fill").font(.title).foregroundStyle(c.state.phase.color) }
                         }
                         if c.state.phase.busy, c.state.phase != .live { Bar(s: c.state) }
                         switch c.state.phase {
-                        case .queued, .running: Button(intent: StopIntent(c.attributes.build)) { Text("Остановить").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity) }.buttonBorderShape(.capsule).tint(.gray)
+                        case .queued, .running: Button(intent: StopIntent(c.attributes.build)) { Text("Остановить").font(.subheadline.weight(.semibold)).foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 8).background(.white.opacity(0.2), in: .capsule) }.buttonStyle(.plain)
                         case .ready: wide("Установить", "coderverifure://install/\(c.attributes.build)", .blue)
                         case .live: wide("Открыть на весь экран", c.attributes.link.absoluteString, .blue)
                         case .failed: wide("Посмотреть причину", c.attributes.link.absoluteString, .red)
                         default: EmptyView()
                         }
-                    }.padding(.horizontal, 4).padding(.top, 4)
+                    }.padding(.horizontal, 4)
                 }
             } compactLeading: { AppIcon(id: c.attributes.project, name: c.attributes.name, size: 23) }
               compactTrailing: { if c.state.phase == .queued { Clock(s: c.state).font(.footnote.weight(.semibold)).foregroundStyle(.orange).frame(maxWidth: 42) } else { Ring(s: c.state).frame(width: 22, height: 22) } }

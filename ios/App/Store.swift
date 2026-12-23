@@ -20,6 +20,7 @@ import BackgroundTasks
     var settings = false
     var icons = 0
     var wall = false
+    @ObservationIgnored private var bare: Set<String> = []
     var waiting = false
     @ObservationIgnored private var pending: String?
     var tab = 0
@@ -62,8 +63,8 @@ import BackgroundTasks
         s.save()
     }
     private func loadIcons() async {
-        for p in projects.prefix(40) { let f = Shared.icon(p.id), at = (try? FileManager.default.attributesOfItem(atPath: f.path)[.modificationDate]) as? Date; if let at, at.timeIntervalSinceNow > -86400 { continue }
-            guard let d = try? await API.data("/projects/\(p.id)/icon"), let i = UIImage(data: d) else { continue }; let z = CGSize(width: 180, height: 180), fm = UIGraphicsImageRendererFormat(); fm.scale = 1
+        for p in projects.prefix(40) { let f = Shared.icon(p.id), at = (try? FileManager.default.attributesOfItem(atPath: f.path)[.modificationDate]) as? Date; if bare.contains(p.id) { continue }; if let at, at.timeIntervalSinceNow > -86400 { continue }
+            guard let d = try? await API.data("/projects/\(p.id)/icon"), let i = UIImage(data: d) else { bare.insert(p.id); continue }; let z = CGSize(width: 180, height: 180), fm = UIGraphicsImageRendererFormat(); fm.scale = 1
             if let o = UIGraphicsImageRenderer(size: z, format: fm).image(actions: { _ in i.draw(in: CGRect(origin: .zero, size: z)) }).pngData() { try? o.write(to: f); icons += 1 } }
     }
     func install(_ b: Build) async { if await Loads.shared.get(b) != nil { guide = b } }

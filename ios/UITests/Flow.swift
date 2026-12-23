@@ -3,7 +3,9 @@ import XCTest
 final class Flow: XCTestCase {
     private var env: [String: String] { ProcessInfo.processInfo.environment }
     override func setUp() { continueAfterFailure = false; addUIInterruptionMonitor(withDescription: "система") { a in for t in ["Allow", "Разрешить", "OK"] where a.buttons[t].exists { a.buttons[t].tap(); return true }; return false } }
-    private func start(_ more: [String: String]) -> XCUIApplication { let a = XCUIApplication(); a.launchEnvironment = ["CV_SITE": "http://localhost:8787", "CV_TOKEN": env["CV_TOKEN"] ?? ""].merging(more) { $1 }; a.launch(); return a }
+    private func start(_ more: [String: String]) -> XCUIApplication { let a = XCUIApplication(); a.launchEnvironment = ["CV_SITE": "http://localhost:8787", "CV_TOKEN": env["CV_TOKEN"] ?? ""].merging(more) { $1 }; a.launch()
+        // Систему могла разбудить фоновая загрузка: тогда копия запущена без тестового входа
+        for _ in 0..<2 where a.buttons["Войти через GitHub"].waitForExistence(timeout: 3) { a.terminate(); sleep(2); a.launch() }; return a }
     private func see(_ e: XCUIElement, _ s: TimeInterval = 20) { let ok = e.waitForExistence(timeout: s); if !ok { keep("нет-\(name.filter(\.isLetter))", XCUIScreen.main.screenshot()) }; XCTAssertTrue(ok, "нет: \(e)") }
 
     func test1Code() {
@@ -14,7 +16,6 @@ final class Flow: XCTestCase {
     func test2Settings() {
         let a = start(["CV_OPEN": "coderverifure://project/\(env["CV_PROJECT"]!)"]); let m = a.buttons["Ещё"]; see(m); m.tap(); a.buttons["Настройки"].tap()
         let f = a.textFields["Название"]; see(f); f.tap(); f.typeText("Ю"); a.buttons["Сохранить"].tap(); see(a.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Ю'")).firstMatch)
-        let g = a.buttons["Установить"].firstMatch; see(g); g.tap(); see(a.staticTexts["Поставить на iPhone"], 30); keep("установка", a.screenshot())
     }
     func test3Tabs() {
         let a = start([:]); see(a.tabBars.buttons["Инструменты"]); a.tabBars.buttons["Инструменты"].tap(); see(a.staticTexts["Тексты доступов"]); a.staticTexts["Тексты доступов"].tap(); see(a.webViews.firstMatch); a.navigationBars.buttons.element(boundBy: 0).tap()

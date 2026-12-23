@@ -17,7 +17,7 @@ TOKEN=$(J token)
 S() { curl -s "localhost:8899/_set?s=$1" > /dev/null; }; Q() { curl -s "localhost:8787/api/builds/$1" -H "Authorization: Bearer $TOKEN" > /dev/null; }
 xcrun simctl spawn booted defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
 S ok; for i in 1 2 3 4; do Q $G; sleep 1; done; S bad; for i in 1 2 3 4; do Q $E_; sleep 1; done
-shot проекты; S ok;  shot проект "coderverifure://project/$P" "" "" 9; shot сборка "coderverifure://build/$G" "" "" 24; S bad; shot ошибка "coderverifure://build/$E_" "" "" 24
+shot проекты; S ok; for i in 1 2 3 4 5; do Q $G; sleep 1; done; shot проект "coderverifure://project/$P" "" "" 9; shot установка "coderverifure://install/$G" "" "" 9; shot сборка "coderverifure://build/$G" "" "" 24; S bad; shot ошибка "coderverifure://build/$E_" "" "" 24
 shot код "" "" "code:$P"; shot редактор "" "" "edit:$P:$(J file)" 9; shot ии "" "" "ai:$P:$E_"; shot версии "" "" "versions:$P"
 S ok; shot сборки "" 1; shot инструменты "" 2; shot настройки "coderverifure://settings/x"; shot виджеты "" "" "wall"; shot поиск "" 3; shot страница "" 2 "web:/toolkit/?tool=project" 12; shot новый "" "" "new" 9
 # Живой iPhone с настоящими записанными кадрами
