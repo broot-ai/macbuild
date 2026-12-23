@@ -1,5 +1,5 @@
 // Приложение Coder Verifure для iPhone: вход, свой ключ устройства, раздача IPA.
-import { Oops, web } from './github.js';
+import { Oops, gh, ghJson, web } from './github.js';
 import { access, keepAccess } from './telegram.js';
 
 export const APP_SQL = [
@@ -56,4 +56,38 @@ export async function appFile(env, path, req) {
   if (!r.ok) throw new Oops(404, 'Приложение ещё собирается. Зайдите чуть позже.');
   const h = { 'cache-control': 'no-store', 'content-type': name.endsWith('json') ? 'application/json; charset=utf-8' : 'application/octet-stream', ...(r.headers.get('content-length') ? { 'content-length': r.headers.get('content-length') } : {}) };
   return new Response(r.body, { headers: name.endsWith('json') ? h : { ...h, 'content-disposition': "attachment; filename=\"CoderVerifure.ipa\"" } });
+}
+
+// Значок проекта: настоящий AppIcon из репозитория, а у сайтов та же картинка, что идёт на экран «Домой»
+const WEB_ICONS = ['icon-1024.png', 'icon-512.png', 'icon-512x512.png', 'android-chrome-512x512.png', 'logo512.png', 'pwa-512x512.png', 'apple-touch-icon.png', 'icon-192.png', 'logo192.png', 'icon.png', 'logo.png'];
+export function pickIcon(tree, root = '') {
+  const png = tree.filter(x => x.type === 'blob' && /\.png$/i.test(x.path) && x.size > 200 && x.size < 3e6 && !/(^|\/)(node_modules|Pods|\.build)\//.test(x.path)), near = x => root && root !== '.' && x.path.startsWith(root + '/') ? 1 : 0;
+  const own = png.filter(x => /AppIcon[^/]*\.appiconset\//i.test(x.path)).sort((a, b) => near(b) - near(a) || /dark|tint/i.test(a.path) - /dark|tint/i.test(b.path) || b.size - a.size)[0];
+  if (own) return own;
+  const at = x => WEB_ICONS.indexOf(x.path.split('/').pop().toLowerCase());
+  return png.filter(x => at(x) >= 0).sort((a, b) => near(b) - near(a) || at(a) - at(b) || a.path.length - b.path.length)[0] ?? null;
+}
+export async function appIcon(env, me, id) {
+  const p = await env.DB.prepare('SELECT repo, settings FROM projects WHERE id=? AND user_id=?').bind(id, me.id).first(); if (!p) throw new Oops(404, 'Проект не найден.');
+  const r = await gh(env, me.t, `/repos/${p.repo}/git/trees/HEAD?recursive=1`), t = r.ok ? await r.json() : null, x = t && pickIcon(t.tree, JSON.parse(p.settings || '{}').root);
+  if (!x) throw new Oops(404, 'У проекта нет значка.');
+  const b = await ghJson(env, me.t, `/repos/${p.repo}/git/blobs/${x.sha}`, 'Значок'), raw = Uint8Array.from(atob(b.content.replace(/\s/g, '')), c => c.charCodeAt(0));
+  if (raw[0] !== 0x89 || raw[1] !== 0x50) throw new Oops(404, 'У проекта нет значка.');
+  return new Response(raw, { headers: { 'content-type': 'image/png', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' } });
+}
+/**
+ * Приложение закрыто, а iPhone сам держит этот запрос. Отвечаем, как только сборка сменила состояние:
+ * система будит приложение, и оно обновляет Dynamic Island. Пробелы не дают соединению заснуть.
+ */
+export async function appWait(env, me, id, was, pause = 18000) {
+  const q = async () => { const r = await env.DB.prepare('SELECT b.status s, w.told t FROM builds b LEFT JOIN watch w ON w.build_id=b.id WHERE b.id=? AND b.user_id=?').bind(id, me.id).first(); return r && (r.s === 'running' && r.t ? 'ipa' : r.s); };
+  let now = await q(); if (!now) throw new Oops(404, 'Сборка не найдена.');
+  const { readable, writable } = new TransformStream(), w = writable.getWriter(), put = s => w.write(new TextEncoder().encode(s));
+  (async () => {
+    try {
+      for (let i = 0; i < 38 && now === was; i++) { await put(' '); await new Promise(r => setTimeout(r, pause)); now = await q() ?? 'gone'; }
+      await put(JSON.stringify({ state: now })); await w.close();
+    } catch (e) { w.abort(e).catch(() => {}); }
+  })();
+  return new Response(readable, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 }

@@ -5,7 +5,7 @@ const SH = t => createHash('sha1').update(t).digest('hex'), blobs = {}, trees = 
 const blob = t => { const h = SH('b' + t); blobs[h] = t; return h; }, treeOf = m => { const h = SH(JSON.stringify(m)); trees[h] = m; return h; };
 const commitOf = (tree, parents, message) => { const h = SH(tree + parents + message + Math.random()); commits[h] = { sha: h, tree, parents, message, at: new Date().toISOString() }; return h; };
 const swiftUI = readFileSync(new URL('../example/swift/App/MainApp.swift', import.meta.url), 'utf8');
-refs['broot-ai/dalia'] = commitOf(treeOf({ 'ios/Demo.xcodeproj/project.pbxproj': blob('// старый проект'), 'ios/Demo/DemoApp.swift': blob(swiftUI), 'ios/Demo/ContentView.swift': blob('import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        Foo()\n    }\n}\n'), 'README.md': blob('# Demo') }), [], 'Первая версия');
+refs['broot-ai/dalia'] = commitOf(treeOf({ 'ios/Demo.xcodeproj/project.pbxproj': blob('// старый проект'), 'ios/Demo/DemoApp.swift': blob(swiftUI), 'ios/Demo/ContentView.swift': blob('import SwiftUI\n\nstruct ContentView: View {\n    var body: some View {\n        Foo()\n    }\n}\n'), 'README.md': blob('# Demo'), 'ios/Demo/Assets.xcassets/AppIcon.appiconset/icon.png': blob(readFileSync(new URL('../web/public/logo-96.png', import.meta.url))) }), [], 'Первая версия');
 let zipKind = 'ipa.zip', ghNow = 'gr0', ghExp = 28800; const ghRefresh = [];
 let file = null, runs = [], polls = 0, scenario = 'ok', dispatchTries = 0, tries = 1; const tgFiles = {}, seen = [], tg = [], blobTries = [];
 execSync(`rm -rf /tmp/mk && mkdir -p /tmp/mk && cd /tmp/mk && head -c 300000 /dev/urandom > App.ipa && python3 -c "

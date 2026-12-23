@@ -13,11 +13,21 @@ final class Flow: XCTestCase {
     }
     func test2Settings() {
         let a = start(["CV_OPEN": "coderverifure://project/\(env["CV_PROJECT"]!)"]); let m = a.buttons["Ещё"]; see(m); m.tap(); a.buttons["Настройки"].tap()
-        let f = a.textFields["Название"]; see(f); f.tap(); f.typeText("Ю"); a.buttons["Сохранить"].tap(); see(a.navigationBars.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Ю'")).firstMatch)
+        let f = a.textFields["Название"]; see(f); f.tap(); f.typeText("Ю"); a.buttons["Сохранить"].tap(); see(a.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Ю'")).firstMatch)
+        let g = a.buttons["Установить"].firstMatch; see(g); g.tap(); see(a.staticTexts["Поставить на iPhone"], 30); keep("установка", a.screenshot())
     }
     func test3Tabs() {
         let a = start([:]); see(a.tabBars.buttons["Инструменты"]); a.tabBars.buttons["Инструменты"].tap(); see(a.staticTexts["Тексты доступов"]); a.staticTexts["Тексты доступов"].tap(); see(a.webViews.firstMatch); a.navigationBars.buttons.element(boundBy: 0).tap()
-        a.tabBars.buttons["Профиль"].tap(); see(a.staticTexts["broot-ai"]); a.tabBars.buttons["Сборки"].tap(); see(a.navigationBars["Сборки"])
+        a.tabBars.buttons["Сборки"].tap(); let n = a.buttons["Настройки"].firstMatch; see(n); n.tap(); see(a.staticTexts["broot-ai"]); a.swipeUp(); keep("настройки-низ", a.screenshot())
+    }
+    private func keep(_ n: String, _ s: XCUIScreenshot) { if let o = env["CV_OUT"] { try? s.pngRepresentation.write(to: URL(fileURLWithPath: "\(o)/ui-\(n).png")) } }
+    /// Идущая сборка живёт в Dynamic Island после выхода на экран «Домой», а виджет ставится из общего списка
+    func test5Island() {
+        let a = start([:]); see(a.staticTexts["Собираются"], 30); sleep(3); XCUIDevice.shared.press(.home); sleep(3); let s = XCUIApplication(bundleIdentifier: "com.apple.springboard"); keep("остров", s.screenshot())
+        s.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.03)).press(forDuration: 1.4); sleep(2); keep("остров-раскрыт", s.screenshot()); XCUIDevice.shared.press(.home); sleep(2)
+        s.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.72)).press(forDuration: 2.5); sleep(1); let e = s.buttons["Edit"]; guard e.waitForExistence(timeout: 5) else { keep("стол", s.screenshot()); return }; e.tap(); let w = s.buttons["Add Widget"]; guard w.waitForExistence(timeout: 5) else { return }; w.tap()
+        let f = s.searchFields.firstMatch; guard f.waitForExistence(timeout: 10) else { return }; f.tap(); f.typeText("Coder"); sleep(3); keep("виджет-поиск", s.screenshot()); let c = s.staticTexts["Coder Verifure"].firstMatch; guard c.waitForExistence(timeout: 8) else { return }; c.tap(); sleep(3); keep("виджет-выбор", s.screenshot())
+        let g = s.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch; if g.waitForExistence(timeout: 5) { g.tap(); sleep(2); XCUIDevice.shared.press(.home); sleep(5); keep("виджет-на-столе", s.screenshot()) }
     }
     func test4Live() {
         let a = start(["CV_OPEN": "coderverifure://live/\(env["CV_LIVE"]!)"]); let h = a.buttons["Домой"]; see(h); let on = NSPredicate(format: "isEnabled == true"); wait(for: [expectation(for: on, evaluatedWith: h)], timeout: 25)

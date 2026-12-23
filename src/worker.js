@@ -6,7 +6,7 @@ import { mcp } from './mcp.js';
 import { TG_SQL, MINE, tgState, setBot, linkUser, watch, forget, keepAccess, enter } from './telegram.js';
 import { hook, tick } from './bot.js';
 import { liveRoom, enterRoom } from './live.js';
-import { APP_SQL, appLogin, appToken, appFile, askUrl, bearer, device } from './app.js';
+import { APP_SQL, appLogin, appToken, appFile, appIcon, appWait, askUrl, bearer, device } from './app.js';
 import { taskText, plan, importZip } from './work.js';
 import { blocker } from '../web/lib/check.js';
 import { explain, splitLog } from '../web/lib/errors.js';
@@ -588,6 +588,7 @@ async function route(req, env) {
   if (p === '/api/aasa') return json(await aasa(url.searchParams.get('host')));
   if (p === '/api/detect') return json(await detect(env, me, url.searchParams.get('repo')));
   if (p === '/api/projects') return json(post ? await saveProject(env, me, body) : (await env.DB.prepare(PROJECTS + ' ORDER BY COALESCE(b.created, p.updated) DESC').bind(me.id).all()).results.map(showProject));
+  const icon = p.match(/^\/api\/projects\/([\w-]{1,40})\/icon$/); if (icon) return appIcon(env, me, icon[1]);
   if (p === '/api/projects/delete' && post) {
     await env.DB.batch([env.DB.prepare('DELETE FROM builds WHERE user_id=? AND project_id=?').bind(me.id, String(body.id)), env.DB.prepare('DELETE FROM projects WHERE user_id=? AND id=?').bind(me.id, String(body.id))]);
     return json({ ok: true });
@@ -640,10 +641,11 @@ async function route(req, env) {
   if (p === '/api/repos') return json(await repos(env, me));
   if (p === '/api/builds' && post) return json(await startBuild(env, me, body));
   if (p === '/api/builds') return json((await env.DB.prepare(`SELECT *, ${NUM} FROM builds b WHERE user_id=? ORDER BY created DESC LIMIT 50`).bind(me.id).all()).results.map(show));
-  let m = p.match(/^\/api\/builds\/([0-9a-f]{10})(?:\/(cancel|ipa|app\.ipa|screens|preview|link|log))?$/);
+  let m = p.match(/^\/api\/builds\/([0-9a-f]{10})(?:\/(cancel|ipa|app\.ipa|screens|preview|link|log|wait))?$/);
   if (m) {
     if (!m[2]) return json(await buildState(env, me, m[1]));
     if (m[2] === 'link') { if (!post) throw new Oops(405, 'Не найдено.'); return json(await installLink(env, me, m[1], url.origin)); }
+    if (m[2] === 'wait') return appWait(env, me, m[1], url.searchParams.get('was'), +env.WAIT_MS || undefined);
     if (m[2] === 'app.ipa') return openIpa(env, me, m[1], req.method === 'HEAD');
     if (m[2] === 'log') return json(await stepLogs(env, me, m[1]));
     if (m[2] !== 'cancel') return file(env, me, m[1], m[2]);
