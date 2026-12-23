@@ -11,7 +11,7 @@ while [ "$(date +%s)" -lt "$END" ]; do
   if [ "$(cat "$OUT/code")" = 0 ]; then
     [ -z "$READY" ] && { npm ci --no-audit --no-fund >/dev/null 2>&1; (cd web && npm ci --no-audit --no-fund >/dev/null 2>&1 && npx next build >/dev/null 2>&1); READY=1; }
     xcrun simctl bootstatus "$ID" -b >/dev/null; xcrun simctl install booted "$RUNNER_TEMP/dd2/Build/Products/Debug-iphonesimulator/CoderVerifure.app"
-    perl -e 'alarm 700; exec @ARGV' bash ios/screens.sh "$OUT" </dev/null > "$OUT/run.log" 2>&1; pkill -f wrangler; pkill -f workerd; pkill -f mock.mjs; pkill -f mac.mjs; (cd "$OUT" && for f in *.png; do sips -Z 1100 "$f" >/dev/null 2>&1; done)
+    perl -e 'alarm 1100; exec @ARGV' bash ios/screens.sh "$OUT" </dev/null > "$OUT/run.log" 2>&1; pkill -f wrangler; pkill -f workerd; pkill -f mock.mjs; pkill -f mac.mjs; (cd "$OUT" && for f in *.png; do sips -Z 1100 "$f" >/dev/null 2>&1; done)
   fi
   (cd "$OUT" && rm -rf .git && git init -qb ci-app && git add -A . && git -c user.name=vibemac -c user.email=vibemac@users.noreply.github.com commit -qm "Результат $NOW" && git push -qf "$URL" ci-app); echo "готово $NOW: $(cat "$OUT/code")"
 done

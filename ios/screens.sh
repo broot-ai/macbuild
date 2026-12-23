@@ -15,11 +15,15 @@ TOKEN=$(J token)
 S() { curl -s "localhost:8899/_set?s=$1" > /dev/null; }; Q() { curl -s "localhost:8787/api/builds/$1" -H "Authorization: Bearer $TOKEN" > /dev/null; }
 xcrun simctl spawn booted defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
 S ok; for i in 1 2 3 4; do Q $G; sleep 1; done; S bad; for i in 1 2 3 4; do Q $E_; sleep 1; done
-shot проекты; S ok;  shot проект "coderverifure://project/$P" "" "" 9; shot сборка "coderverifure://build/$G" "" "" 9; S bad; shot ошибка "coderverifure://build/$E_"
+shot проекты; S ok;  shot проект "coderverifure://project/$P" "" "" 9; shot сборка "coderverifure://build/$G" "" "" 24; S bad; shot ошибка "coderverifure://build/$E_" "" "" 24
 shot код "" "" "code:$P"; shot редактор "" "" "edit:$P:$(J file)" 9; shot ии "" "" "ai:$P:$E_"; shot версии "" "" "versions:$P"
 S ok; shot сборки "" 1; shot инструменты "" 2; shot профиль "" 3; shot страница "" 2 "web:/toolkit/?tool=project" 12; shot новый "" "" "new" 9
 # Живой iPhone с настоящими записанными кадрами
 if [ -f test/live-frames.bin ]; then node test/mac.mjs > /dev/null 2>&1 & sleep 1; S live; B=$(curl -s localhost:8787/api/builds -H "Authorization: Bearer $TOKEN" -d "{\"project\":\"$P\",\"live\":true}" | node -p 'JSON.parse(require("fs").readFileSync(0)).id'); curl -s "localhost:8787/api/builds/$B" -H "Authorization: Bearer $TOKEN" > /dev/null
-  R=$(curl -s localhost:8899/_seen | node -p 'JSON.parse(require("fs").readFileSync(0)).runs[0].id'); curl -s -G "localhost:8898/join" --data-urlencode "id=$B" --data-urlencode "bad={\"run_id\":\"$R\"}" > /dev/null; shot живой "coderverifure://live/$B" "" "" 10; curl -s localhost:8898/got > "$OUT/live.json"; fi
+  R=$(curl -s localhost:8899/_seen | node -p 'JSON.parse(require("fs").readFileSync(0)).runs[0].id'); curl -s -G "localhost:8898/join" --data-urlencode "id=$B" --data-urlencode "bad={\"run_id\":\"$R\"}" > /dev/null; shot живой "coderverifure://live/$B" "" "" 10; 
+  # Нажатия: приложение само правит код, запускает сборку и трогает экран
+  (cd ios && TEST_RUNNER_CV_TOKEN="$TOKEN" TEST_RUNNER_CV_PROJECT="$P" TEST_RUNNER_CV_LIVE="$B" xcodebuild test -project CoderVerifure.xcodeproj -scheme CoderVerifureUI -destination "id=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys;print([x["udid"] for l in json.load(sys.stdin)["devices"].values() for x in l][0])')" -derivedDataPath "$RUNNER_TEMP/dd3" -only-testing:CoderVerifureUI/Flow/test4Live CODE_SIGNING_ALLOWED=YES) > "$OUT/ui4.log" 2>&1
+  curl -s localhost:8898/got > "$OUT/live.json"; curl -s localhost:8787/api/builds/$B/cancel -X POST -H "Authorization: Bearer $TOKEN" -d '{}' > /dev/null; S ok; for i in 1 2 3 4 5 6; do Q $B; sleep 1; done; S hold
+  (cd ios && TEST_RUNNER_CV_TOKEN="$TOKEN" TEST_RUNNER_CV_PROJECT="$P" xcodebuild test -project CoderVerifure.xcodeproj -scheme CoderVerifureUI -destination "id=$(xcrun simctl list devices booted -j | python3 -c 'import json,sys;print([x["udid"] for l in json.load(sys.stdin)["devices"].values() for x in l][0])')" -derivedDataPath "$RUNNER_TEMP/dd3" -skip-testing:CoderVerifureUI/Flow/test4Live CODE_SIGNING_ALLOWED=YES) > "$OUT/ui.log" 2>&1; curl -s 'localhost:8899/_repo?r=dalia' > "$OUT/repo.json"; fi
 S ok; xcrun simctl ui booted content_size accessibility-extra-large; shot крупно-проект "coderverifure://project/$P"; shot крупно-профиль "" 3; xcrun simctl ui booted content_size large
 find ~/Library/Logs/DiagnosticReports -name 'CoderVerifure*' -newer "$OUT/api.txt" -exec cp {} "$OUT/" \; 2>/dev/null; ls "$OUT"
