@@ -33,7 +33,7 @@ import BackgroundTasks
     /// У каждой вкладки свой путь, как принято в iOS
     var path: [Route] { get { paths[tab] } set { paths[tab] = newValue } }
     /// Живой iPhone и страницы сайта всегда тёмные
-    var dark: Bool { switch path.last { case .live, .web: true; default: false } }
+    var dark: Bool { switch path.last { case .live: true; default: false } }
     func last(_ p: Project) -> Build? { builds.first { $0.project == p.id && $0.sim?.live != true } }
     /// Последний IPA, который GitHub ещё хранит
     func ready(_ p: Project) -> Build? { builds.first { $0.project == p.id && $0.status == .success && $0.sim?.live != true && $0.created > Date.now.timeIntervalSince1970 * 1000 - 14 * 864e5 } }
