@@ -1,0 +1,4 @@
+total 27112
+-rw-r--r--  1 runner  staff     55027 Dec 24 11:44 build.log
+-rw-r--r--  1 runner  staff  13813911 Dec 24 11:44 CoderVerifure.ipa
+-rw-r--r--  1 runner  staff      4608 Dec 24 11:44 kit.txt

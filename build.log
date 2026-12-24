@@ -1,0 +1,697 @@
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:13:10: warning: double-quoted include "patchlevel.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   13 | #include "patchlevel.h"
+      |          ^~~~~~~~~~~~~~
+      |          <Python/patchlevel.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:14:10: warning: double-quoted include "pyconfig.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   14 | #include "pyconfig.h"
+      |          ^~~~~~~~~~~~
+      |          <Python/pyconfig.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:14:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/pyconfig.h:2:10: warning: double-quoted include "pyconfig-arm64.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+    2 | #include "pyconfig-arm64.h"
+      |          ^~~~~~~~~~~~~~~~~~
+      |          <Python/pyconfig-arm64.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:15:10: warning: double-quoted include "pymacconfig.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   15 | #include "pymacconfig.h"
+      |          ^~~~~~~~~~~~~~~
+      |          <Python/pymacconfig.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:64:10: warning: double-quoted include "pyport.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   64 | #include "pyport.h"
+      |          ^~~~~~~~~~
+      |          <Python/pyport.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:64:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/pyport.h:358:10: warning: double-quoted include "exports.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  358 | #include "exports.h"
+      |          ^~~~~~~~~~~
+      |          <Python/exports.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:65:10: warning: double-quoted include "pymacro.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   65 | #include "pymacro.h"
+      |          ^~~~~~~~~~~
+      |          <Python/pymacro.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:66:10: warning: double-quoted include "pymath.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   66 | #include "pymath.h"
+      |          ^~~~~~~~~~
+      |          <Python/pymath.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:67:10: warning: double-quoted include "pymem.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   67 | #include "pymem.h"
+      |          ^~~~~~~~~
+      |          <Python/pymem.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:67:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/pymem.h:103:12: warning: double-quoted include "cpython/pymem.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  103 | #  include "cpython/pymem.h"
+      |            ^~~~~~~~~~~~~~~~~
+      |            <Python/cpython/pymem.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:68:10: warning: double-quoted include "pytypedefs.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   68 | #include "pytypedefs.h"
+      |          ^~~~~~~~~~~~~~
+      |          <Python/pytypedefs.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:69:10: warning: double-quoted include "pybuffer.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   69 | #include "pybuffer.h"
+      |          ^~~~~~~~~~~~
+      |          <Python/pybuffer.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:70:10: warning: double-quoted include "pystats.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   70 | #include "pystats.h"
+      |          ^~~~~~~~~~~
+      |          <Python/pystats.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:71:10: warning: double-quoted include "pyatomic.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   71 | #include "pyatomic.h"
+      |          ^~~~~~~~~~~~
+      |          <Python/pyatomic.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:71:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/pyatomic.h:9:12: warning: double-quoted include "cpython/pyatomic.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+    9 | #  include "cpython/pyatomic.h"
+      |            ^~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/pyatomic.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:71:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/pyatomic.h:9:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/cpython/pyatomic.h:532:12: warning: double-quoted include "pyatomic_gcc.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  532 | #  include "pyatomic_gcc.h"
+      |            ^~~~~~~~~~~~~~~~
+      |            <Python/cpython/pyatomic_gcc.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:72:10: warning: double-quoted include "lock.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   72 | #include "lock.h"
+      |          ^~~~~~~~
+      |          <Python/lock.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:72:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/lock.h:9:12: warning: double-quoted include "cpython/lock.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+    9 | #  include "cpython/lock.h"
+      |            ^~~~~~~~~~~~~~~~
+      |            <Python/cpython/lock.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:73:10: warning: double-quoted include "object.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   73 | #include "object.h"
+      |          ^~~~~~~~~~
+      |          <Python/object.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:73:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/object.h:1227:12: warning: double-quoted include "cpython/object.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+ 1227 | #  include "cpython/object.h"
+      |            ^~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/object.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:74:10: warning: double-quoted include "objimpl.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   74 | #include "objimpl.h"
+      |          ^~~~~~~~~~~
+      |          <Python/objimpl.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:74:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/objimpl.h:204:12: warning: double-quoted include "cpython/objimpl.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  204 | #  include "cpython/objimpl.h"
+      |            ^~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/objimpl.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:75:10: warning: double-quoted include "typeslots.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   75 | #include "typeslots.h"
+      |          ^~~~~~~~~~~~~
+      |          <Python/typeslots.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:76:10: warning: double-quoted include "pyhash.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   76 | #include "pyhash.h"
+      |          ^~~~~~~~~~
+      |          <Python/pyhash.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:76:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/pyhash.h:52:12: warning: double-quoted include "cpython/pyhash.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   52 | #  include "cpython/pyhash.h"
+      |            ^~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/pyhash.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:77:10: warning: double-quoted include "cpython/pydebug.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   77 | #include "cpython/pydebug.h"
+      |          ^~~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/pydebug.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:78:10: warning: double-quoted include "bytearrayobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   78 | #include "bytearrayobject.h"
+      |          ^~~~~~~~~~~~~~~~~~~
+      |          <Python/bytearrayobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:78:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/bytearrayobject.h:37:12: warning: double-quoted include "cpython/bytearrayobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   37 | #  include "cpython/bytearrayobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/bytearrayobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:79:10: warning: double-quoted include "bytesobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   79 | #include "bytesobject.h"
+      |          ^~~~~~~~~~~~~~~
+      |          <Python/bytesobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:79:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/bytesobject.h:59:12: warning: double-quoted include "cpython/bytesobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   59 | #  include "cpython/bytesobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/bytesobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:80:10: warning: double-quoted include "unicodeobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   80 | #include "unicodeobject.h"
+      |          ^~~~~~~~~~~~~~~~~
+      |          <Python/unicodeobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:80:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/unicodeobject.h:1014:12: warning: double-quoted include "cpython/unicodeobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+ 1014 | #  include "cpython/unicodeobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/unicodeobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:81:10: warning: double-quoted include "pyerrors.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   81 | #include "pyerrors.h"
+      |          ^~~~~~~~~~~~
+      |          <Python/pyerrors.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:81:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/pyerrors.h:328:12: warning: double-quoted include "cpython/pyerrors.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  328 | #  include "cpython/pyerrors.h"
+      |            ^~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/pyerrors.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:82:10: warning: double-quoted include "longobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   82 | #include "longobject.h"
+      |          ^~~~~~~~~~~~~~
+      |          <Python/longobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:82:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/longobject.h:107:12: warning: double-quoted include "cpython/longobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  107 | #  include "cpython/longobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/longobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:83:10: warning: double-quoted include "cpython/longintrepr.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   83 | #include "cpython/longintrepr.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/longintrepr.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:84:10: warning: double-quoted include "boolobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   84 | #include "boolobject.h"
+      |          ^~~~~~~~~~~~~~
+      |          <Python/boolobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:85:10: warning: double-quoted include "floatobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   85 | #include "floatobject.h"
+      |          ^~~~~~~~~~~~~~~
+      |          <Python/floatobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:85:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/floatobject.h:47:12: warning: double-quoted include "cpython/floatobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   47 | #  include "cpython/floatobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/floatobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:86:10: warning: double-quoted include "complexobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   86 | #include "complexobject.h"
+      |          ^~~~~~~~~~~~~~~~~
+      |          <Python/complexobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:86:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/complexobject.h:23:12: warning: double-quoted include "cpython/complexobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   23 | #  include "cpython/complexobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/complexobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:87:10: warning: double-quoted include "rangeobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   87 | #include "rangeobject.h"
+      |          ^~~~~~~~~~~~~~~
+      |          <Python/rangeobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:88:10: warning: double-quoted include "memoryobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   88 | #include "memoryobject.h"
+      |          ^~~~~~~~~~~~~~~~
+      |          <Python/memoryobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:88:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/memoryobject.h:27:12: warning: double-quoted include "cpython/memoryobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   27 | #  include "cpython/memoryobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/memoryobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:89:10: warning: double-quoted include "tupleobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   89 | #include "tupleobject.h"
+      |          ^~~~~~~~~~~~~~~
+      |          <Python/tupleobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:89:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/tupleobject.h:39:12: warning: double-quoted include "cpython/tupleobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   39 | #  include "cpython/tupleobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/tupleobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:90:10: warning: double-quoted include "listobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   90 | #include "listobject.h"
+      |          ^~~~~~~~~~~~~~
+      |          <Python/listobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:90:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/listobject.h:48:12: warning: double-quoted include "cpython/listobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   48 | #  include "cpython/listobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/listobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:91:10: warning: double-quoted include "dictobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   91 | #include "dictobject.h"
+      |          ^~~~~~~~~~~~~~
+      |          <Python/dictobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:91:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/dictobject.h:101:12: warning: double-quoted include "cpython/dictobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  101 | #  include "cpython/dictobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/dictobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:92:10: warning: double-quoted include "cpython/odictobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   92 | #include "cpython/odictobject.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/odictobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:93:10: warning: double-quoted include "enumobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   93 | #include "enumobject.h"
+      |          ^~~~~~~~~~~~~~
+      |          <Python/enumobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:94:10: warning: double-quoted include "setobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   94 | #include "setobject.h"
+      |          ^~~~~~~~~~~~~
+      |          <Python/setobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:94:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/setobject.h:42:12: warning: double-quoted include "cpython/setobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   42 | #  include "cpython/setobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/setobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:95:10: warning: double-quoted include "methodobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   95 | #include "methodobject.h"
+      |          ^~~~~~~~~~~~~~~~
+      |          <Python/methodobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:95:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/methodobject.h:130:12: warning: double-quoted include "cpython/methodobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  130 | #  include "cpython/methodobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/methodobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:96:10: warning: double-quoted include "moduleobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   96 | #include "moduleobject.h"
+      |          ^~~~~~~~~~~~~~~~
+      |          <Python/moduleobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:97:10: warning: double-quoted include "monitoring.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   97 | #include "monitoring.h"
+      |          ^~~~~~~~~~~~~~
+      |          <Python/monitoring.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:97:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/monitoring.h:11:12: warning: double-quoted include "cpython/monitoring.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   11 | #  include "cpython/monitoring.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/monitoring.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:98:10: warning: double-quoted include "cpython/funcobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   98 | #include "cpython/funcobject.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/funcobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:99:10: warning: double-quoted include "cpython/classobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   99 | #include "cpython/classobject.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/classobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:100:10: warning: double-quoted include "fileobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  100 | #include "fileobject.h"
+      |          ^~~~~~~~~~~~~~
+      |          <Python/fileobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:100:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/fileobject.h:34:12: warning: double-quoted include "cpython/fileobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   34 | #  include "cpython/fileobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/fileobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:101:10: warning: double-quoted include "pycapsule.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  101 | #include "pycapsule.h"
+      |          ^~~~~~~~~~~~~
+      |          <Python/pycapsule.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:102:10: warning: double-quoted include "cpython/code.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  102 | #include "cpython/code.h"
+      |          ^~~~~~~~~~~~~~~~
+      |          <Python/cpython/code.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:103:10: warning: double-quoted include "pyframe.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  103 | #include "pyframe.h"
+      |          ^~~~~~~~~~~
+      |          <Python/pyframe.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:103:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/pyframe.h:19:12: warning: double-quoted include "cpython/pyframe.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   19 | #  include "cpython/pyframe.h"
+      |            ^~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/pyframe.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:104:10: warning: double-quoted include "traceback.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  104 | #include "traceback.h"
+      |          ^~~~~~~~~~~~~
+      |          <Python/traceback.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:104:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/traceback.h:19:12: warning: double-quoted include "cpython/traceback.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   19 | #  include "cpython/traceback.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/traceback.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:105:10: warning: double-quoted include "sliceobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  105 | #include "sliceobject.h"
+      |          ^~~~~~~~~~~~~~~
+      |          <Python/sliceobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:106:10: warning: double-quoted include "cpython/cellobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  106 | #include "cpython/cellobject.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/cellobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:107:10: warning: double-quoted include "iterobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  107 | #include "iterobject.h"
+      |          ^~~~~~~~~~~~~~
+      |          <Python/iterobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:108:10: warning: double-quoted include "cpython/initconfig.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  108 | #include "cpython/initconfig.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/initconfig.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:109:10: warning: double-quoted include "pystate.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  109 | #include "pystate.h"
+      |          ^~~~~~~~~~~
+      |          <Python/pystate.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:109:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/pystate.h:125:12: warning: double-quoted include "cpython/pystate.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  125 | #  include "cpython/pystate.h"
+      |            ^~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/pystate.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:110:10: warning: double-quoted include "cpython/genobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  110 | #include "cpython/genobject.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/genobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:111:10: warning: double-quoted include "descrobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  111 | #include "descrobject.h"
+      |          ^~~~~~~~~~~~~~~
+      |          <Python/descrobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:111:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/descrobject.h:93:12: warning: double-quoted include "cpython/descrobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   93 | #  include "cpython/descrobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/descrobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:112:10: warning: double-quoted include "genericaliasobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  112 | #include "genericaliasobject.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~
+      |          <Python/genericaliasobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:113:10: warning: double-quoted include "warnings.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  113 | #include "warnings.h"
+      |          ^~~~~~~~~~~~
+      |          <Python/warnings.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:113:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/warnings.h:37:12: warning: double-quoted include "cpython/warnings.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   37 | #  include "cpython/warnings.h"
+      |            ^~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/warnings.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:114:10: warning: double-quoted include "weakrefobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  114 | #include "weakrefobject.h"
+      |          ^~~~~~~~~~~~~~~~~
+      |          <Python/weakrefobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:114:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/weakrefobject.h:39:12: warning: double-quoted include "cpython/weakrefobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   39 | #  include "cpython/weakrefobject.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/weakrefobject.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:115:10: warning: double-quoted include "structseq.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  115 | #include "structseq.h"
+      |          ^~~~~~~~~~~~~
+      |          <Python/structseq.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:116:10: warning: double-quoted include "cpython/picklebufobject.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  116 | #include "cpython/picklebufobject.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/picklebufobject.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:117:10: warning: double-quoted include "cpython/pytime.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  117 | #include "cpython/pytime.h"
+      |          ^~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/pytime.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:118:10: warning: double-quoted include "codecs.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  118 | #include "codecs.h"
+      |          ^~~~~~~~~~
+      |          <Python/codecs.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:119:10: warning: double-quoted include "pythread.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  119 | #include "pythread.h"
+      |          ^~~~~~~~~~~~
+      |          <Python/pythread.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:119:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/pythread.h:105:12: warning: double-quoted include "cpython/pythread.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  105 | #  include "cpython/pythread.h"
+      |            ^~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/pythread.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:120:10: warning: double-quoted include "cpython/context.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  120 | #include "cpython/context.h"
+      |          ^~~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/context.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:121:10: warning: double-quoted include "modsupport.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  121 | #include "modsupport.h"
+      |          ^~~~~~~~~~~~~~
+      |          <Python/modsupport.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:121:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/modsupport.h:139:12: warning: double-quoted include "cpython/modsupport.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  139 | #  include "cpython/modsupport.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/modsupport.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:122:10: warning: double-quoted include "compile.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  122 | #include "compile.h"
+      |          ^~~~~~~~~~~
+      |          <Python/compile.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:122:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/compile.h:15:12: warning: double-quoted include "cpython/compile.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   15 | #  include "cpython/compile.h"
+      |            ^~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/compile.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:123:10: warning: double-quoted include "pythonrun.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  123 | #include "pythonrun.h"
+      |          ^~~~~~~~~~~~~
+      |          <Python/pythonrun.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:123:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/pythonrun.h:42:12: warning: double-quoted include "cpython/pythonrun.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   42 | #  include "cpython/pythonrun.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/pythonrun.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:124:10: warning: double-quoted include "pylifecycle.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  124 | #include "pylifecycle.h"
+      |          ^~~~~~~~~~~~~~~
+      |          <Python/pylifecycle.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:124:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/pylifecycle.h:73:12: warning: double-quoted include "cpython/pylifecycle.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   73 | #  include "cpython/pylifecycle.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/pylifecycle.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:125:10: warning: double-quoted include "ceval.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  125 | #include "ceval.h"
+      |          ^~~~~~~~~
+      |          <Python/ceval.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:125:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/ceval.h:138:12: warning: double-quoted include "cpython/ceval.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  138 | #  include "cpython/ceval.h"
+      |            ^~~~~~~~~~~~~~~~~
+      |            <Python/cpython/ceval.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:126:10: warning: double-quoted include "sysmodule.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  126 | #include "sysmodule.h"
+      |          ^~~~~~~~~~~~~
+      |          <Python/sysmodule.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:126:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/sysmodule.h:37:12: warning: double-quoted include "cpython/sysmodule.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   37 | #  include "cpython/sysmodule.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/sysmodule.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:127:10: warning: double-quoted include "osmodule.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  127 | #include "osmodule.h"
+      |          ^~~~~~~~~~~~
+      |          <Python/osmodule.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:128:10: warning: double-quoted include "intrcheck.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  128 | #include "intrcheck.h"
+      |          ^~~~~~~~~~~~~
+      |          <Python/intrcheck.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:129:10: warning: double-quoted include "import.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  129 | #include "import.h"
+      |          ^~~~~~~~~~
+      |          <Python/import.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:129:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/import.h:96:12: warning: double-quoted include "cpython/import.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   96 | #  include "cpython/import.h"
+      |            ^~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/import.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:130:10: warning: double-quoted include "abstract.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  130 | #include "abstract.h"
+      |          ^~~~~~~~~~~~
+      |          <Python/abstract.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:130:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/abstract.h:914:12: warning: double-quoted include "cpython/abstract.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  914 | #  include "cpython/abstract.h"
+      |            ^~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/abstract.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:131:10: warning: double-quoted include "bltinmodule.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  131 | #include "bltinmodule.h"
+      |          ^~~~~~~~~~~~~~~
+      |          <Python/bltinmodule.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:132:10: warning: double-quoted include "critical_section.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  132 | #include "critical_section.h"
+      |          ^~~~~~~~~~~~~~~~~~~~
+      |          <Python/critical_section.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:132:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/critical_section.h:9:12: warning: double-quoted include "cpython/critical_section.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+    9 | #  include "cpython/critical_section.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/critical_section.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:133:10: warning: double-quoted include "cpython/pyctype.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  133 | #include "cpython/pyctype.h"
+      |          ^~~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/pyctype.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:134:10: warning: double-quoted include "pystrtod.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  134 | #include "pystrtod.h"
+      |          ^~~~~~~~~~~~
+      |          <Python/pystrtod.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:135:10: warning: double-quoted include "pystrcmp.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  135 | #include "pystrcmp.h"
+      |          ^~~~~~~~~~~~
+      |          <Python/pystrcmp.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:136:10: warning: double-quoted include "fileutils.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  136 | #include "fileutils.h"
+      |          ^~~~~~~~~~~~~
+      |          <Python/fileutils.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+In file included from /Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:136:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/fileutils.h:55:12: warning: double-quoted include "cpython/fileutils.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+   55 | #  include "cpython/fileutils.h"
+      |            ^~~~~~~~~~~~~~~~~~~~~
+      |            <Python/cpython/fileutils.h>
+While building module 'Python':
+In file included from <module-includes>:1:
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:137:10: warning: double-quoted include "cpython/pyfpe.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  137 | #include "cpython/pyfpe.h"
+      |          ^~~~~~~~~~~~~~~~~
+      |          <Python/cpython/pyfpe.h>
+/Users/runner/work/_temp/dd/Build/Products/Release-iphoneos/Python.framework/Headers/Python.h:138:10: warning: double-quoted include "cpython/tracemalloc.h" in framework header, expected angle-bracketed instead [-Wquoted-include-in-framework-header]
+  138 | #include "cpython/tracemalloc.h"
+      |          ^~~~~~~~~~~~~~~~~~~~~~~
+      |          <Python/cpython/tracemalloc.h>
+119 warnings generated.
+In file included from /Users/runner/work/macbuild/macbuild/ios/Engine/Bridge.c:4:
+/Users/runner/work/macbuild/macbuild/ios/Engine/Bridge.h:6:32: warning: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified) [-Wnullability-completeness]
+    6 | typedef struct { const uint8_t *data; size_t size; } CVPart;
+      |                                ^
+/Users/runner/work/macbuild/macbuild/ios/Engine/Bridge.h:6:32: note: insert '_Nullable' if the pointer may be null
+    6 | typedef struct { const uint8_t *data; size_t size; } CVPart;
+      |                                ^
+      |                                  _Nullable 
+/Users/runner/work/macbuild/macbuild/ios/Engine/Bridge.h:6:32: note: insert '_Nonnull' if the pointer should never be null
+    6 | typedef struct { const uint8_t *data; size_t size; } CVPart;
+      |                                ^
+      |                                  _Nonnull 
+1 warning generated.
+note: Run script build phase 'Python' will be run during every build because the option to run the script phase "Based on dependency analysis" is unchecked. (in target 'CoderVerifure' from project 'CoderVerifure')
