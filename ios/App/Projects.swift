@@ -28,7 +28,12 @@ struct Destinations: ViewModifier {
             case .road(let p): Road(id: p)
             case .listing(let p): ListingPage(id: p)
             case .rules: RulesPage()
-            case .web(let t, let p): WebPanel(title: t, path: p)
+            case .tool(let i): ToolPage(id: i)
+            case .guides: Guides()
+            case .topic(let i): TopicPage(id: i)
+            case .agents: AgentsPage()
+            case .access: AccessPage()
+            case .admin: AdminPage()
             }
         }
     }

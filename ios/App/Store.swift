@@ -170,10 +170,10 @@ import BackgroundTasks
     // MARK: ссылки coderverifure://
     func open(_ u: URL) {
         guard u.scheme == "coderverifure" else { return }; if u.host() == "auth" { Task { await finish(u) }; return }; guard signedIn else { return }; let id = u.lastPathComponent
-        switch u.host() { case "project": tab = 0; path = [.project(id)]; case "build": tab = 0; path = [.build(id)]; case "live": tab = 0; path = [.live(id)]; case "settings": settings = true; case "install": tab = 0; Task { if let b: Build = try? await API.get("/builds/\(id)") { path = b.project.map { [.project($0)] } ?? []; await install(b) } }; default: break }
+        switch u.host() { case "project": tab = 0; path = [.project(id)]; case "build": tab = 0; path = [.build(id)]; case "live": tab = 0; path = [.live(id)]; case "settings": settings = true; case "tap": OneTap.back(u); case "install": tab = 0; Task { if let b: Build = try? await API.get("/builds/\(id)") { path = b.project.map { [.project($0)] } ?? []; await install(b) } }; default: break }
     }
 }
-enum Route: Hashable { case project(String), build(String), live(String), code(String, String?, Int?), ai(String, String?), versions(String), history(String), loopback, pairing, appleID, certs, move, help, about, oneTap, recipes, recipe(String), patterns, pattern(String), asks, road(String), listing(String), rules, web(String, String) }
+enum Route: Hashable { case project(String), build(String), live(String), code(String, String?, Int?), ai(String, String?), versions(String), history(String), loopback, pairing, appleID, certs, move, help, about, oneTap, recipes, recipe(String), patterns, pattern(String), asks, road(String), listing(String), rules, tool(String), guides, topic(String), agents, access, admin }
 
 extension Data { var url64: String { base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") } }
 

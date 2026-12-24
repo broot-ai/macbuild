@@ -22,16 +22,15 @@ struct Settings: View {
             let other = devices.filter { !$0.here }
             if !other.isEmpty { Section { ForEach(other) { d in HStack { DeviceRow(name: d.name, sub: "Заходил \(Date(ms: d.seen).ago)"); if edit { Spacer(); Button("Отключить", role: .destructive) { drop(d) }.buttonStyle(.borderless) } } } } header: { HStack { Head("Другие устройства"); Spacer(); Button(edit ? "Готово" : "Изменить") { withAnimation { edit.toggle() } }.font(.body).textCase(nil) } } }
             Section {
-                page("Инструкции", "/guide/"); page("Подключить ИИ-агента", "/agents/"); page("Доступ и данные", "/settings/"); if store.me?.user?.admin == true { page("Админка", "/admin/") }
-                Link("Справка и поддержка", destination: URL(string: "https://t.me/verifure")!)
+                NavigationLink(value: Route.guides) { Label("Инструкции", systemImage: "book") }; NavigationLink(value: Route.agents) { Label("ИИ-агенты", systemImage: "sparkles") }; NavigationLink(value: Route.access) { Label("Доступ и данные", systemImage: "hand.raised") }; if store.me?.user?.admin == true { NavigationLink(value: Route.admin) { Label("Админка", systemImage: "chart.bar") } }
+                Link(destination: URL(string: "https://t.me/verifure")!) { Label("Спросить в Telegram", systemImage: "paperplane") }
             }
             Section { Button("Выйти", role: .destructive) { out = true }.frame(maxWidth: .infinity) } footer: { Text("Coder Verifure \(Store.version) (\(Store.build))").frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 8) }
-        }.navigationTitle("Настройки").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .cancellationAction) { if #available(iOS 26, *) { Button(role: .close) { dismiss() } } else { Button("Закрыть") { dismiss() } } } }
+        }.modifier(Destinations()).navigationTitle("Настройки").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .cancellationAction) { if #available(iOS 26, *) { Button(role: .close) { dismiss() } } else { Button("Закрыть") { dismiss() } } } }
             .task { await store.loadSigns(); devices = (try? await API.get("/apps")) ?? [] }
             .confirmationDialog("Выйти из приложения?", isPresented: $out, titleVisibility: .visible) { Button("Выйти", role: .destructive) { Task { await store.signOut() } } } message: { Text(store.drafts.isEmpty ? "Приложения останутся на месте." : "Несохранённые правки кода останутся на этом iPhone.") } }
             .preferredColorScheme(scheme(look))
     }
-    private func page(_ t: String, _ p: String) -> some View { NavigationLink { WebPanel(title: t, path: p) } label: { Text(t).foregroundStyle(.tone) } }
     private func drop(_ d: Device) { Task { do { let _: Done = try await API.post("/apps/delete", ["id": d.id]); withAnimation { devices.removeAll { $0.id == d.id } } } catch { store.fail(error) } } }
     private func mark(_ s: Sign, drop: Bool = false) { Task { do { let _: Done = try await API.post("/signs", ["id": s.id, "drop": drop]); if drop { Notify.drop(s.id) }; await store.loadSigns(); Buzz.good() } catch { store.fail(error) } } }
 }

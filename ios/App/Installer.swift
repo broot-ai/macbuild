@@ -104,20 +104,21 @@ struct QuestionView: View {
     private func main(_ t: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Text(t).fontWeight(.semibold).frame(maxWidth: .infinity) }.mainButton() }
 }
 struct LoopbackGuide: View {
-    @AppStorage("tap-on") private var tap = false
+    @AppStorage("tap-on") private var tap = false; @AppStorage("loop-set") private var set = false; @State private var again = false
     var waiting: String?; @EnvironmentObject private var engine: Engine; @State private var conf: URL?
     var body: some View {
         VStack(spacing: 16) {
-            VStack(spacing: 6) { Text("Включите Loopback").font(.title3.bold()); Text("Это VPN, который ведёт на этот же iPhone. Через него приложение и ставит программы.").foregroundStyle(Color(.secondaryLabel)) }.multilineTextAlignment(.center)
+            VStack(spacing: 6) { Text("Включите Loopback").font(.title3.bold()); Text(set && !again ? "Обычный VPN на это время отключится сам." : "Это VPN, который ведёт на этот же iPhone. Через него приложение и ставит программы.").foregroundStyle(Color(.secondaryLabel)) }.multilineTextAlignment(.center)
             if tap { Button { OneTap.run("Loopback") } label: { Label("Включить Loopback", systemImage: "bolt.fill").fontWeight(.semibold).frame(maxWidth: .infinity) }.mainButton() }
-            VStack(alignment: .leading, spacing: 14) {
-                Row(n: 1, text: "Поставьте WireGuard из App Store."); Link("Открыть App Store", destination: URL(string: "https://apps.apple.com/app/id1441195209")!).padding(.leading, 36)
-                Row(n: 2, text: "Добавьте в него Loopback: нажмите кнопку и выберите WireGuard."); Button("Добавить Loopback") { Task { if let p: String = try? await engine.ask("wireguard", ["folder": FileManager.default.temporaryDirectory.path]) { conf = URL(fileURLWithPath: p) } } }.padding(.leading, 36)
-                Row(n: 3, text: "Выключите другой VPN, включите Loopback в WireGuard и вернитесь сюда.")
-            }.panel()
-            if !tap, waiting == nil { NavigationLink("Включать одним нажатием", value: Route.oneTap).font(.subheadline.weight(.semibold)) }
-            Text("iPhone держит включённым только один VPN, поэтому обычный отключится. Для установки он не нужен: файл уже на iPhone.").font(.footnote).foregroundStyle(Color(.secondaryLabel)).multilineTextAlignment(.center)
+            else if set, !again { VStack(alignment: .leading, spacing: 14) { Row(n: 1, text: "Откройте WireGuard и включите Loopback."); Row(n: 2, text: "Вернитесь сюда. Дальше всё само.") }.panel()
+                Button("Loopback пропал из WireGuard") { withAnimation { again = true } }.font(.subheadline) }
+            else { VStack(alignment: .leading, spacing: 16) {
+                Row(n: 1, text: "Поставьте WireGuard. Он бесплатный."); Link(destination: URL(string: "https://apps.apple.com/app/id1441195209")!) { Text("Открыть App Store").frame(maxWidth: .infinity) }.softButton()
+                Row(n: 2, text: "Нажмите кнопку и выберите WireGuard."); Button { Task { if let p: String = try? await engine.ask("wireguard", ["folder": FileManager.default.temporaryDirectory.path]) { conf = URL(fileURLWithPath: p) } } } label: { Text("Добавить Loopback").fontWeight(.semibold).frame(maxWidth: .infinity) }.mainButton()
+                Row(n: 3, text: "Включите Loopback в WireGuard и вернитесь сюда. Дальше всё само.")
+            }.panel() }
             if let waiting { HStack(spacing: 10) { ProgressView(); Text(waiting) }.multilineTextAlignment(.center) }
+            else if !tap, set { NavigationLink("Включать кнопкой прямо отсюда", value: Route.oneTap).font(.subheadline.weight(.semibold)) }
         }.sheet(item: Binding(get: { conf.map(Doc.init) }, set: { conf = $0?.url })) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
     }
     struct Doc: Identifiable { let url: URL; var id: URL { url } }

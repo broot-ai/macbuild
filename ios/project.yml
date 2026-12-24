@@ -26,6 +26,7 @@ targets:
         UIBackgroundModes: [fetch, audio]
         NSBonjourServices: [_remotepairing-pairable-host._tcp, _remotepairing._tcp]
         NSLocalNetworkUsageDescription: Чтобы связать iPhone с приложением и ставить на него ваши IPA.
+        NSPhotoLibraryAddUsageDescription: Чтобы сохранить готовые снимки и иконки в «Фото».
         NSSupportsLiveActivities: true
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true

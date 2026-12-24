@@ -55,16 +55,16 @@ struct Listing: Codable { var name = "", subtitle = "", promo = "", text = "", k
 }
 struct Road: View {
     let id: String; @EnvironmentObject private var store: Store; @State private var l = Listing()
-    private struct Step: Identifiable { let id, title, text: String; var web: (String, String)?; var link: String?; var texts = false; var rules = false }
+    private struct Step: Identifiable { let id, title, text: String; var tool: String?; var link: String?; var texts = false; var rules = false }
     private let steps: [(String, [Step])] = [
         ("Приложение готово", [
             Step(id: "own", title: "Проверили на своём iPhone", text: "Пройдите все экраны без интернета, в тёмной теме и с крупным текстом. Заглушек вроде «скоро будет» остаться не должно: за них Apple отказывает."),
-            Step(id: "icon", title: "Иконка 1024×1024", text: "Без прозрачности и без скруглений: углы Apple срежет сама.", web: ("Иконка приложения", "/toolkit/?tool=icon")),
-            Step(id: "privacy", title: "Манифест приватности", text: "Файл PrivacyInfo.xcprivacy: какие данные собираете и зачем.", web: ("Манифест приватности", "/toolkit/?tool=privacy")),
+            Step(id: "icon", title: "Иконка 1024×1024", text: "Без прозрачности и без скруглений: углы Apple срежет сама.", tool: "icon"),
+            Step(id: "privacy", title: "Манифест приватности", text: "Файл PrivacyInfo.xcprivacy: какие данные собираете и зачем.", tool: "privacy"),
             Step(id: "rules", title: "Частые причины отказа", text: "Восемь вещей, из-за которых приложение чаще всего возвращают.", rules: true)]),
         ("Страница в магазине", [
             Step(id: "texts", title: "Название и описание", text: "Пишите здесь: длину посчитаем, черновик сохраним.", texts: true),
-            Step(id: "shots", title: "Снимки экрана", text: "Нужны для iPhone 6,9 дюйма. Если приложение есть и на iPad, то и для него.", web: ("Снимки для App Store", "/screenshots/")),
+            Step(id: "shots", title: "Снимки экрана", text: "Нужны для iPhone 6,9 дюйма. Если приложение есть и на iPad, то и для него.", tool: "shots"),
             Step(id: "policy", title: "Политика конфиденциальности", text: "Открытая страница в интернете со ссылкой. Нужна всем, даже если данных вы не собираете.")]),
         ("Аккаунт Apple", [
             Step(id: "dev", title: "Apple Developer Program", text: "99 долларов в год. Без него опубликовать приложение нельзя, это правило Apple.", link: "https://developer.apple.com/programs/enroll/"),
@@ -87,7 +87,7 @@ struct Road: View {
             VStack(alignment: .leading, spacing: 6) { Text(s.title).fontWeight(.medium); Text(s.text).font(.subheadline).foregroundStyle(Color(.secondaryLabel))
                 if s.texts { NavigationLink("Написать тексты", value: Route.listing(id)).font(.subheadline.weight(.semibold)).foregroundStyle(.tone) }
                 if s.rules { NavigationLink("Посмотреть", value: Route.rules).font(.subheadline.weight(.semibold)).foregroundStyle(.tone) }
-                if let w = s.web { NavigationLink("Открыть инструмент", value: Route.web(w.0, w.1)).font(.subheadline.weight(.semibold)).foregroundStyle(.tone) }
+                if let w = s.tool { NavigationLink("Открыть инструмент", value: Route.tool(w)).font(.subheadline.weight(.semibold)).foregroundStyle(.tone) }
                 if let u = s.link { Link("Открыть сайт Apple", destination: URL(string: u)!).font(.subheadline.weight(.semibold)) }
             }
         }.padding(.vertical, 5)
@@ -125,14 +125,35 @@ struct RulesPage: View {
         Section { Link("Правила Apple целиком", destination: URL(string: "https://developer.apple.com/app-store/review/guidelines/")!) } footer: { Text("Правила меняются. Перед отправкой сверьтесь с оригиналом.") } }.listStyle(.insetGrouped).navigationTitle("Причины отказа").navigationBarTitleDisplayMode(.inline) }
 }
 
-// MARK: Loopback одним нажатием. iOS не даёт включать чужой VPN из приложения, но это умеют «Команды»
+// MARK: Loopback одним нажатием. iOS не даёт включать чужой VPN из приложения, но это умеют «Команды». Для желающих
 enum OneTap {
-    static func run(_ name: String) { let n = API.query(name); UIApplication.shared.open(URL(string: "shortcuts://x-callback-url/run-shortcut?name=\(n)&x-success=coderverifure%3A%2F%2Fback&x-cancel=coderverifure%3A%2F%2Fback&x-error=coderverifure%3A%2F%2Fback")!) }
+    static func run(_ name: String) {
+        let back = { (r: String) in API.query("coderverifure://tap/\(name == "Loopback" ? "loop" : "vpn")/\(r)") }
+        UIApplication.shared.open(URL(string: "shortcuts://x-callback-url/run-shortcut?name=\(API.query(name))&x-success=\(back("ok"))&x-cancel=\(back("no"))&x-error=\(back("no"))")!)
+    }
+    /// «Команды» сами говорят, получилось ли: переключатель вручную не нужен
+    @MainActor static func back(_ u: URL) {
+        let vpn = u.pathComponents.contains("vpn"), ok = u.lastPathComponent == "ok", key = vpn ? "tap-vpn" : "tap-on", had = UserDefaults.standard.bool(forKey: key)
+        if ok { UserDefaults.standard.set(true, forKey: key); Buzz.good(); if !had { withAnimation { Store.shared.note = "Готово, кнопка появилась" } } }
+        else { Store.shared.problem = "Команда «\(vpn ? "Мой VPN" : "Loopback")» не сработала. Проверьте, что она называется точно так и в ней выбран нужный VPN." }
+    }
 }
 struct OneTapPage: View {
-    @AppStorage("tap-on") private var on = false; @AppStorage("tap-vpn") private var vpn = false
-    var body: some View { List {
-        Section { Row(n: 1, text: "Откройте «Команды» и нажмите плюс."); Row(n: 2, text: "Найдите действие «Настроить VPN» (Set VPN). Выберите «Подключить» и VPN с именем Loopback."); Row(n: 3, text: "Назовите команду точно так: Loopback"); Button("Открыть «Команды»") { UIApplication.shared.open(URL(string: "shortcuts://create-shortcut")!) }; Toggle("Команда Loopback готова", isOn: $on); if on { Button("Проверить") { OneTap.run("Loopback") } } } header: { Head("Включать Loopback") } footer: { Text("После этого Loopback включается кнопкой прямо в окне установки. Открывать WireGuard больше не нужно.") }
-        Section { Row(n: 1, text: "Сделайте вторую такую же команду, но выберите свой обычный VPN."); Row(n: 2, text: "Назовите её точно так: Мой VPN"); Toggle("Команда «Мой VPN» готова", isOn: $vpn); if vpn { Button("Проверить") { OneTap.run("Мой VPN") } } } header: { Head("Возвращать обычный VPN") } footer: { Text("Если вашего VPN нет в списке, его приложение не поддерживает «Команды». Тогда включайте его как раньше.") }
-    }.listStyle(.insetGrouped).navigationTitle("Одним нажатием").navigationBarTitleDisplayMode(.inline) }
+    @AppStorage("tap-on") private var on = false; @AppStorage("tap-vpn") private var vpn = false; @State private var more = false
+    var body: some View { ScrollView { VStack(alignment: .leading, spacing: 18) {
+        Text("Одна команда, минута на настройку. Потом Loopback включается кнопкой прямо в окне установки.").foregroundStyle(Color(.secondaryLabel))
+        card("Loopback", "Loopback", $on)
+        if on { DisclosureGroup(isExpanded: $more) { card("Мой VPN", "свой обычный VPN", $vpn).padding(.top, 14) } label: { Text("Ещё: кнопка, которая вернёт обычный VPN").fontWeight(.medium) }.panel() }
+        Text("Это необязательно. Без команды Loopback включается в приложении WireGuard.").font(.footnote).foregroundStyle(Color(.secondaryLabel))
+    }.padding(18).frame(maxWidth: 560).frame(maxWidth: .infinity) }.background(Color.ground).navigationTitle("Одним нажатием").navigationBarTitleDisplayMode(.inline) }
+    @ViewBuilder private func card(_ name: String, _ target: String, _ ready: Binding<Bool>) -> some View {
+        if ready.wrappedValue { VStack(alignment: .leading, spacing: 14) { Label("Команда «\(name)» работает", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(.green); Button("Убрать кнопку", role: .destructive) { withAnimation { ready.wrappedValue = false } } }.panel() }
+        else { VStack(alignment: .leading, spacing: 16) {
+            Row(n: 1, text: "Нажмите кнопку. Имя «\(name)» уже скопируется.")
+            Button { UIPasteboard.general.string = name; UIApplication.shared.open(URL(string: "shortcuts://create-shortcut")!) } label: { Label("Создать команду", systemImage: "plus.square.on.square").fontWeight(.semibold).frame(maxWidth: .infinity) }.mainButton()
+            Row(n: 2, text: "Найдите действие «VPN», выберите в нём \(target). Вставьте имя команды и нажмите «Готово».")
+            Row(n: 3, text: "Вернитесь сюда и проверьте. Дальше всё включится само.")
+            Button { OneTap.run(name) } label: { Text("Проверить").fontWeight(.semibold).frame(maxWidth: .infinity) }.softButton()
+        }.panel() }
+    }
 }

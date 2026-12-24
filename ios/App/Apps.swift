@@ -77,7 +77,7 @@ struct Finder: View {
         NavigationStack(path: $store.paths[3]) {
             List {
                 if !apps.isEmpty { Section { ForEach(apps) { AppRow(p: $0) } } header: { Head("Приложения") } }
-                if !tools.isEmpty { Section { ForEach(tools, id: \.id) { t in NavigationLink(value: Route.web(t.name, "/toolkit/?tool=\(t.id)")) { Label { VStack(alignment: .leading) { Text(t.name); Text(t.text).font(.footnote).foregroundStyle(.secondary) } } icon: { Image(systemName: t.icon).foregroundStyle(.tone) } } } } header: { Head("Инструменты") } }
+                if !tools.isEmpty { Section { ForEach(tools, id: \.id) { t in NavigationLink(value: Route.tool(t.id)) { Label { VStack(alignment: .leading) { Text(t.name); Text(t.text).font(.footnote).foregroundStyle(.secondary) } } icon: { Image(systemName: t.icon).foregroundStyle(.tone) } } } } header: { Head("Инструменты") } }
             }.listStyle(.insetGrouped).overlay { if !find.isEmpty, apps.isEmpty, tools.isEmpty { Empty_(icon: "magnifyingglass", title: "Ничего не нашлось", text: "По запросу «\(find)» ничего нет.") } }
             .navigationTitle("Поиск").bigTitle().searchable(text: $find, prompt: "Приложения и инструменты").modifier(Destinations())
         }
