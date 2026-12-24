@@ -16,7 +16,7 @@ shot() { n=$((n + 1)); SIMCTL_CHILD_CV_TOKEN="$TOKEN" SIMCTL_CHILD_CV_OPEN="${2:
 python3 -m pip install -q --break-system-packages cryptography 2>&1 | tail -1; rm -f /tmp/cv-code
 xcrun simctl privacy booted grant all $APP 2>/dev/null; SIMCTL_CHILD_SIBOOT_IOS_TEST=1 SIMCTL_CHILD_SIBOOT_IOS=27.3 shot связка-ждём "" 4 "pair" 15; python3 test/pair.py sim > "$OUT/pair.txt" 2>&1 & W=$!; sleep 9; xcrun simctl io booted screenshot "$OUT/связка-код.png"; wait $W; sleep 3; xcrun simctl io booted screenshot "$OUT/связка-готово.png"; cat "$OUT/pair.txt"
 D=$(xcrun simctl get_app_container booted $APP data); find "$D/Library/Engine" -name "*log*" -exec cp {} "$OUT/" \;
-if [ -n "${ONLY_PAIR:-}" ]; then TOKEN=$(J token); shot список "" 0 "" 14; SIMCTL_CHILD_CV_SITE=http://localhost:9 shot без-сайта "" 0 "" 12; shot инструкция "" 4 "help" 9; exit; fi
+if [ -n "${ONLY_PAIR:-}" ]; then TOKEN=$(J token); shot список "" 0 "" 14; SIMCTL_CHILD_CV_SITE=http://localhost:9 shot без-сайта "" 0 "" 12; shot инструкция "" 4 "help" 9; shot запуск "" 0 "" 1; shot о-программе "" 0 "about" 9; shot настройки "coderverifure://settings/x" "" "" 9; exit; fi
 TOKEN="" shot вход "" "" "" 12
 TOKEN=$(J token)
 S() { curl -s "localhost:8899/_set?s=$1" > /dev/null; }; Q() { curl -s "localhost:8787/api/builds/$1" -H "Authorization: Bearer $TOKEN" > /dev/null; }

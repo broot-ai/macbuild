@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="22505" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="vc1-aa-001">
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
+    <dependencies><plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="22504"/><capability name="Safe area layout guides" minToolsVersion="9.0"/></dependencies>
+    <scenes><scene sceneID="sc1-aa-001"><objects>
+        <viewController id="vc1-aa-001" sceneMemberID="viewController">
+            <view key="view" contentMode="scaleToFill" id="vw1-aa-001">
+                <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                <subviews>
+                    <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFill" image="Hero" translatesAutoresizingMaskIntoConstraints="NO" id="im1-aa-001"><rect key="frame" x="0.0" y="0.0" width="393" height="852"/></imageView>
+                </subviews>
+                <viewLayoutGuide key="safeArea" id="sg1-aa-001"/>
+                <color key="backgroundColor" red="0.039" green="0.039" blue="0.047" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                <constraints>
+                    <constraint firstItem="im1-aa-001" firstAttribute="top" secondItem="vw1-aa-001" secondAttribute="top" id="ct1-aa-001"/>
+                    <constraint firstItem="im1-aa-001" firstAttribute="leading" secondItem="vw1-aa-001" secondAttribute="leading" id="ct1-aa-002"/>
+                    <constraint firstAttribute="trailing" secondItem="im1-aa-001" secondAttribute="trailing" id="ct1-aa-003"/>
+                    <constraint firstAttribute="bottom" secondItem="im1-aa-001" secondAttribute="bottom" id="ct1-aa-004"/>
+                </constraints>
+            </view>
+        </viewController>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="fr1-aa-001" userLabel="First Responder" sceneMemberID="firstResponder"/>
+    </objects><point key="canvasLocation" x="0" y="0"/></scene></scenes>
+    <resources><image name="Hero" width="941" height="1672"/></resources>
+</document>

@@ -19,10 +19,11 @@ struct Settings: View {
             let other = devices.filter { !$0.here }
             if !other.isEmpty { Section { ForEach(other) { d in HStack { DeviceRow(name: d.name, sub: "Заходил \(Date(ms: d.seen).ago)"); if edit { Spacer(); Button("Отключить", role: .destructive) { drop(d) }.buttonStyle(.borderless) } } } } header: { HStack { Head("Другие устройства"); Spacer(); Button(edit ? "Готово" : "Изменить") { withAnimation { edit.toggle() } }.font(.body).textCase(nil) } } }
             Section {
+                NavigationLink { AboutPage() } label: { HStack(spacing: 14) { Image("Logo").resizable().frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous)).accessibilityHidden(true); Text("О программе") } }
                 page("Инструкции", "/guide/"); page("Подключить ИИ-агента", "/agents/"); page("Доступ и данные", "/settings/"); if store.me?.user?.admin == true { page("Админка", "/admin/") }
                 Link("Справка и поддержка", destination: URL(string: "https://t.me/verifure")!)
             }
-            Section { Button("Выйти", role: .destructive) { out = true }.frame(maxWidth: .infinity) } footer: { Text("Coder Verifure \(Store.version) (\(Store.build)). Независимый сервис, не связан с Apple и GitHub. Установщик работает на открытом коде BariStore и siboot (MIT), спасибо SideInstaller by FrizzleM.").frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 8) }
+            Section { Button("Выйти", role: .destructive) { out = true }.frame(maxWidth: .infinity) } footer: { Text("Coder Verifure \(Store.version) (\(Store.build))").frame(maxWidth: .infinity).multilineTextAlignment(.center).padding(.top, 8) }
         }.navigationTitle("Настройки").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .cancellationAction) { if #available(iOS 26, *) { Button(role: .close) { dismiss() } } else { Button("Закрыть") { dismiss() } } } }
             .task { await store.loadSigns(); devices = (try? await API.get("/apps")) ?? [] }
             .confirmationDialog("Выйти из приложения?", isPresented: $out, titleVisibility: .visible) { Button("Выйти", role: .destructive) { Task { await store.signOut() } } } message: { Text(store.drafts.isEmpty ? "Приложения останутся на месте." : "Несохранённые правки кода останутся на этом iPhone.") } }

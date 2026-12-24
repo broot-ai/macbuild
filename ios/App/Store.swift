@@ -173,7 +173,7 @@ import BackgroundTasks
         switch u.host() { case "project": tab = 0; path = [.project(id)]; case "build": tab = 0; path = [.build(id)]; case "live": tab = 0; path = [.live(id)]; case "settings": settings = true; case "install": tab = 0; Task { if let b: Build = try? await API.get("/builds/\(id)") { path = b.project.map { [.project($0)] } ?? []; await install(b) } }; default: break }
     }
 }
-enum Route: Hashable { case project(String), build(String), live(String), code(String, String?, Int?), ai(String, String?), versions(String), history(String), loopback, pairing, appleID, certs, move, help, web(String, String) }
+enum Route: Hashable { case project(String), build(String), live(String), code(String, String?, Int?), ai(String, String?), versions(String), history(String), loopback, pairing, appleID, certs, move, help, about, web(String, String) }
 
 extension Data { var url64: String { base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") } }
 

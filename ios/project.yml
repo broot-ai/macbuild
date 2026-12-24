@@ -19,7 +19,7 @@ targets:
         CFBundleDevelopmentRegion: ru
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        UILaunchScreen: {}
+        UILaunchStoryboardName: LaunchScreen
         ITSAppUsesNonExemptEncryption: false
         CADisableMinimumFrameDurationOnPhone: true
         BGTaskSchedulerPermittedIdentifiers: [app.verifure.coder.refresh]
