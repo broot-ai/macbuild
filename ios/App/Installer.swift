@@ -56,7 +56,7 @@ struct EngineSheet: View {
     private func success(_ r: EState.Run?, _ t: EState.Task_?) -> some View {
         VStack(spacing: 14) {
             Text(install ? r?.done?.title ?? "Готово" : t?.result.isEmpty == false ? t!.result : "Готово").font(.headline).multilineTextAlignment(.center)
-            if install { Text("Значок уже на экране «Домой».").foregroundStyle(Color(.secondaryLabel)) }
+            if install { Text("Значок уже на экране «Домой». Loopback больше не нужен: можно включить обычный VPN.").foregroundStyle(Color(.secondaryLabel)).multilineTextAlignment(.center) }
             if let l = r?.done?.notes, install, !l.isEmpty { ForEach(l, id: \.self) { Text($0).font(.footnote).foregroundStyle(Color(.secondaryLabel)).multilineTextAlignment(.center) } }
             if install, r?.done?.trust == true { card { Text("Не открывается?").font(.headline); Row(n: 1, text: "Откройте «Настройки», «Основные», «VPN и управление устройством»."); Row(n: 2, text: "Нажмите на свой Apple ID и «Доверять». Это нужно один раз.") } }
         }
@@ -78,13 +78,13 @@ struct Pair: View {
 /// Вопросы движка: вход, код Apple, выбор, подтверждение, Loopback
 struct QuestionView: View {
     let q: EState.Question
-    @EnvironmentObject private var engine: Engine; @State private var mail = ""; @State private var pass = ""; @State private var code = ""; @State private var sent = false; @FocusState private var focus: Int?
+    @EnvironmentObject private var engine: Engine; @State private var mail = ""; @State private var pass = ""; @State private var code = ""; @State private var sent = false; @State private var show = false; @FocusState private var focus: Int?
     var body: some View {
         VStack(spacing: 16) {
             if q.kind != "loopback" { VStack(spacing: 6) { Text(q.title).font(.title3.bold()); if !q.message.isEmpty { Text(q.message).foregroundStyle(Color(.secondaryLabel)) } }.multilineTextAlignment(.center) }
             switch q.kind {
             case "signin":
-                VStack(spacing: 0) { TextField("Почта Apple ID", text: $mail).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus, equals: 0).submitLabel(.next).onSubmit { focus = 1 }.padding(16); Divider().padding(.leading, 16); SecureField("Пароль", text: $pass).textContentType(.password).focused($focus, equals: 1).submitLabel(.go).onSubmit(signIn).padding(16) }.background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                VStack(spacing: 0) { TextField("Почта Apple ID", text: $mail).textContentType(.username).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focus, equals: 0).submitLabel(.next).onSubmit { focus = 1 }.padding(16); Divider().padding(.leading, 16); HStack { Group { if show { TextField("Пароль", text: $pass).textInputAutocapitalization(.never).autocorrectionDisabled() } else { SecureField("Пароль", text: $pass) } }.textContentType(.password).focused($focus, equals: 1).submitLabel(.go).onSubmit(signIn); Button { show.toggle() } label: { Image(systemName: show ? "eye.slash.fill" : "eye.fill").foregroundStyle(Color(.secondaryLabel)) }.accessibilityLabel(show ? "Скрыть пароль" : "Показать пароль") }.padding(16) }.background(Color.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 main("Войти", signIn).disabled(mail.isEmpty || pass.isEmpty || sent)
                 Label("Пароль уходит с этого iPhone прямо в Apple. Мы его не видим и не храним. Советуем отдельный Apple ID, не основной.", systemImage: "lock.shield.fill").font(.footnote).foregroundStyle(Color(.secondaryLabel))
             case "code":
@@ -112,6 +112,7 @@ struct LoopbackGuide: View {
                 Row(n: 2, text: "Добавьте в него Loopback: нажмите кнопку и выберите WireGuard."); Button("Добавить Loopback") { Task { if let p: String = try? await engine.ask("wireguard", ["folder": FileManager.default.temporaryDirectory.path]) { conf = URL(fileURLWithPath: p) } } }.padding(.leading, 36)
                 Row(n: 3, text: "Выключите другой VPN, включите Loopback в WireGuard и вернитесь сюда.")
             }.panel()
+            Text("iPhone держит включённым только один VPN, поэтому обычный отключится. Для установки он не нужен: файл уже на iPhone.").font(.footnote).foregroundStyle(Color(.secondaryLabel)).multilineTextAlignment(.center)
             if let waiting { HStack(spacing: 10) { ProgressView(); Text(waiting) }.multilineTextAlignment(.center) }
         }.sheet(item: Binding(get: { conf.map(Doc.init) }, set: { conf = $0?.url })) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
     }
@@ -152,7 +153,7 @@ struct Installer: View {
             } header: { Head("Мои приложения") } footer: { Text("С бесплатным Apple ID подпись работает 7 дней, а приложений может быть не больше трёх.") } }
             if s != nil, engine.me == nil { Section { Button { Task { await store.updateSelf() } } label: { Label("Ставить и продлевать само себя", systemImage: "arrow.triangle.2.circlepath") } } footer: { Text("Переустановит Coder Verifure через этот установщик. После этого siboot больше не нужен. Приложение закроется, откройте его снова.") } }
             Section {
-                NavigationLink(value: Route.certs) { Label("Сертификаты", systemImage: "checkmark.seal.fill") }; NavigationLink(value: Route.move) { Label("Перенести из siboot", systemImage: "arrow.right.arrow.left") }; Button { log = true } label: { Label("Журнал", systemImage: "text.alignleft") }
+                NavigationLink(value: Route.help) { Label("Инструкция", systemImage: "questionmark.circle.fill") }; NavigationLink(value: Route.certs) { Label("Сертификаты", systemImage: "checkmark.seal.fill") }; NavigationLink(value: Route.move) { Label("Перенести из siboot", systemImage: "arrow.right.arrow.left") }; Button { log = true } label: { Label("Журнал", systemImage: "text.alignleft") }
                 if s?.device.paired == true { Button("Забыть связку", role: .destructive) { forget = true } }
             } header: { Head("Дополнительно") }
         }.listStyle(.insetGrouped).navigationTitle("Установка").bigTitle().modifier(Avatar()).modifier(Destinations())
@@ -204,6 +205,32 @@ struct MovePage: View { @EnvironmentObject private var store: Store; @State priv
         .fileImporter(isPresented: $pick, allowedContentTypes: [UTType(filenameExtension: "p12") ?? .data, .data]) { r in guard case .success(let u) = r else { return }; let ok = u.startAccessingSecurityScopedResource(); defer { if ok { u.stopAccessingSecurityScopedResource() } }; data = try? Data(contentsOf: u) }
         .alert("Пароль от файла", isPresented: Binding(get: { data != nil }, set: { if !$0 { data = nil } })) { SecureField("Пароль", text: $pass); Button("Готово") { if let d = data { store.engine("p12", ["data": d.base64EncodedString(), "password": pass]) }; pass = ""; data = nil }; Button("Отмена", role: .cancel) {} } } }
 
+/// Инструкция собрана из того, на чём люди действительно застревали
+struct HelpPage: View {
+    private let steps: [(String, [String])] = [
+        ("Один раз: Loopback", ["Поставьте WireGuard из App Store.", "В разделе «Установка» откройте Loopback и нажмите «Добавить Loopback».", "Заряда должно хватать, режим энергосбережения выключите."]),
+        ("Один раз: связка с iPhone", ["Подключитесь к Wi-Fi и нажмите «Связка с iPhone». На вопрос про локальную сеть ответьте «Разрешить».", "Не закрывая Coder Verifure, откройте «Настройки», «Конфиденциальность и безопасность», «Режим разработчика».", "Под «Другие устройства» нажмите Coder Verifure, введите код-пароль iPhone и код из приложения.", "Не удаляйте Coder Verifure из этого списка: без связки установка перестанет работать."]),
+        ("Каждая установка", ["С обычным VPN нажмите «Установить». Файл скачается на iPhone.", "Приложение попросит Loopback. Включите его в WireGuard, обычный VPN отключится сам.", "Вернитесь в Coder Verifure и дождитесь слова «Готово».", "Выключите Loopback и верните обычный VPN."]),
+        ("Каждые 7 дней", ["Включите Loopback и нажмите «Продлить все» в разделе «Установка». Обычный VPN и сайт для этого не нужны."])]
+    private let errors: [(String, String)] = [
+        ("Включён Loopback, и сайт не открывается", "Так и должно быть: iPhone держит только один VPN. Скачанные приложения ставятся и без сайта. Для сборок и загрузок верните обычный VPN."),
+        ("Coder Verifure нет в «Режиме разработчика»", "Нажмите «Связка с iPhone» и только потом откройте «Настройки». Выйдите из «Режима разработчика» и зайдите снова. Проверьте Wi-Fi и доступ: «Конфиденциальность и безопасность», «Локальная сеть», Coder Verifure."),
+        ("Служба связки не отвечает", "Скорее всего, связку удалили из «Настроек». Перезагрузка не поможет: нажмите «Забыть связку» и свяжите iPhone заново."),
+        ("Apple не приняла почту или пароль", "Проверьте вход на account.apple.com. Нажмите на глаз рядом с паролем и сверьте буквы. Не повторяйте много раз подряд: Apple может временно закрыть вход."),
+        ("Просит отозвать сертификат", "Откажитесь и сначала перенесите сертификат из siboot. После отзыва старые приложения не откроются."),
+        ("Ненадёжный разработчик", "«Настройки», «Основные», «VPN и управление устройством», ваш Apple ID, «Доверять»."),
+        ("iOS 16–26 просит файл связки", "Он делается один раз на компьютере. Такой iPhone не умеет связываться сам с собой.")]
+    var body: some View { List {
+        ForEach(steps, id: \.0) { s in Section { ForEach(s.1.indices, id: \.self) { Row(n: $0 + 1, text: s.1[$0]).padding(.vertical, 2) } } header: { Head(s.0) } }
+        Section { ForEach(errors, id: \.0) { e in DisclosureGroup { Text(e.1).foregroundStyle(Color(.secondaryLabel)) } label: { Text(e.0) } } } header: { Head("Если не получается") }
+        Section { Link("Спросить в Telegram", destination: URL(string: "https://t.me/verifure")!) }
+    }.listStyle(.insetGrouped).navigationTitle("Инструкция").navigationBarTitleDisplayMode(.inline) }
+}
+/// Сайт недоступен: показываем, что сохранено, и что делать
+struct OfflineRow: View {
+    var body: some View { HStack(alignment: .top, spacing: 14) { Image(systemName: "wifi.exclamationmark").font(.title3).foregroundStyle(.orange).frame(width: 30); VStack(alignment: .leading, spacing: 3) { Text(API.loopback ? "Включён Loopback" : "Сайт недоступен").fontWeight(.semibold); Text(API.loopback ? "Обычный VPN отключён, поэтому сайт не отвечает. Скачанные приложения можно ставить и продлевать. Для сборок верните обычный VPN." : "Показываем сохранённый список. Проверьте интернет, в России нужен VPN.").font(.subheadline).foregroundStyle(Color(.secondaryLabel)) } }.padding(.vertical, 4) }
+}
+
 extension Store {
     /// Запускает дело установщика и открывает его окно
     func engine(_ what: String, _ more: [String: Any] = [:]) { Task { do { if what == "pair", ProcessInfo.processInfo.environment["SIBOOT_IOS_TEST"] == nil { Task { await Notify.ask() } }; let _: Engine.Skip? = try await Engine.shared.ask(what, more); await Engine.shared.look(); Engine.shared.keep(); work = .task } catch { problem = error.localizedDescription; Buzz.bad() } } }
@@ -213,7 +240,7 @@ extension Store {
     func installed(_ b: Build?, _ s: EState?) {
         guard let b, let p = b.project, let mine = s?.installed.max(by: { $0.expires < $1.expires }), let run = s?.run, run.done != nil else { return }
         let id = s?.custom?.bundle_id ?? mine.original_id; UserDefaults.standard.set(id, forKey: "bundle-\(p)")
-        Task { let _: Done? = try? await API.post("/signs", ["id": b.id]); await loadSigns() }
+        UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "signs-wait") ?? []).filter { $0 != b.id } + [b.id], forKey: "signs-wait"); Task { await refresh() }
     }
     func updateSelf() async {
         note = "Скачиваем Coder Verifure"

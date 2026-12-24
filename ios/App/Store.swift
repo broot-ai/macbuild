@@ -11,6 +11,8 @@ import BackgroundTasks
     @Published var projects: [Project] = []
     @Published var builds: [Build] = []
     @Published var loaded = false
+    /// Сайт недоступен, показываем сохранённое
+    @Published var offline = false
     @Published var problem: String?
     @Published var note: String?
     @Published var release: Release?
@@ -70,6 +72,7 @@ import BackgroundTasks
     /// Скачиваем IPA и сразу ставим: дальше всё показывает окно установки
     func install(_ b: Build) async {
         if Engine.shared.busy { work = Engine.shared.state?.run.running == true ? .install(nil) : .task; return }
+        if Loads.shared.have(b) == nil, offline || API.loopback { offline = true; problem = "IPA ещё не скачан. Включите обычный VPN и нажмите «Установить»: файл скачается, и приложение само скажет, когда включить Loopback."; if API.loopback { return } else { problem = nil } }
         guard let u = await Loads.shared.get(b) else { return }; if await Engine.shared.install(u) { work = .install(b) } 
     }
     /// Система разбудила приложение: сборка сменила состояние
@@ -84,7 +87,8 @@ import BackgroundTasks
     static var build: Int { Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0 }
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
-    init() { if let d = try? Data(contentsOf: Self.draftFile), let v = try? JSONDecoder().decode([String: [String: Edit]].self, from: d) { drafts = v } }
+    init() { if signedIn, let m: Me = API.saved("/me"), let p: [Project] = API.saved("/projects"), let b: [Build] = API.saved("/builds") { me = m; projects = p; builds = b; signs = API.saved("/signs") ?? []; loaded = true }
+        if let d = try? Data(contentsOf: Self.draftFile), let v = try? JSONDecoder().decode([String: [String: Edit]].self, from: d) { drafts = v } }
 
     // MARK: вход
     /// Обычный путь: вход в браузере, который выбран на iPhone. Там человек уже вошёл в GitHub
@@ -114,20 +118,25 @@ import BackgroundTasks
     }
     func signOut(tell: Bool = true) async {
         if tell { let _: Done? = try? await API.post("/logout") }
-        Vault.write(nil); API.token = nil; signedIn = false; signs = []; settings = false; Waiter.shared.disarm(); Island.tidy(all: true); share(); me = nil; projects = []; builds = []; loaded = false; paths = [[], [], [], [], []]; tab = 0; UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        Vault.write(nil); API.token = nil; API.forget(); UserDefaults.standard.removeObject(forKey: "signs-wait"); offline = false; signedIn = false; signs = []; settings = false; Waiter.shared.disarm(); Island.tidy(all: true); share(); me = nil; projects = []; builds = []; loaded = false; paths = [[], [], [], [], []]; tab = 0; UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
     }
-    func fail(_ e: Error) { if e is CancellationError || Task.isCancelled { return }; if (e as? Oops)?.code == 401 { problem = e.localizedDescription; Task { await signOut(tell: false) }; return }; if (e as? Oops)?.code == 428 { Task { me = try? await API.get("/me") }; return }; problem = e.localizedDescription; Buzz.bad() }
+    func fail(_ e: Error) { if e is CancellationError || Task.isCancelled { return }; if (e as? Oops)?.code == 401 { problem = e.localizedDescription; Task { await signOut(tell: false) }; return }; if (e as? Oops)?.code == 428 { Task { me = try? await API.get("/me") }; return }
+        problem = (e as? Oops)?.code == 0 && API.loopback ? "Включён Loopback, поэтому обычный VPN выключен и сайт недоступен. Установка скачанных приложений работает. Для сборок и загрузок включите обычный VPN." : e.localizedDescription; Buzz.bad() }
 
     // MARK: данные
     func refresh() async {
         guard signedIn else { return }
         do {
             let m: Me = try await API.get("/me"); me = m; guard m.user != nil, !m.gated else { loaded = true; return }
-            async let p: [Project] = API.get("/projects"); async let b: [Build] = API.get("/builds"); (projects, builds) = try await (p, b); loaded = true
+            async let p: [Project] = API.get("/projects"); async let b: [Build] = API.get("/builds"); (projects, builds) = try await (p, b); loaded = true; offline = false
+            for id in UserDefaults.standard.stringArray(forKey: "signs-wait") ?? [] { if let _: Done = try? await API.post("/signs", ["id": id]) { UserDefaults.standard.set((UserDefaults.standard.stringArray(forKey: "signs-wait") ?? []).filter { $0 != id }, forKey: "signs-wait") } }
             for id in Island.running where builds.first(where: { $0.id == id })?.status.active != true { if let b: Build = try? await API.get("/builds/\(id)") { Island.sync(b) } }
             if let a = active { Island.sync(a) }; share(); Task { await loadSigns(); await loadIcons() }
             if seen.isEmpty { seen = Dictionary(builds.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a }) }
-        } catch { loaded = true; fail(error) }
+        } catch {
+            // Есть сохранённый список: не пугаем ошибкой, а говорим об этом строкой над ним
+            if (error as? Oops)?.code == 0, me != nil, loaded { offline = true; return }; loaded = true; fail(error)
+        }
         await checkUpdate()
     }
     func checkUpdate() async { guard let (d, r) = try? await API.net.data(from: URL(string: "/app/version.json", relativeTo: API.site)!), (r as? HTTPURLResponse)?.statusCode == 200 else { return }; release = try? JSONDecoder().decode(Release.self, from: d) }
@@ -164,7 +173,7 @@ import BackgroundTasks
         switch u.host() { case "project": tab = 0; path = [.project(id)]; case "build": tab = 0; path = [.build(id)]; case "live": tab = 0; path = [.live(id)]; case "settings": settings = true; case "install": tab = 0; Task { if let b: Build = try? await API.get("/builds/\(id)") { path = b.project.map { [.project($0)] } ?? []; await install(b) } }; default: break }
     }
 }
-enum Route: Hashable { case project(String), build(String), live(String), code(String, String?, Int?), ai(String, String?), versions(String), history(String), loopback, pairing, appleID, certs, move, web(String, String) }
+enum Route: Hashable { case project(String), build(String), live(String), code(String, String?, Int?), ai(String, String?), versions(String), history(String), loopback, pairing, appleID, certs, move, help, web(String, String) }
 
 extension Data { var url64: String { base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") } }
 

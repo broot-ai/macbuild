@@ -16,7 +16,7 @@ shot() { n=$((n + 1)); SIMCTL_CHILD_CV_TOKEN="$TOKEN" SIMCTL_CHILD_CV_OPEN="${2:
 python3 -m pip install -q --break-system-packages cryptography 2>&1 | tail -1; rm -f /tmp/cv-code
 xcrun simctl privacy booted grant all $APP 2>/dev/null; SIMCTL_CHILD_SIBOOT_IOS_TEST=1 SIMCTL_CHILD_SIBOOT_IOS=27.3 shot связка-ждём "" 4 "pair" 15; python3 test/pair.py sim > "$OUT/pair.txt" 2>&1 & W=$!; sleep 9; xcrun simctl io booted screenshot "$OUT/связка-код.png"; wait $W; sleep 3; xcrun simctl io booted screenshot "$OUT/связка-готово.png"; cat "$OUT/pair.txt"
 D=$(xcrun simctl get_app_container booted $APP data); find "$D/Library/Engine" -name "*log*" -exec cp {} "$OUT/" \;
-if [ -n "${ONLY_PAIR:-}" ]; then exit; fi
+if [ -n "${ONLY_PAIR:-}" ]; then TOKEN=$(J token); shot список "" 0 "" 14; SIMCTL_CHILD_CV_SITE=http://localhost:9 shot без-сайта "" 0 "" 12; shot инструкция "" 4 "help" 9; exit; fi
 TOKEN="" shot вход "" "" "" 12
 TOKEN=$(J token)
 S() { curl -s "localhost:8899/_set?s=$1" > /dev/null; }; Q() { curl -s "localhost:8787/api/builds/$1" -H "Authorization: Bearer $TOKEN" > /dev/null; }
@@ -24,7 +24,7 @@ xcrun simctl spawn booted defaults write com.apple.keyboard.preferences DidShowC
 S ok; for i in 1 2 3 4; do Q $G; sleep 1; done; S bad; for i in 1 2 3 4; do Q $E_; sleep 1; done
 shot проекты; S ok; for i in 1 2 3 4 5; do Q $G; sleep 1; done; shot проект "coderverifure://project/$P" "" "" 9; shot установка "coderverifure://install/$G" "" "" 9; shot сборка "coderverifure://build/$G" "" "" 24; S bad; shot ошибка "coderverifure://build/$E_" "" "" 24
 shot код "" "" "code:$P"; shot редактор "" "" "edit:$P:$(J file)" 9; shot ии "" "" "ai:$P:$E_"; shot версии "" "" "versions:$P"
-S ok; shot сборки "" 1; shot инструменты "" 2; shot настройки "coderverifure://settings/x"; shot виджеты "" "" "wall"; shot криптография "" 4 "crypto" 60; shot установщик "" 4 "" 12; cp "$RUNNER_TEMP/out/CoderVerifure.ipa" /tmp/self.ipa; shot ставим "" 4 "ipa:/tmp/self.ipa" 25;  shot поиск "" 3; shot страница "" 2 "web:/toolkit/?tool=project" 12; shot новый "" "" "new" 9
+S ok; shot сборки "" 1; shot инструменты "" 2; shot настройки "coderverifure://settings/x"; shot виджеты "" "" "wall"; shot криптография "" 4 "crypto" 60; shot установщик "" 4 "" 12; shot инструкция "" 4 "help";  cp "$RUNNER_TEMP/out/CoderVerifure.ipa" /tmp/self.ipa; shot ставим "" 4 "ipa:/tmp/self.ipa" 25;  shot поиск "" 3; shot страница "" 2 "web:/toolkit/?tool=project" 12; shot новый "" "" "new" 9
 # Живой iPhone с настоящими записанными кадрами
 if [ -f test/live-frames.bin ]; then node test/mac.mjs > /dev/null 2>&1 & sleep 1; S live; B=$(curl -s localhost:8787/api/builds -H "Authorization: Bearer $TOKEN" -d "{\"project\":\"$P\",\"live\":true}" | node -p 'JSON.parse(require("fs").readFileSync(0)).id'); curl -s "localhost:8787/api/builds/$B" -H "Authorization: Bearer $TOKEN" > /dev/null
   R=$(curl -s localhost:8899/_seen | node -p 'JSON.parse(require("fs").readFileSync(0)).runs[0].id'); curl -s -G "localhost:8898/join" --data-urlencode "id=$B" --data-urlencode "bad={\"run_id\":\"$R\"}" > /dev/null; shot живой "coderverifure://live/$B" "" "" 10; shot живой-весь "coderverifure://live/$B" "" "" 12 "-liveFull YES -liveHint YES"

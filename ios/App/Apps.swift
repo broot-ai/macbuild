@@ -58,6 +58,7 @@ struct Projects: View {
         let rest: [Project] = all.filter { p in !now.contains(p) && !good.contains(p) }
         NavigationStack(path: $store.paths[0]) {
             List {
+                if store.offline { Section { OfflineRow() } }
                 if !now.isEmpty { Section { ForEach(now) { AppRow(p: $0) } } header: { Head("Собираются") } }
                 if !good.isEmpty { Section { ForEach(good) { AppRow(p: $0) } } header: { Head(archive ? "В архиве" : "Готовы к установке") } }
                 if !rest.isEmpty { Section { ForEach(rest) { AppRow(p: $0) } } header: { Head("Ждут сборки") } }

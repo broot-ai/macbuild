@@ -17,6 +17,7 @@ struct Destinations: ViewModifier {
             case .appleID: AppleIDPage()
             case .certs: CertsPage()
             case .move: MovePage()
+            case .help: HelpPage()
             case .web(let t, let p): WebPanel(title: t, path: p)
             }
         }

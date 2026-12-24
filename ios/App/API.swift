@@ -44,7 +44,18 @@ enum API {
         do { let (d, x) = try await net.data(for: r); try check(d, x); return d }
         catch let e as URLError { if e.code == .cancelled { throw CancellationError() }; throw Oops(text: e.code == .timedOut ? "Сервис долго не отвечает. Попробуйте ещё раз." : "Нет связи с сервисом. Проверьте интернет. В России может понадобиться VPN.", code: 0) }
     }
-    static func get<T: Decodable>(_ path: String) async throws -> T { try decode(await send(request("/api" + path))) }
+    /// Списки помним на iPhone: с Loopback обычный VPN выключен, и сайт может не открыться
+    private static let kept = ["/me", "/projects", "/builds", "/signs"]
+    private static var shelf: URL { let d = URL.applicationSupportDirectory.appendingPathComponent("Saved"); try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true); return d }
+    private static func slot(_ path: String) -> URL { shelf.appendingPathComponent(path.dropFirst() + ".json") }
+    static func saved<T: Decodable>(_ path: String) -> T? { (try? Data(contentsOf: slot(path))).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
+    static func forget() { try? FileManager.default.removeItem(at: shelf) }
+    static func get<T: Decodable>(_ path: String) async throws -> T {
+        var r = request("/api" + path); let keep = kept.contains(path); if keep { r.timeoutInterval = 20 }; let d = try await send(r), v: T = try decode(d)
+        if keep, token != nil { try? d.write(to: slot(path), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }; return v
+    }
+    /// Включён ли Loopback: у него свой адрес внутри iPhone
+    static var loopback: Bool { Native.networks().contains("inet 10.7.0.") }
     static func post<T: Decodable>(_ path: String, _ body: [String: Any?] = [:]) async throws -> T {
         var r = request("/api" + path); r.httpMethod = "POST"; r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.httpBody = try JSONSerialization.data(withJSONObject: body.mapValues { (v: Any?) -> Any in v ?? NSNull() }); return try decode(await send(r))

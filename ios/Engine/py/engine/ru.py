@@ -180,7 +180,7 @@ iOS wouldn't install the app (%s).|iOS не установила приложе�
 %s (Apple code %d)|%s (код Apple %d)
 developer services: %s|служба Apple: %s
 Apple issued a certificate but does not list it yet; try again in a minute|Apple ещё готовит сертификат. Попробуйте через минуту.
-Apple rejected the email or password (%s). If they are right, Apple may be limiting sign-ins: wait a while|Apple не приняла почту или пароль (%s). Если всё верно, подождите: Apple временно ограничивает входы.
+Apple rejected the email or password (%s). If they are right, Apple may be limiting sign-ins: wait a while|Apple не приняла почту или пароль (%s). Проверьте вход на account.apple.com. Там пускает, а здесь нет? Подождите час: Apple ограничивает частые попытки.
 Apple refused the sign-in identity (%s)|Apple не приняла вход (%s). Попробуйте позже.
 Apple's sign-in server refused every client siboot can claim to be (%s). Try again later or update siboot|Сервер Apple не принял вход (%s). Попробуйте позже.
 Apple could not send a verification code (%s). Add a trusted phone number at account.apple.com, or wait a while and try again|Apple не смогла отправить код (%s). Добавьте номер на account.apple.com или попробуйте позже.
