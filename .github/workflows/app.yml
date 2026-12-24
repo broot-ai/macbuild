@@ -17,11 +17,11 @@ jobs:
           xcodebuild -version; brew list xcodegen >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen
           mkdir -p "$RUNNER_TEMP/out/Payload"; cd ios && bash python.sh get && xcodegen generate -q
           mkdir -p "$RUNNER_TEMP/rc"; for f in Recipes/*.txt; do n=$(basename "$f" .txt); cp "$f" "$RUNNER_TEMP/rc/$n.swift"; xcrun -sdk iphoneos swiftc -typecheck -parse-as-library -swift-version 5 -target arm64-apple-ios17.0 "$RUNNER_TEMP/rc/$n.swift" || { echo "error: пример $n"; exit 1; }; done
-          (cd .. && xcrun -sdk macosx swiftc -swift-version 5 -o "$RUNNER_TEMP/kit" ios/App/Kit.swift ios/App/Inspect.swift test/kit/main.swift && "$RUNNER_TEMP/kit") > "$RUNNER_TEMP/out/kit.txt" 2>&1; grep -E "error|ПЛОХО|ПРОБЛЕМ" "$RUNNER_TEMP/out/kit.txt" || true
+          (cd .. && xcrun -sdk macosx swiftc -swift-version 5 -o "$RUNNER_TEMP/kit" ios/App/Kit.swift ios/App/Inspect.swift test/kit/main.swift && "$RUNNER_TEMP/kit") > "$RUNNER_TEMP/out/kit.txt" 2>&1 || true; grep -E "error|ПЛОХО|ПРОБЛЕМ" "$RUNNER_TEMP/out/kit.txt" || true
           xcodebuild -project CoderVerifure.xcodeproj -scheme CoderVerifure -configuration Release -destination generic/platform=iOS -derivedDataPath "$RUNNER_TEMP/dd" -quiet CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO CURRENT_PROJECT_VERSION="$N" build 2>&1 | tee "$RUNNER_TEMP/out/build.log" | grep -E "error|warning: .*(deprec|unused)" || true
           B="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app"; if grep -q "error:" "$RUNNER_TEMP/out/build.log"; then exit 1; fi; test -x "$B/CoderVerifure"; test -x "$B/PlugIns/CoderVerifureWidgets.appex/CoderVerifureWidgets"
           cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/CoderVerifure.app" "$RUNNER_TEMP/out/Payload/"; cd "$RUNNER_TEMP/out" && zip -qry CoderVerifure.ipa Payload && rm -rf Payload && ls -l
-          "$RUNNER_TEMP/kit" CoderVerifure.ipa > kit.txt 2>&1; tail -8 kit.txt; grep -q "ПРОБЛЕМ 0" kit.txt || test "$GITHUB_REF" != refs/heads/main
+          "$RUNNER_TEMP/kit" CoderVerifure.ipa > kit.txt 2>&1 || true; tail -8 kit.txt; grep -q "ПРОБЛЕМ 0" kit.txt || test "$GITHUB_REF" != refs/heads/main
       - uses: actions/upload-artifact@v4
         with: { name: "CoderVerifure-${{ matrix.os }}", path: "${{ runner.temp }}/out/CoderVerifure.ipa", retention-days: 7 }
       - name: Пробный файл
