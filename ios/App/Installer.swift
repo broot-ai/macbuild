@@ -206,7 +206,7 @@ struct MovePage: View { @EnvironmentObject private var store: Store; @State priv
 
 extension Store {
     /// Запускает дело установщика и открывает его окно
-    func engine(_ what: String, _ more: [String: Any] = [:]) { Task { do { if what == "pair" { await Notify.ask() }; let _: Engine.Skip? = try await Engine.shared.ask(what, more); await Engine.shared.look(); Engine.shared.keep(); work = .task } catch { problem = error.localizedDescription; Buzz.bad() } } }
+    func engine(_ what: String, _ more: [String: Any] = [:]) { Task { do { if what == "pair", ProcessInfo.processInfo.environment["SIBOOT_IOS_TEST"] == nil { Task { await Notify.ask() } }; let _: Engine.Skip? = try await Engine.shared.ask(what, more); await Engine.shared.look(); Engine.shared.keep(); work = .task } catch { problem = error.localizedDescription; Buzz.bad() } } }
     func project(bundle: String) -> Project? { projects.first { $0.bundle == bundle || UserDefaults.standard.string(forKey: "bundle-\($0.id)") == bundle } }
     func bundle(_ p: Project) -> String? { UserDefaults.standard.string(forKey: "bundle-\(p.id)") ?? p.bundle }
     /// Установка закончилась: запоминаем, какому проекту принадлежит приложение, и ставим напоминание
