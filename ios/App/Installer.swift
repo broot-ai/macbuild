@@ -6,7 +6,7 @@ enum Work: Identifiable { case install(Build?), task; var id: String { if case .
 
 struct EngineSheet: View {
     let work: Work
-    @EnvironmentObject private var store: Store; @EnvironmentObject private var engine: Engine; @Environment(\.dismiss) private var dismiss; @State private var log = false
+    @EnvironmentObject private var store: Store; @EnvironmentObject private var engine: Engine; @Environment(\.dismiss) private var dismiss; @State private var log = false; @AppStorage("tap-vpn") private var vpn = false
     private var build: Build? { if case .install(let b) = work { return b }; return nil }
     private var install: Bool { if case .install = work { return true }; return false }
     var body: some View {
@@ -57,6 +57,7 @@ struct EngineSheet: View {
         VStack(spacing: 14) {
             Text(install ? r?.done?.title ?? "Готово" : t?.result.isEmpty == false ? t!.result : "Готово").font(.headline).multilineTextAlignment(.center)
             if install { Text("Значок уже на экране «Домой». Loopback больше не нужен: можно включить обычный VPN.").foregroundStyle(Color(.secondaryLabel)).multilineTextAlignment(.center) }
+            if install, vpn { Button { OneTap.run("Мой VPN") } label: { Label("Вернуть мой VPN", systemImage: "arrow.uturn.backward").frame(maxWidth: .infinity) }.softButton() }
             if let l = r?.done?.notes, install, !l.isEmpty { ForEach(l, id: \.self) { Text($0).font(.footnote).foregroundStyle(Color(.secondaryLabel)).multilineTextAlignment(.center) } }
             if install, r?.done?.trust == true { card { Text("Не открывается?").font(.headline); Row(n: 1, text: "Откройте «Настройки», «Основные», «VPN и управление устройством»."); Row(n: 2, text: "Нажмите на свой Apple ID и «Доверять». Это нужно один раз.") } }
         }
@@ -103,15 +104,18 @@ struct QuestionView: View {
     private func main(_ t: String, _ f: @escaping () -> Void) -> some View { Button(action: f) { Text(t).fontWeight(.semibold).frame(maxWidth: .infinity) }.mainButton() }
 }
 struct LoopbackGuide: View {
+    @AppStorage("tap-on") private var tap = false
     var waiting: String?; @EnvironmentObject private var engine: Engine; @State private var conf: URL?
     var body: some View {
         VStack(spacing: 16) {
             VStack(spacing: 6) { Text("Включите Loopback").font(.title3.bold()); Text("Это VPN, который ведёт на этот же iPhone. Через него приложение и ставит программы.").foregroundStyle(Color(.secondaryLabel)) }.multilineTextAlignment(.center)
+            if tap { Button { OneTap.run("Loopback") } label: { Label("Включить Loopback", systemImage: "bolt.fill").fontWeight(.semibold).frame(maxWidth: .infinity) }.mainButton() }
             VStack(alignment: .leading, spacing: 14) {
                 Row(n: 1, text: "Поставьте WireGuard из App Store."); Link("Открыть App Store", destination: URL(string: "https://apps.apple.com/app/id1441195209")!).padding(.leading, 36)
                 Row(n: 2, text: "Добавьте в него Loopback: нажмите кнопку и выберите WireGuard."); Button("Добавить Loopback") { Task { if let p: String = try? await engine.ask("wireguard", ["folder": FileManager.default.temporaryDirectory.path]) { conf = URL(fileURLWithPath: p) } } }.padding(.leading, 36)
                 Row(n: 3, text: "Выключите другой VPN, включите Loopback в WireGuard и вернитесь сюда.")
             }.panel()
+            if !tap, waiting == nil { NavigationLink("Включать одним нажатием", value: Route.oneTap).font(.subheadline.weight(.semibold)) }
             Text("iPhone держит включённым только один VPN, поэтому обычный отключится. Для установки он не нужен: файл уже на iPhone.").font(.footnote).foregroundStyle(Color(.secondaryLabel)).multilineTextAlignment(.center)
             if let waiting { HStack(spacing: 10) { ProgressView(); Text(waiting) }.multilineTextAlignment(.center) }
         }.sheet(item: Binding(get: { conf.map(Doc.init) }, set: { conf = $0?.url })) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
@@ -153,7 +157,7 @@ struct Installer: View {
             } header: { Head("Мои приложения") } footer: { Text("С бесплатным Apple ID подпись работает 7 дней, а приложений может быть не больше трёх.") } }
             if s != nil, engine.me == nil { Section { Button { Task { await store.updateSelf() } } label: { Label("Ставить и продлевать само себя", systemImage: "arrow.triangle.2.circlepath") } } footer: { Text("Переустановит Coder Verifure через этот установщик. После этого siboot больше не нужен. Приложение закроется, откройте его снова.") } }
             Section {
-                NavigationLink(value: Route.help) { Label("Инструкция", systemImage: "questionmark.circle.fill") }; NavigationLink(value: Route.certs) { Label("Сертификаты", systemImage: "checkmark.seal.fill") }; NavigationLink(value: Route.move) { Label("Перенести из siboot", systemImage: "arrow.right.arrow.left") }; Button { log = true } label: { Label("Журнал", systemImage: "text.alignleft") }
+                NavigationLink(value: Route.help) { Label("Инструкция", systemImage: "questionmark.circle.fill") }; NavigationLink(value: Route.oneTap) { Label("Loopback одним нажатием", systemImage: "bolt.fill") }; NavigationLink(value: Route.certs) { Label("Сертификаты", systemImage: "checkmark.seal.fill") }; NavigationLink(value: Route.move) { Label("Перенести из siboot", systemImage: "arrow.right.arrow.left") }; Button { log = true } label: { Label("Журнал", systemImage: "text.alignleft") }
                 if s?.device.paired == true { Button("Забыть связку", role: .destructive) { forget = true } }
             } header: { Head("Дополнительно") }
         }.listStyle(.insetGrouped).navigationTitle("Установка").bigTitle().modifier(Avatar()).modifier(Destinations())

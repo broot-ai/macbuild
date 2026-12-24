@@ -1,0 +1,21 @@
+import SwiftUI
+import UserNotifications
+
+enum Reminder {
+    static func plan(_ text: String, after seconds: TimeInterval) async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return false }
+        let content = UNMutableNotificationContent()
+        content.title = text
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false)
+        return (try? await center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger))) != nil
+    }
+}
+
+struct ReminderButton: View {
+    @State private var done = false
+    var body: some View {
+        Button(done ? "Напомним" : "Напомнить через минуту") { Task { done = await Reminder.plan("Пора!", after: 60) } }
+    }
+}

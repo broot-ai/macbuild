@@ -1,0 +1,35 @@
+import SwiftUI
+
+struct Post: Codable, Identifiable {
+    let id: Int
+    let title: String
+}
+
+struct PostsView: View {
+    @State private var posts: [Post] = []
+    @State private var problem: String?
+    @State private var loading = true
+
+    var body: some View {
+        List(posts) { Text($0.title) }
+            .overlay {
+                if loading { ProgressView() } else if let problem { Text(problem).padding() }
+            }
+            .refreshable { await load() }
+            .task { await load() }
+    }
+
+    private func load() async {
+        defer { loading = false }
+        do {
+            // Замените адрес на свой
+            let url = URL(string: "https://jsonplaceholder.typicode.com/posts")!
+            let (data, answer) = try await URLSession.shared.data(from: url)
+            guard (answer as? HTTPURLResponse)?.statusCode == 200 else { problem = "Сервер не ответил"; return }
+            posts = try JSONDecoder().decode([Post].self, from: data)
+            problem = nil
+        } catch {
+            problem = "Не получилось загрузить. Проверьте интернет."
+        }
+    }
+}

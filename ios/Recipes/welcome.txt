@@ -1,0 +1,21 @@
+import SwiftUI
+
+struct FirstRun<Content: View>: View {
+    @AppStorage("welcomed") private var welcomed = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content.sheet(isPresented: Binding(get: { !welcomed }, set: { if !$0 { welcomed = true } })) {
+            VStack(alignment: .leading, spacing: 24) {
+                Text("Добро пожаловать").font(.largeTitle.bold())
+                Label("Записывайте мысли за секунду", systemImage: "square.and.pencil")
+                Label("Всё хранится только на iPhone", systemImage: "lock")
+                Spacer()
+                Button { welcomed = true } label: { Text("Начать").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+            }
+            .padding(28)
+            .interactiveDismissDisabled()
+        }
+    }
+}

@@ -1,0 +1,39 @@
+import SwiftUI
+import StoreKit
+
+// Покупку с этим номером сначала создайте в App Store Connect
+@MainActor final class Shop: ObservableObject {
+    static let id = "com.example.app.pro"
+    @Published var product: Product?
+    @Published var owned = false
+
+    func load() async {
+        product = try? await Product.products(for: [Self.id]).first
+        await check()
+    }
+
+    func buy() async {
+        guard let product, let result = try? await product.purchase() else { return }
+        if case .success(.verified(let deal)) = result { await deal.finish(); owned = true }
+    }
+
+    func check() async {
+        for await item in Transaction.currentEntitlements {
+            if case .verified(let deal) = item, deal.productID == Self.id { owned = true }
+        }
+    }
+}
+
+struct ShopView: View {
+    @StateObject private var shop = Shop()
+    var body: some View {
+        VStack(spacing: 16) {
+            if shop.owned { Label("Куплено", systemImage: "checkmark.seal.fill") }
+            else if let product = shop.product { Button("Купить за \(product.displayPrice)") { Task { await shop.buy() } }.buttonStyle(.borderedProminent) }
+            else { ProgressView() }
+            // Apple требует кнопку восстановления
+            Button("Восстановить покупки") { Task { try? await AppStore.sync(); await shop.check() } }
+        }
+        .task { await shop.load() }
+    }
+}

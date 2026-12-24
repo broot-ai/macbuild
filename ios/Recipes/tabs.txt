@@ -1,0 +1,11 @@
+import SwiftUI
+
+struct MainTabs: View {
+    var body: some View {
+        TabView {
+            Text("Главная").tabItem { Label("Главная", systemImage: "house.fill") }
+            Text("Поиск").tabItem { Label("Поиск", systemImage: "magnifyingglass") }
+            Text("Профиль").tabItem { Label("Профиль", systemImage: "person.fill") }
+        }
+    }
+}

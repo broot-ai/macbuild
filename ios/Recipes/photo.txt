@@ -1,0 +1,18 @@
+import SwiftUI
+import PhotosUI
+
+struct PhotoChooser: View {
+    @State private var choice: PhotosPickerItem?
+    @State private var picture: UIImage?
+
+    var body: some View {
+        VStack(spacing: 20) {
+            if let picture { Image(uiImage: picture).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 20)) }
+            PhotosPicker("Выбрать фото", selection: $choice, matching: .images).buttonStyle(.borderedProminent)
+        }
+        .padding()
+        .task(id: choice) {
+            if let data = try? await choice?.loadTransferable(type: Data.self) { picture = UIImage(data: data) }
+        }
+    }
+}

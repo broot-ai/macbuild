@@ -20,10 +20,10 @@ struct AboutPage: View {
                 Text("Своё приложение без своего Mac").font(.show(56)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Сегодня приложение можно написать вместе с ИИ за вечер. А дальше стена: чтобы собрать его и поставить на iPhone, нужен Mac.")
-                    Text("Я сделал Coder Verifure, чтобы этой стены не было. Он берёт виртуальный Mac у GitHub, собирает ваш код и ставит готовое приложение на iPhone.")
+                    Text("Я сделал Coder Verifure, чтобы этой стены не было. Он собирает ваш код на облачном Mac и ставит готовое приложение на iPhone.")
                     Text("Сервис бесплатный. Я сделал его не на продажу, а чтобы вы просто им пользовались.")
                 }.font(.title3).lineSpacing(4).foregroundStyle(.white.opacity(0.88))
-                Text("Автор Coder Verifure").font(.headline).foregroundStyle(.gold)
+                HStack(spacing: 18) { Image("Author").resizable().scaledToFit().frame(width: 112).accessibilityHidden(true); VStack(alignment: .leading, spacing: 3) { Text("Автор Coder Verifure").font(.headline).foregroundStyle(.gold); Text("Делаю сервис для тех, кто пишет приложения вместе с ИИ.").font(.subheadline).foregroundStyle(.white.opacity(0.65)) } }
                 Link(destination: URL(string: "https://t.me/verifure")!) { Label("Написать мне в Telegram", systemImage: "paperplane.fill").fontWeight(.semibold).frame(maxWidth: .infinity).padding(.vertical, 5) }.mainButton(gold: true)
                 VStack(alignment: .leading, spacing: 16) {
                     fact("lock.fill", "Код лежит в вашем GitHub", "Пароль Apple ID уходит с iPhone прямо в Apple и нигде не хранится.")

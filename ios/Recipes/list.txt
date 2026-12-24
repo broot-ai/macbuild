@@ -1,0 +1,30 @@
+import SwiftUI
+
+struct Note: Identifiable, Codable {
+    var id = UUID()
+    var title: String
+}
+
+struct NotesList: View {
+    @State private var notes = [Note(title: "Купить хлеб"), Note(title: "Позвонить маме")]
+    @State private var query = ""
+
+    private var found: [Note] {
+        query.isEmpty ? notes : notes.filter { $0.title.localizedCaseInsensitiveContains(query) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(found) { Text($0.title) }
+                    .onDelete { rows in
+                        let ids = rows.map { found[$0].id }
+                        notes.removeAll { ids.contains($0.id) }
+                    }
+            }
+            .overlay { if found.isEmpty { Text("Ничего нет").foregroundStyle(.secondary) } }
+            .navigationTitle("Заметки")
+            .searchable(text: $query, prompt: "Найти")
+        }
+    }
+}

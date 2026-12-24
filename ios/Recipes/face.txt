@@ -1,0 +1,21 @@
+import SwiftUI
+import LocalAuthentication
+
+// В project.yml нужен текст доступа: NSFaceIDUsageDescription
+struct LockedView<Content: View>: View {
+    @ViewBuilder let content: Content
+    @State private var open = false
+
+    var body: some View {
+        if open { content } else {
+            Button("Открыть", systemImage: "faceid") { Task { await unlock() } }
+                .buttonStyle(.borderedProminent)
+                .task { await unlock() }
+        }
+    }
+
+    private func unlock() async {
+        let context = LAContext()
+        open = (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Чтобы открыть приложение")) == true
+    }
+}

@@ -1,0 +1,23 @@
+import SwiftUI
+
+struct DeleteAccount: View {
+    let remove: () async throws -> Void
+    @State private var ask = false
+    @State private var busy = false
+    @State private var problem: String?
+
+    var body: some View {
+        Button("Удалить аккаунт", role: .destructive) { ask = true }
+            .disabled(busy)
+            .confirmationDialog("Удалить аккаунт и все данные?", isPresented: $ask, titleVisibility: .visible) {
+                Button("Удалить навсегда", role: .destructive) {
+                    Task {
+                        busy = true
+                        do { try await remove() } catch { problem = "Не получилось. Попробуйте ещё раз." }
+                        busy = false
+                    }
+                }
+            }
+            .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) { Button("Понятно") {} }
+    }
+}

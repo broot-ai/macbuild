@@ -102,7 +102,8 @@ struct AppPage: View {
                         if on == nil { tap("Живой iPhone", "hand.tap.fill", .blue, "Нажимайте на своё приложение сами") { go(p, live: true) }; line }
                         link("Код", "chevron.left.forwardslash.chevron.right", .indigo, store.drafts[id].map { "Не сохранено: \($0.count)" }, .code(id, nil, nil)); line
                         link("Написать с ИИ", "sparkles", .purple, nil, .ai(id, last?.status == .failure ? last?.id : nil)); line
-                        link("Версии кода", "clock.arrow.circlepath", .orange, nil, .versions(id))
+                        link("Версии кода", "clock.arrow.circlepath", .orange, nil, .versions(id)); line
+                        link("Путь в App Store", "flag.checkered", .green, nil, .road(id))
                     }
                     block("Сведения о приложении") {
                         fact("Репозиторий", p.repo.split(separator: "/").last.map(String.init) ?? p.repo)

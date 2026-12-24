@@ -7,6 +7,11 @@ struct Tools: View {
     var body: some View {
         NavigationStack(path: $store.paths[2]) {
             ScrollView { LazyVStack(alignment: .leading, spacing: 26) {
+                VStack(alignment: .leading, spacing: 12) { Text("Без сайта и VPN").font(.title3.bold()); VStack(spacing: 0) {
+                    own("Путь в App Store", "Все шаги, тексты и причины отказа", "flag.checkered", .road("all")); Divider().padding(.leading, 60)
+                    own("Готовый код", "\(Recipe.all.count) экранов и функций на Swift", "curlybraces", .recipes); Divider().padding(.leading, 60)
+                    own("Просьбы к ИИ", "Формулировки, с которыми код собирается", "text.bubble", .asks)
+                }.background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous)) }
                 ForEach(toolGroups, id: \.0) { g in let l = g.1.filter { find.isEmpty || "\($0.name) \($0.text)".localizedCaseInsensitiveContains(find) }
                     if !l.isEmpty { VStack(alignment: .leading, spacing: 12) { Text(g.0).font(.title3.bold()); LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 12)], spacing: 12) { ForEach(l, id: \.id) { t in
                         NavigationLink(value: Route.web(t.name, "/toolkit/?tool=\(t.id)")) { VStack(alignment: .leading, spacing: 10) { Image(systemName: t.icon).font(.title2).foregroundStyle(.tone).frame(height: 28); Text(t.name).font(.headline).multilineTextAlignment(.leading); Text(t.text).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading); Spacer(minLength: 0) }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous)) }.buttonStyle(.plain) } } } } }
@@ -15,6 +20,7 @@ struct Tools: View {
         }
     }
 }
+extension Tools { func own(_ t: String, _ s: String, _ i: String, _ r: Route) -> some View { NavigationLink(value: r) { HStack { IconRow(icon: i, title: t, text: s); Spacer(); Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color(.tertiaryLabel)) }.multilineTextAlignment(.leading).padding(.horizontal, 16).padding(.vertical, 8).contentShape(.rect) }.buttonStyle(.plain) } }
 /// Инструменты и инструкции живут на сайте, поэтому обновляются без новой сборки приложения
 struct WebPanel: View {
     let title: String; let path: String; @State private var busy = true; @State private var share: URL?; @State private var problem: String?

@@ -1,0 +1,19 @@
+import SwiftUI
+
+struct SavedItem: Codable, Identifiable {
+    var id = UUID()
+    var title: String
+}
+
+@MainActor final class ItemStore: ObservableObject {
+    @Published var items: [SavedItem] = [] { didSet { save() } }
+    private let file = URL.documentsDirectory.appending(path: "items.json")
+
+    init() {
+        if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([SavedItem].self, from: data) { items = saved }
+    }
+
+    private func save() {
+        try? JSONEncoder().encode(items).write(to: file, options: .atomic)
+    }
+}

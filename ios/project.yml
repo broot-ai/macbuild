@@ -7,7 +7,7 @@ targets:
     type: application
     platform: iOS
     deploymentTarget: "16.0"
-    sources: [App, Shared, { path: Engine, excludes: [py] }, Assets.xcassets, { path: Widgets, excludes: [Entry.swift] }]
+    sources: [App, Shared, { path: Engine, excludes: [py] }, Assets.xcassets, { path: Recipes, buildPhase: resources }, { path: Widgets, excludes: [Entry.swift] }]
     dependencies: [{ target: CoderVerifureWidgets, embed: true }, { framework: Python.xcframework, embed: true }]
     postCompileScripts:
       - { name: Python, script: 'bash "$PROJECT_DIR/python.sh" embed', basedOnDependencyAnalysis: false }

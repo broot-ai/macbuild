@@ -19,6 +19,13 @@ struct Destinations: ViewModifier {
             case .move: MovePage()
             case .help: HelpPage()
             case .about: AboutPage()
+            case .oneTap: OneTapPage()
+            case .recipes: Recipes()
+            case .recipe(let r): RecipePage(id: r)
+            case .asks: Asks()
+            case .road(let p): Road(id: p)
+            case .listing(let p): ListingPage(id: p)
+            case .rules: RulesPage()
             case .web(let t, let p): WebPanel(title: t, path: p)
             }
         }
