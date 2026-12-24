@@ -125,7 +125,14 @@ def shared(ctx):
         device = pool.submit(ctx.portal.ensure_device, team, ctx.udid, ctx.device_name)
         app_ids = pool.submit(ctx.portal.app_ids, team)
         try:
-            device.result()
+            try:
+                device.result()
+            except portal_mod.PortalError as e:
+                if "in time" not in str(e):
+                    raise
+                # A slow server, not a refusal: asked once more.
+                log("install: registering this iPhone again after %s" % e)
+                ctx.portal.ensure_device(team, ctx.udid, ctx.device_name)
         except portal_mod.PortalError as e:
             raise InstallError("Apple wouldn't register this iPhone (%s)." % e)
         return Shared(cert.result(), app_ids.result())

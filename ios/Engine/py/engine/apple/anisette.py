@@ -25,8 +25,8 @@ from ..log import line as log
 # macOS-library servers in siboot's (SideInstaller Auto's) order, then the
 # Windows-library ones.
 SERVERS = [
-    "https://new.ani.sidestore.io",
     "https://mac-ani.jkcoxson.com",
+    "https://new.ani.sidestore.io",
     "https://ani.iloader.app",
     "https://ani3.stikstore.app",
     "https://ani2.iloader.app",

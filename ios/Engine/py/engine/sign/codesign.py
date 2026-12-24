@@ -327,7 +327,7 @@ def cms(cd, identity, sign=True):
         _attribute("1.2.840.113635.100.9.1", der.octets(cdhashes)),
     ])
     signed = der.set_of(*attributes)
-    signature = crypto.rsa_sign_sha256(identity.key, signed) if sign else b"\0" * ((identity.key.key_size + 7) // 8)
+    signature = crypto.rsa_sign_sha256(identity.key, signed) if sign else b"\0" * crypto.rsa_size(identity.key)
     signer = der.seq(der.integer(1), issuer_and_serial, _algorithm("2.16.840.1.101.3.4.2.1"),
                      der.ctx(0, b"".join(attributes)), _algorithm("1.2.840.113549.1.1.1"), der.octets(signature))
     certs = sorted([identity.leaf] + list(identity.chain))

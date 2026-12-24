@@ -203,6 +203,13 @@ def rsa_public_pkcs1(key):
     return op("rsa-public", key)
 
 
+def rsa_size(key):
+    """The length of a signature by `key`, in bytes: its modulus's."""
+    tag, body, _ = _read(rsa_public_pkcs1(key))
+    tag, modulus, _ = _read(body)
+    return len(modulus.lstrip(b"\0"))
+
+
 def rsa_sign_sha256(key, data):
     return op("rsa-sign", key, data)
 
