@@ -3,6 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")"; V=3.13-b11; X=Python.xcframework
 SUM=e79184f72d8fbc3dbac7fb57145396bd231fe7d0d11da81206dd4a47d9ae0295
 if [ "$1" = get ]; then
+  # Живые примеры показывают в приложении тот же код, на котором работают
+  for f in Patterns/*.swift; do cp "$f" "Recipes/p-$(basename "$f" .swift).txt"; done
   [ -d $X ] && exit 0
   curl -fsSL --retry 4 -o py.tgz "https://github.com/beeware/Python-Apple-support/releases/download/$V/Python-${V%-*}-iOS-support.${V#*-}.tar.gz"
   echo "$SUM  py.tgz" | shasum -a 256 -c - && tar xzf py.tgz $X && rm py.tgz; exit 0

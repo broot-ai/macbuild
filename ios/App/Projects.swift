@@ -22,6 +22,8 @@ struct Destinations: ViewModifier {
             case .oneTap: OneTapPage()
             case .recipes: Recipes()
             case .recipe(let r): RecipePage(id: r)
+            case .patterns: Patterns()
+            case .pattern(let i): PatternPage(id: i)
             case .asks: Asks()
             case .road(let p): Road(id: p)
             case .listing(let p): ListingPage(id: p)

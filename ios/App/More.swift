@@ -10,6 +10,7 @@ struct Tools: View {
                 VStack(alignment: .leading, spacing: 12) { Text("Без сайта и VPN").font(.title3.bold()); VStack(spacing: 0) {
                     own("Путь в App Store", "Все шаги, тексты и причины отказа", "flag.checkered", .road("all")); Divider().padding(.leading, 60)
                     own("Готовый код", "\(Recipe.all.count) экранов и функций на Swift", "curlybraces", .recipes); Divider().padding(.leading, 60)
+                    own("Приёмы интерфейса", "\(Pattern.all.count) живых примеров с кодом", "iphone.gen3", .patterns); Divider().padding(.leading, 60)
                     own("Просьбы к ИИ", "Формулировки, с которыми код собирается", "text.bubble", .asks)
                 }.background(Color.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous)) }
                 ForEach(toolGroups, id: \.0) { g in let l = g.1.filter { find.isEmpty || "\($0.name) \($0.text)".localizedCaseInsensitiveContains(find) }

@@ -12,3 +12,4 @@ ios/Info.plist
 ios/Widgets.plist
 ios/Python.xcframework
 __pycache__
+ios/Recipes/p-*.txt
