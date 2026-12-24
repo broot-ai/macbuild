@@ -1556,10 +1556,9 @@ class App:
     def pair_again(self):
         if not flow.can_self_pair():
             raise Failure(NEEDS_PAIRING_FILE % ashell.ios_text(), IMPORT_GUIDE)
-        # Pairing itself needs no Loopback, only Wi-Fi: Loopback is asked for after.
+        # Pairing itself needs no Loopback, only Wi-Fi: an install asks for it.
         self.pairing_network()
         record = self.pair_now()
-        self.check_route()
         return "Paired with %s." % record.peer.name
 
     def load_app_ids(self):
