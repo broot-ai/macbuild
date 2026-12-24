@@ -1145,7 +1145,11 @@ class App:
             if last is None:
                 session = s
                 break
-            if isinstance(last, session_mod.NotPaired) and not paired_now:
+            # iOS runs the pairing service only while it knows a paired host: no
+            # port answering means it forgot this one (its list in Developer
+            # Mode was cleared), so it is paired anew rather than restarted.
+            forgot = str(last) == session_mod.NOT_FOUND and flow.can_self_pair()
+            if (isinstance(last, session_mod.NotPaired) or forgot) and not paired_now:
                 record = flow.load_record()
                 if record is not None and record.imported:
                     # Only an iPhone that pairs with itself gets past a refused file.
