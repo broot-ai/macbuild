@@ -12,6 +12,11 @@ xcrun simctl ui booted appearance light
 export SIMCTL_CHILD_CV_SITE=http://localhost:8787; TOKEN=$(J token); P=$(J project); G=$(J good); E_=$(J bad)
 APP=app.verifure.coder; n=0
 shot() { n=$((n + 1)); SIMCTL_CHILD_CV_TOKEN="$TOKEN" SIMCTL_CHILD_CV_OPEN="${2:-}" SIMCTL_CHILD_CV_TAB="${3:-}" SIMCTL_CHILD_CV_PUSH="${4:-}" xcrun simctl launch --terminate-running-process booted $APP ${6:-} > /dev/null; sleep "${5:-7}"; xcrun simctl io booted screenshot "$OUT/$(printf %02d $n)-$1.png" 2>/dev/null; xcrun simctl spawn booted launchctl list | grep "$APP" > /dev/null || { echo "УПАЛО: $1"; }; }
+# Связка целиком: приложение объявляет себя через Bonjour, ненастоящий iPhone находит его и вводит код
+python3 -m pip install -q --break-system-packages cryptography 2>&1 | tail -1; rm -f /tmp/cv-code
+xcrun simctl privacy booted grant all $APP 2>/dev/null; SIMCTL_CHILD_SIBOOT_IOS=27.3 shot связка-ждём "" 4 "pair" 15; python3 test/pair.py sim > "$OUT/pair.txt" 2>&1 & W=$!; sleep 9; xcrun simctl io booted screenshot "$OUT/связка-код.png"; wait $W; sleep 3; xcrun simctl io booted screenshot "$OUT/связка-готово.png"; cat "$OUT/pair.txt"
+D=$(xcrun simctl get_app_container booted $APP data); find "$D/Library/Engine" -name "*log*" -exec cp {} "$OUT/" \;
+if [ -n "${ONLY_PAIR:-}" ]; then exit; fi
 TOKEN="" shot вход "" "" "" 12
 TOKEN=$(J token)
 S() { curl -s "localhost:8899/_set?s=$1" > /dev/null; }; Q() { curl -s "localhost:8787/api/builds/$1" -H "Authorization: Bearer $TOKEN" > /dev/null; }

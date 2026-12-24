@@ -71,7 +71,7 @@ struct Pair: View {
     var body: some View { VStack(spacing: 14) {
         if let code { Text(code).font(.system(size: 58, weight: .bold, design: .rounded)).monospacedDigit().tracking(8).textSelection(.enabled) } else { ProgressView().controlSize(.large) }
         Text(status).font(.headline).multilineTextAlignment(.center)
-        VStack(alignment: .leading, spacing: 12) { Row(n: 1, text: "Откройте «Настройки», «Конфиденциальность и безопасность», «Режим разработчика»."); Row(n: 2, text: "Внизу нажмите Pair with Coder Verifure. Не видно? Вернитесь назад и откройте раздел ещё раз."); Row(n: 3, text: "Введите код-пароль iPhone, потом код отсюда. Он виден и в Dynamic Island, и в уведомлении.") }.panel()
+        VStack(alignment: .leading, spacing: 12) { Row(n: 1, text: "Не закрывайте Coder Verifure. Если iOS спросит про локальную сеть, нажмите «Разрешить»."); Row(n: 2, text: "Откройте «Настройки», «Конфиденциальность и безопасность», «Режим разработчика»."); Row(n: 3, text: "Внизу, под «Другие устройства», нажмите Coder Verifure. Имя появляется за несколько секунд."); Row(n: 4, text: "Введите код-пароль iPhone, потом код отсюда. Он придёт и уведомлением.") }.panel()
         Button { UIApplication.shared.open(URL(string: "App-prefs:Privacy")!) { ok in if !ok { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) } } } label: { Text("Открыть «Настройки»").fontWeight(.semibold).frame(maxWidth: .infinity) }.mainButton()
     } }
 }
@@ -206,7 +206,7 @@ struct MovePage: View { @EnvironmentObject private var store: Store; @State priv
 
 extension Store {
     /// Запускает дело установщика и открывает его окно
-    func engine(_ what: String, _ more: [String: Any] = [:]) { Task { do { let _: Engine.Skip? = try await Engine.shared.ask(what, more); await Engine.shared.look(); Engine.shared.keep(); work = .task } catch { problem = error.localizedDescription; Buzz.bad() } } }
+    func engine(_ what: String, _ more: [String: Any] = [:]) { Task { do { if what == "pair" { await Notify.ask() }; let _: Engine.Skip? = try await Engine.shared.ask(what, more); await Engine.shared.look(); Engine.shared.keep(); work = .task } catch { problem = error.localizedDescription; Buzz.bad() } } }
     func project(bundle: String) -> Project? { projects.first { $0.bundle == bundle || UserDefaults.standard.string(forKey: "bundle-\($0.id)") == bundle } }
     func bundle(_ p: Project) -> String? { UserDefaults.standard.string(forKey: "bundle-\(p.id)") ?? p.bundle }
     /// Установка закончилась: запоминаем, какому проекту принадлежит приложение, и ставим напоминание

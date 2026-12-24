@@ -35,6 +35,7 @@ import socket
 import threading
 import time
 
+from .. import ashell
 from . import host, identity, mdns, netinfo, ways
 
 FAST_FOR = 30.0
@@ -105,6 +106,39 @@ class Announcer:
         self.sent_once = False      # an announcement got through: Local Network access is there
         self.renew = threading.Event()      # the sockets are to be made again
         self.accept_fails = 0
+        # Bonjour through the app (NSBonjourServices) comes first: the way iOS
+        # gives an app. The datagrams of ways.py only while it can't.
+        self.bonjour = "off"        # off, asked, on
+        self.bonjour_since = 0.0
+        self.ways_used = False
+
+    def _bonjour(self, now):
+        """True while Bonjour announces (or is being asked to)."""
+        if self.bonjour == "refused":
+            return False
+        if self.bonjour == "off":
+            answer = ashell.tell("bonjour", json.dumps({
+                "type": identity.SERVICE_TYPE, "name": self.identity.identifier, "port": self.ann.port,
+                "txt": dict(self.ann.txt)}))
+            if not answer:              # nobody to ask (a computer)
+                self.bonjour = "refused"
+                return False
+            self.bonjour, self.bonjour_since = "asked", now
+            self.log("bonjour: asked to announce port %d" % self.ann.port)
+        said = ashell.tell("bonjour-state")
+        if said == "on":
+            if self.bonjour != "on":
+                self.log("bonjour: announced")
+            self.bonjour = "on"
+            self.sent_once = True
+            return True
+        if said.startswith("error") or now - self.bonjour_since > 8:
+            self.log("bonjour: %s; the datagrams take over" % (said or "no answer"))
+            ashell.tell("bonjour-stop")
+            self.bonjour = "refused"
+            return False
+        self.bonjour = "asked"
+        return True
 
     def _set(self, state, text=""):
         self.state = state
@@ -184,13 +218,23 @@ class Announcer:
                     else:
                         self.renew.set()
                 if now >= due:
-                    if self._send(self.ttl):
+                    if self._bonjour(now):
+                        misses = 0
+                        due = now + 1.0
+                    elif self._send(self.ttl):
+                        self.ways_used = True
                         misses = 0
                     elif self.sent_once:
                         misses += 1
-                        if misses == 3:             # once until one gets through again
+                        if misses % 6 == 3:             # once until one gets through again
                             self.log("3 announcements in a row got nowhere: making the sockets again")
                             self.renew.set()
+                    else:
+                        # Nothing gets out: iOS is still asking about the local
+                        # network, or it was refused. Bonjour is tried again.
+                        misses += 1
+                        if misses % 4 == 0:
+                            self.bonjour = "off"
                     due = now + (1.0 if now - self.fast_since < FAST_FOR else self.interval)
                 for w in self.ways:
                     w.drain()
@@ -247,6 +291,8 @@ class Announcer:
             self.log("can't listen again yet: %s" % e)
             return False
         self._announcement(net.ip, self.listener.getsockname()[1])
+        ashell.tell("bonjour-stop")
+        self.bonjour = "off"
         self.fast_since = time.time()
         self.log("announcing again on port %d through %s; A %s" % (
             self.ann.port, ", ".join(w.id for w in self.ways), net.ip))
@@ -304,7 +350,8 @@ class Announcer:
     # -- the end -----------------------------------------------------------------------
 
     def _close(self):
-        for _ in range(2):
+        ashell.tell("bonjour-stop")
+        for _ in range(2 if self.ways_used else 0):
             self._send(0)
         for w in self.ways:
             w.close()

@@ -19,7 +19,7 @@ TRIES = 3
 WAIT_FOR_DEVICE = 10 * 60
 # The first sends happen with a-Shell in front (the tap on Pair), where iOS
 # asks for Local Network access; nothing sent by then means it was refused.
-LOCAL_NETWORK_WAIT = 20
+LOCAL_NETWORK_WAIT = 60
 CANCELLED = "Pairing cancelled."
 LOCAL_NETWORK = "%s may not use the local network: turn it on in Settings › Privacy & Security › Local Network." % \
     ashell.app_name()

@@ -41,7 +41,7 @@ struct EState: Decodable {
     nonisolated private static let line = DispatchQueue(label: "engine", qos: .userInitiated, attributes: .concurrent)
     nonisolated private static let first: String? = {
         let b = Bundle.main.bundleURL, lib = URL.libraryDirectory.appendingPathComponent("Engine"), v = ProcessInfo.processInfo.operatingSystemVersion
-        setenv("SIBOOT_HOME", lib.path, 1); setenv("SIBOOT_IOS", "\(v.majorVersion).\(v.minorVersion)", 1); setenv("CV_SELF", Bundle.main.bundleIdentifier ?? "", 1)
+        setenv("SIBOOT_HOME", lib.path, 1); setenv("SIBOOT_IOS", "\(v.majorVersion).\(v.minorVersion)", 0); setenv("CV_SELF", Bundle.main.bundleIdentifier ?? "", 1)
         guard let e = cv_start(b.appendingPathComponent("python").path, b.appendingPathComponent("py").path, URL.cachesDirectory.appendingPathComponent("py").path, { name, parts, count, size in Native.answer(name, parts, count, size) }) else { return nil }
         defer { free(e) }; return String(cString: e)
     }()
@@ -62,7 +62,7 @@ struct EState: Decodable {
     func look() async {
         guard ready, let s: EState = try? await ask("state") else { return }; state = s
         // Пока идёт работа, приложение не должно засыпать: человек уходит в «Настройки» и WireGuard
-        if s.busy != held { held = s.busy; Awake.hold(s.busy) }
+        if s.busy != held { held = s.busy; Awake.hold(s.busy) } else if held { Awake.check() }
         if s.pairing?.code != code { code = s.pairing?.code; if let code { Notify.code(code) } else { Notify.noCode() } }
     }
     /// Экран установщика открыт или идёт работа: обновляем состояние
@@ -79,7 +79,11 @@ struct EState: Decodable {
 }
 extension Notify {
     /// Код связки виден поверх «Настроек»
-    static func code(_ c: String) { let n = UNMutableNotificationContent(); n.title = "Код: \(c)"; n.body = "Введите его в «Настройках»."; n.sound = .default; n.interruptionLevel = .timeSensitive; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "pair", content: n, trigger: nil)); Island.code(c) }
+    static func code(_ c: String) { let n = UNMutableNotificationContent(); n.title = "Код: \(c)"; n.body = "Введите его в «Настройках»."; n.sound = .default; n.interruptionLevel = .timeSensitive; UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "pair", content: n, trigger: nil)); Island.code(c)
+        #if DEBUG && targetEnvironment(simulator)
+        try? c.write(toFile: "/tmp/cv-code", atomically: true, encoding: .utf8)
+        #endif
+    }
     static func noCode() { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["pair"]); Island.code(nil) }
 }
 
@@ -93,11 +97,26 @@ enum Awake {
             player = try? AVAudioPlayer(data: silence); player?.numberOfLoops = -1; player?.volume = 0.01; player?.play()
         } else if count == 0, let p = player { p.stop(); player = nil; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     }
+    /// Звонок или другое приложение могли остановить звук: включаем снова
+    static func check() { lock.lock(); defer { lock.unlock() }; if let p = player, !p.isPlaying { try? AVAudioSession.sharedInstance().setActive(true); p.play() } }
     /// Секунда тишины в WAV
     private static let silence: Data = {
         let n: UInt32 = 8000 * 2; var d = Data("RIFF".utf8); func u32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }; func u16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
         u32(36 + n); d.append(Data("WAVEfmt ".utf8)); u32(16); u16(1); u16(1); u32(8000); u32(16000); u16(2); u16(16); d.append(Data("data".utf8)); u32(n); d.append(Data(count: Int(n))); return d
     }()
+}
+
+/// Объявляет Coder Verifure в сети официальным способом iOS (Bonjour). «Настройки» показывают такие имена в «Режиме разработчика»
+final class Pairable: NSObject, NetServiceDelegate {
+    nonisolated(unsafe) static let shared = Pairable()
+    private(set) var state = "off"; private var service: NetService?
+    func start(_ type: String, _ name: String, _ port: Int, _ txt: [String: String]) {
+        stop(); state = "asked"; let s = NetService(domain: "local.", type: type + ".", name: name, port: Int32(port)); s.delegate = self; s.includesPeerToPeer = false
+        s.setTXTRecord(NetService.data(fromTXTRecord: txt.mapValues { Data($0.utf8) })); s.schedule(in: .main, forMode: .common); s.publish(options: .noAutoRename); service = s
+    }
+    func stop() { service?.delegate = nil; service?.stop(); service = nil; state = "off" }
+    func netServiceDidPublish(_ sender: NetService) { state = "on" }
+    func netService(_ sender: NetService, didNotPublish e: [String: NSNumber]) { state = "error \(e[NetService.errorCode] ?? 0)" }
 }
 
 /// Ответы движку: криптография самой iOS, список сетей, открыть адрес
@@ -125,6 +144,10 @@ enum Native {
         case "rsa-public": try need(1); guard let p = SecKeyCopyPublicKey(try rsa(a[0])), let d = SecKeyCopyExternalRepresentation(p, nil) else { throw Bad() }; return d as Data
         case "rsa-sign": try need(2); guard let s = SecKeyCreateSignature(try rsa(a[0]), .rsaSignatureMessagePKCS1v15SHA256, a[1] as CFData, nil) else { throw Bad() }; return s as Data
         case "app:net": return Data(networks().utf8)
+        case "app:bonjour": guard let d = a.first, let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let type = o["type"] as? String, let name = o["name"] as? String, let port = o["port"] as? Int, let txt = o["txt"] as? [String: String] else { throw Bad() }
+            DispatchQueue.main.async { Pairable.shared.start(type, name, port, txt) }; return Data("1".utf8)
+        case "app:bonjour-state": return Data(DispatchQueue.main.sync { Pairable.shared.state }.utf8)
+        case "app:bonjour-stop": DispatchQueue.main.async { Pairable.shared.stop() }; return Data()
         case "app:hold": Awake.hold(a.first == Data("1".utf8)); return Data()
         case "app:open": guard let s = a.first.flatMap({ String(data: $0, encoding: .utf8) }), let u = URL(string: s) else { return Data("0".utf8) }
             let done = DispatchSemaphore(value: 0); nonisolated(unsafe) var ok = false; DispatchQueue.main.async { UIApplication.shared.open(u) { ok = $0; done.signal() } }; _ = done.wait(timeout: .now() + 5); return Data((ok ? "1" : "0").utf8)

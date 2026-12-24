@@ -24,6 +24,7 @@ targets:
         CADisableMinimumFrameDurationOnPhone: true
         BGTaskSchedulerPermittedIdentifiers: [app.verifure.coder.refresh]
         UIBackgroundModes: [fetch, audio]
+        NSBonjourServices: [_remotepairing-pairable-host._tcp, _remotepairing._tcp]
         NSLocalNetworkUsageDescription: Чтобы связать iPhone с приложением и ставить на него ваши IPA.
         NSSupportsLiveActivities: true
         UIFileSharingEnabled: true

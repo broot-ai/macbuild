@@ -743,16 +743,8 @@ class App:
         if not flow.can_self_pair():
             raise Failure(NEEDS_PAIRING_FILE % ashell.ios_text(), IMPORT_GUIDE)
         self.pairing_network()
-        go = self.ask("pairing", "Pair this iPhone", button="Start pairing", steps=[
-            "Tap Start pairing, then open Settings › Privacy & Security › Developer Mode.",
-            "Tap Pair with siboot at the bottom.",
-            "Enter your passcode, then siboot's code.",
-            "Come back to %s." % ashell.app_name()], notes=[
-            "No Developer Mode in Settings? It appears once pairing starts.",
-            "A Picture in Picture keeps siboot running while you're in Settings, and shows the code."]) is True
-        if not go:
-            raise Cancelled("Pairing cancelled.")
-
+        # No question first: the app shows the steps while it is announced, so that
+        # Settings has it from the moment the person gets there.
         def on_event(kind, value):
             # Called from the announcer's threads: shown, never raised from.
             if kind == "waiting":
@@ -1564,9 +1556,10 @@ class App:
     def pair_again(self):
         if not flow.can_self_pair():
             raise Failure(NEEDS_PAIRING_FILE % ashell.ios_text(), IMPORT_GUIDE)
+        # Pairing itself needs no Loopback, only Wi-Fi: Loopback is asked for after.
         self.pairing_network()
-        self.check_route()
         record = self.pair_now()
+        self.check_route()
         return "Paired with %s." % record.peer.name
 
     def load_app_ids(self):
