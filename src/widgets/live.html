@@ -16,7 +16,7 @@ $('n').textContent=d.n||'Сборка';$('c').textContent=d.k?'№'+d.k:'';
 $('p').innerHTML='';(d.p||'').split('').forEach(function(c){var i=document.createElement('i');i.className=c;$('p').append(i)});
 var T={q:'Ждём свободный Mac',r:d.i?'IPA готов, делаем снимки':d.w||'Mac собирает проект',s:'Готово',f:d.e||'Не собралось',c:'Остановлено'};
 $('s').textContent=T[d.s]||'Загружаем…';$('s').style.color=d.s=='s'?'var(--g)':d.s=='f'?'var(--r)':'';
-$('m').textContent=note||(d.s=='q'?(d.a>1?'GitHub не нашёл Mac, встали в очередь ещё раз':'Обычно 5–10 минут. Чат можно закрыть, я напишу'):d.s=='f'?d.h||'':'');
+$('m').textContent=note||(d.s=='q'?(d.a>1?'Mac не нашёлся, встали в очередь ещё раз':'Обычно 5–10 минут. Чат можно закрыть, я напишу'):d.s=='f'?d.h||'':'');
 var L=[];if(live())L.push(['Остановить','x','x']);
 if(d.i)L.unshift(['Прислать IPA','i']);
 if(d.s=='s'&&d.g)L.push(['Снимки экрана','c','x']);

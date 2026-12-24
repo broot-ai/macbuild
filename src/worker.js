@@ -99,7 +99,7 @@ async function setup(env, url) {
   const manifest = {
     name: `VibeMac ${env.OWNER_GITHUB}`, url: url.origin, redirect_url: `${url.origin}/setup/done`,
     callback_urls: [`${url.origin}/auth/callback`], setup_url: `${url.origin}/?installed=1`, public: true,
-    description: 'Собирает и проверяет приложения для iPhone на Mac от GitHub Actions.',
+    description: 'Собирает и проверяет приложения для iPhone на облачном Mac.',
     default_permissions: { actions: 'write', contents: 'write', workflows: 'write', metadata: 'read' }, default_events: [],
   };
   const action = `${web(env)}/${org ? `organizations/${env.OWNER_GITHUB}/` : ''}settings/apps/new?state=${state}`;
