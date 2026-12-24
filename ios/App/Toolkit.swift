@@ -19,6 +19,9 @@ struct CodeBox: View {
             }.fileImporter(isPresented: $pick, allowedContentTypes: types) { r in Task { do { if let u = try? r.get() { text = String(Self.decode(try await Files.load(u)).suffix(400_000)) } } catch { bad = error.localizedDescription } } }
             if let bad { Text(bad).foregroundStyle(.red) }
         } header: { Head(title) }
+        #if DEBUG
+        .onAppear { if Demo.on, text.isEmpty { text = Demo.text[title] ?? "" } }
+        #endif
     }
     nonisolated static func decode(_ d: Data) -> String { d.starts(with: [0xFF, 0xFE]) || d.starts(with: [0xFE, 0xFF]) ? String(data: d, encoding: .utf16) ?? "" : String(decoding: d, as: UTF8.self) }
 }
@@ -67,12 +70,22 @@ struct FileRow: View { let title: String; var icon = "folder.fill"; let types: [
 }
 extension UTType { static let ipa = UTType(filenameExtension: "ipa") ?? .data }
 /// Одинаковый вид у всех инструментов
-struct ToolForm<C: View>: View { @ViewBuilder let content: C; var body: some View { Form { content }.scrollDismissesKeyboard(.interactively) } }
+struct ToolForm<C: View>: View { var intro = false; @ViewBuilder let content: C; @Environment(\.tool) private var tool
+    var body: some View { Form { if intro, let t = Self.about(tool) { Section { VStack(spacing: 14) { Image(systemName: t.0).font(.system(size: 30, weight: .semibold)).foregroundStyle(.white).frame(width: 72, height: 72).background(Color.tone.gradient, in: RoundedRectangle(cornerRadius: 17, style: .continuous)).accessibilityHidden(true); Text(t.1).font(.headline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }.frame(maxWidth: .infinity).padding(.vertical, 8).listRowBackground(Color.clear) } }; content }.scrollDismissesKeyboard(.interactively) }
+    static func about(_ id: String) -> (String, String)? { switch id { case "ipa": return ("shippingbox.fill", "Узнайте до установки, что внутри и что не понравится App Store"); case "shots": return ("photo.artframe", "Рамка iPhone, фон и заголовок в точном размере App Store"); default: return toolGroups.flatMap(\.1).first { $0.id == id }.map { ($0.icon, $0.text) } } }
+}
+private struct ToolKey: EnvironmentKey { static let defaultValue = "" }
+extension EnvironmentValues { var tool: String { get { self[ToolKey.self] } set { self[ToolKey.self] = newValue } } }
+#if DEBUG
+/// Примеры для снимков проверки: видно не пустой экран, а результат
+enum Demo { static let on = ProcessInfo.processInfo.environment["CV_PUSH"]?.hasSuffix(":demo") == true
+    static let text: [String: String] = ["Ответ сервера": "{\"id\": 1, \"user_name\": \"Аня\", \"tags\": [\"a\"]}", "JSON": "{\n  \"name\": \"Далия\",\n  \"level\": 3,\n}", "Журнал сборки": "/App/Home.swift:12:9: error: cannot find 'Lesson' in scope\n** BUILD FAILED **", "Отчёт о сбое": "Process:  Dalia [310]\nVersion:  1.0 (4)\nException Type:  EXC_BREAKPOINT (SIGTRAP)\n\nThread 0 Crashed:\n0  libswiftCore.dylib  _assertionFailure\n1  Dalia  HomeView.load() + 120\n", "Код SwiftUI": "Button { play() } label: {\n    Image(systemName: \"play\")\n}\nText(name).onTapGesture { open() }", "Код Swift": "struct Home: View {\nvar body: some View {\nText(\"Привет\")\n.font(.title)\n}\n}", "Было": "let a = 1\nlet b = 2\nprint(a)", "Стало": "let a = 1\nlet b = 3\nprint(a + b)", "Основной язык": "\"hello\" = \"Hello, %@\";\n\"bye\" = \"Good bye\";", "Перевод": "\"hello\" = \"Привет\";", "Или вставьте текст": "<plist version=\"1.0\"><dict><key>CFBundleName</key><string>Далия</string><key>UIRequiresFullScreen</key><true/></dict></plist>"] }
+#endif
 struct Tip: View { let t: String; init(_ t: String) { self.t = t }; var body: some View { Text(t).font(.subheadline).foregroundStyle(Color(.secondaryLabel)) } }
 
 struct ToolPage: View { let id: String
     static func name(_ id: String) -> String { ["ipa": "Проверка IPA", "shots": "Снимки для App Store"][id] ?? toolGroups.flatMap(\.1).first { $0.id == id }?.name ?? "Инструмент" }
-    var body: some View { page.navigationTitle(Self.name(id)).navigationBarTitleDisplayMode(.inline) }
+    var body: some View { page.environment(\.tool, id).navigationTitle(Self.name(id)).navigationBarTitleDisplayMode(.inline) }
     @ViewBuilder private var page: some View {
         switch id {
         case "ipa": IPACheck(); case "shots": ShotStudio(); case "prompt": PromptTool(); case "project": ProjectTool(); case "perms": PermsTool(); case "codable": CodableTool(); case "scale": ScaleTool()
@@ -154,7 +167,7 @@ private struct StoreTool: View { @State private var v = ["", "", "", "", ""]
     private let f: [(String, Int, String)] = [("Название", 30, ""), ("Подзаголовок", 30, ""), ("Ключевые слова", 100, "Через запятую и без пробелов."), ("Рекламный текст", 170, "Его можно менять без новой версии."), ("Описание", 4000, "")]
     var body: some View { let l = Make.store(name: v[0], sub: v[1], keys: v[2], promo: v[3], desc: v[4]); ToolForm {
         if !l.isEmpty { Section { ForEach(l) { CheckRow(c: $0) } } }
-        ForEach(f.indices, id: \.self) { i in let n = v[i].count, over = n > f[i].1; Section { TextField(f[i].0, text: $v[i], axis: .vertical).lineLimit(i > 2 ? 3...12 : 1...4) } header: { HStack { Head(f[i].0); Spacer(); Text("\(n) из \(f[i].1)").monospacedDigit().foregroundStyle(over ? Color.red : Color(.secondaryLabel)).textCase(nil) } } footer: { if !f[i].2.isEmpty { Text(f[i].2) } } }
+        ForEach(f.indices, id: \.self) { i in let n = v[i].count, over = n > f[i].1; Section { TextField(f[i].0, text: $v[i], axis: .vertical).lineLimit(i > 2 ? 3...12 : 1...4) } header: { HStack { Head(f[i].0); Spacer(); Text("\(n) из \(String(f[i].1))").monospacedDigit().foregroundStyle(over ? Color.red : Color(.secondaryLabel)).textCase(nil) } } footer: { if !f[i].2.isEmpty { Text(f[i].2) } } }
     } }
 }
 private struct StringsTool: View { @State private var a = ""; @State private var b = ""
@@ -162,7 +175,7 @@ private struct StringsTool: View { @State private var a = ""; @State private var
         if !a.trimmed.isEmpty, !b.trimmed.isEmpty { Section { ForEach(Make.compare(a, b)) { CheckRow(c: $0) } } header: { Head("Результат") } } } }
 }
 private struct PrivacyTool: View { @State private var m: Any?; @State private var name = ""; @State private var uses: Set<String>?; @State private var n = 0; @State private var bad: String?
-    var body: some View { ToolForm {
+    var body: some View { ToolForm(intro: true) {
         Section { FileRow(title: name.isEmpty ? "Выбрать PrivacyInfo.xcprivacy" : name, icon: "hand.raised.fill", types: [.data, .propertyList]) { l in go { let d = try await Files.load(l[0], max: 2_000_000); m = try Plist.read(d); name = l[0].lastPathComponent } }
             FileRow(title: n > 0 ? "Файлов кода: \(n)" : "Добавить код для сверки", icon: "curlybraces", types: [.swiftSource, .objectiveCSource, .zip], many: true) { l in go { let r = try await Self.scan(l); uses = r.0; n = r.1 } } } footer: { Text("Подойдут файлы Swift или ZIP всего проекта. Они остаются на iPhone.") }
         if let bad { Section { Verdict(ok: false, title: "Не получилось", text: bad) } }
@@ -182,14 +195,14 @@ private struct AccessTool: View { @State private var src = ""
 
 // MARK: ссылки
 private struct DeepTool: View { @State private var u = ""; @State private var said: String?
-    var body: some View { let s = u.trimmed, m = s.first(#"^([a-zA-Z][a-zA-Z0-9+.-]*)://([^/?#]*)([^?#]*)(\?[^#]*)?"#), bad = !s.isEmpty && (m == nil || m![1].has("(?i)^(https?|javascript|data|file|blob|about)$")); ToolForm {
+    var body: some View { let s = u.trimmed, m = s.first(#"^([a-zA-Z][a-zA-Z0-9+.-]*)://([^/?#]*)([^?#]*)(\?[^#]*)?"#), bad = !s.isEmpty && (m == nil || m![1].has("(?i)^(https?|javascript|data|file|blob|about)$")); ToolForm(intro: true) {
         Section { TextField("myapp://profile/42?tab=photos", text: $u).autocorrectionDisabled().textInputAutocapitalization(.never).keyboardType(.URL) } header: { Head("Ссылка") } footer: { if bad { Text("Нужна ссылка со своей схемой, например myapp://page. Для https есть отдельный инструмент.").foregroundStyle(.red) } else { Text("Приложение должно стоять на этом iPhone.") } }
         if let m, !bad { Section { LabeledContent("Схема", value: m[1]); LabeledContent("Адрес", value: (m[2] + m[3]).isEmpty ? "Пусто" : m[2] + m[3]); ForEach(URLComponents(string: s)?.queryItems ?? [], id: \.self) { LabeledContent($0.name, value: $0.value ?? "") } } header: { Head("Из чего состоит") }
             Section { Button { if let x = URL(string: s) { UIApplication.shared.open(x) { said = $0 ? "Приложение открылось." : "Не открылось. Схема \(m[1]) не указана в Info.plist (CFBundleURLTypes), или приложение не установлено." } } else { said = "В ссылке есть недопустимые знаки." } } label: { Label("Открыть в приложении", systemImage: "arrow.up.forward.app") }; CopyButton(text: "xcrun simctl openurl booted \"\(s)\"", title: "Команда для симулятора") } footer: { if let said { Text(said) } } }
     } }
 }
 private struct UniversalTool: View { @State private var host = ""; @State private var app = ""; @State private var list: [Check] = []; @State private var raw = ""; @State private var busy = false; @State private var bad: String?
-    var body: some View { ToolForm {
+    var body: some View { ToolForm(intro: true) {
         Section { TextField("example.com", text: $host).keyboardType(.URL); TextField("Bundle ID, если есть", text: $app) } header: { Head("Сайт") } footer: { Text("Спросим у сайта файл apple-app-site-association. Нужен интернет.") }.autocorrectionDisabled().textInputAutocapitalization(.never)
         Section { Button { Task { await go() } } label: { HStack { Label("Проверить", systemImage: "checkmark.shield"); if busy { Spacer(); ProgressView() } } }.disabled(busy || clean.isEmpty) }
         if let bad { Section { Verdict(ok: false, title: "Не получилось", text: bad) } }
@@ -241,7 +254,7 @@ private struct SwiftTool: View { @State private var src = ""
     var body: some View { ToolForm { CodeBox(title: "Код Swift", hint: "Вставьте код из чата", text: $src, types: [.swiftSource, .plainText]); if src.trimmed.isEmpty { Section { Tip("Выравнивает отступы и убирает лишние пустые строки. Сам код не меняет.") } } else { Output(title: "Ровный код", text: Look.swift(src), name: "Code.swift") } } }
 }
 private struct PlistTool: View { @State private var src = ""; @State private var out: String?; @State private var bad: String?
-    var body: some View { ToolForm { Section { FileRow(title: "Выбрать plist", icon: "list.bullet.rectangle", types: [.data, .propertyList]) { l in Task { do { show(try await Files.load(l[0], max: 20_000_000)) } catch { bad = error.localizedDescription } } } } footer: { Text("Обычный или двоичный. Подойдут и .entitlements, и .xcprivacy.") }
+    var body: some View { ToolForm(intro: true) { Section { FileRow(title: "Выбрать plist", icon: "list.bullet.rectangle", types: [.data, .propertyList]) { l in Task { do { show(try await Files.load(l[0], max: 20_000_000)) } catch { bad = error.localizedDescription } } } } footer: { Text("Обычный или двоичный. Подойдут и .entitlements, и .xcprivacy.") }
         CodeBox(title: "Или вставьте текст", hint: "<?xml version=\"1.0\"…", text: $src, types: [], rows: 5).change(of: src) { _, v in if v.trimmed.isEmpty { out = nil; bad = nil } else { show(Data(v.trimmed.utf8)) } }
         if let bad { Section { Verdict(ok: false, title: "Не читается", text: bad) } }; if let out { Output(title: "Содержимое", text: out, name: "plist.json") } } }
     private func show(_ d: Data) { do { out = Plist.show(try Plist.read(d)); bad = nil } catch { out = nil; bad = error.localizedDescription } }
@@ -250,7 +263,7 @@ private struct PlistTool: View { @State private var src = ""; @State private var
 private struct DeviceTool: View { @State private var url = ""; @State private var go: URL?; @State private var i = 0; @State private var side = false; @State private var bad = false
     private let all: [(String, CGFloat, CGFloat)] = [("iPhone 17 Pro", 402, 874), ("iPhone 17 Pro Max", 440, 956), ("iPhone Air", 420, 912), ("iPhone 16e", 390, 844), ("iPhone SE", 375, 667), ("iPad 11″", 834, 1194)]
     var body: some View { let w = side ? all[i].2 : all[i].1, h = side ? all[i].1 : all[i].2; VStack(spacing: 14) {
-        VStack(spacing: 12) { HStack { TextField("https://", text: $url).keyboardType(.URL).autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.go).onSubmit(open); Button("Открыть", action: open).buttonStyle(.borderedProminent).buttonBorderShape(.capsule) }; HStack { Picker("Устройство", selection: $i) { ForEach(all.indices, id: \.self) { Text(all[$0].0).tag($0) } }.labelsHidden(); Spacer(); Text("\(Int(w))×\(Int(h))").monospacedDigit().foregroundStyle(Color(.secondaryLabel)); Button { withAnimation { side.toggle() } } label: { Image(systemName: "rotate.right") }.accessibilityLabel("Повернуть") }; if bad { Text("Адрес должен начинаться с https://").font(.subheadline).foregroundStyle(.red) } }.panel()
+        VStack(spacing: 12) { HStack { TextField("https://", text: $url).keyboardType(.URL).autocorrectionDisabled().textInputAutocapitalization(.never).submitLabel(.go).onSubmit(open); Button("Открыть", action: open).buttonStyle(.borderedProminent).buttonBorderShape(.capsule) }; HStack { Picker("Устройство", selection: $i) { ForEach(all.indices, id: \.self) { Text(all[$0].0).tag($0) } }.labelsHidden().fixedSize(); Spacer(); Text("\(Int(w))×\(Int(h))").monospacedDigit().foregroundStyle(Color(.secondaryLabel)); Button { withAnimation { side.toggle() } } label: { Image(systemName: "rotate.right") }.accessibilityLabel("Повернуть") }; if bad { Text("Адрес должен начинаться с https://").font(.subheadline).foregroundStyle(.red) } }.panel()
         GeometryReader { g in let k = min(1, (g.size.width - 16) / w, (g.size.height - 16) / h)
             Group { if let go { Site(url: go) } else { Empty_(icon: "iphone", title: "Введите адрес сайта", text: "Покажем его в размере выбранного экрана.") } }.frame(width: w, height: h).background(Color(.systemBackground)).clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(Color(.systemGray3), lineWidth: 5)).scaleEffect(k).position(x: g.size.width / 2, y: g.size.height / 2) }
     }.padding(16).background(Color.ground) }

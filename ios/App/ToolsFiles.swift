@@ -30,14 +30,18 @@ struct ImageRows: View { var many = false; let done: ([(String, UIImage)]) -> Vo
 }
 
 struct IconTool: View { @State private var pic: UIImage?; @State private var bg = Color.white; @State private var ok: Bool?
-    var body: some View { ToolForm {
+    var body: some View { ToolForm(intro: pic == nil) {
         if let pic { let s = pic.pixels, small = min(s.width, s.height) < 1024
             Section { HStack(spacing: 22) { Spacer(); icon(pic, 120); VStack(spacing: 12) { icon(pic, 60); icon(pic, 40) }; Spacer() }.padding(.vertical, 14) } header: { Head("Как будет выглядеть") } footer: { Text("Исходник \(Int(s.width))×\(Int(s.height))." + (small ? " Меньше 1024, иконка будет нерезкой." : "") + (s.width != s.height ? " Лишнее по краям обрежется." : "")).foregroundStyle(small ? Color.orange : Color(.secondaryLabel)) }
             Section { ColorPicker("Фон под прозрачными местами", selection: $bg, supportsOpacity: false); let c = UIColor(bg)
                 SaveButton(title: "Сохранить AppIcon.zip", name: "AppIcon.zip") { try Self.pack(pic, c) } } footer: { Text("Внутри готовая папка AppIcon.appiconset: положите её в Assets.xcassets. Прозрачность убрана, как требует App Store.") }
         }
         Section { ImageRows { l in withAnimation { pic = l.first?.1 } } } header: { Head(pic == nil ? "Выберите картинку" : "Другая картинка") } footer: { if pic == nil { Text("Лучше квадрат от 1024×1024.") } }
-    } }
+    }
+        #if DEBUG
+        .onAppear { if Demo.on, pic == nil { pic = UIImage(named: "Author"); ok = try? Draw.solid(Self.square(pic!, .white, 1024)); print("прозрачность убрана", ok as Any) } }
+        #endif
+    }
     private func icon(_ p: UIImage, _ n: CGFloat) -> some View { Image(uiImage: p).resizable().scaledToFill().frame(width: n, height: n).background(bg).clipShape(RoundedRectangle(cornerRadius: n * 0.225, style: .continuous)).overlay(RoundedRectangle(cornerRadius: n * 0.225, style: .continuous).strokeBorder(Color(.separator), lineWidth: 0.5)).accessibilityHidden(true) }
     nonisolated static func square(_ p: UIImage, _ bg: UIColor, _ n: Int) throws -> Data { let d = try Draw.png(Draw.image(n, n) { c in bg.setFill(); let r = CGRect(x: 0, y: 0, width: n, height: n); c.fill(r); let k = max(CGFloat(n) / p.size.width, CGFloat(n) / p.size.height), w = p.size.width * k, h = p.size.height * k; p.draw(in: CGRect(x: (CGFloat(n) - w) / 2, y: (CGFloat(n) - h) / 2, width: w, height: h)) }); guard Draw.solid(d) else { throw Oops(text: "Не получилось убрать прозрачность. Попробуйте JPEG.", code: 0) }; return d }
     nonisolated static func pack(_ p: UIImage, _ bg: UIColor) throws -> Data {
@@ -47,7 +51,7 @@ struct IconTool: View { @State private var pic: UIImage?; @State private var bg 
 }
 struct ScaleTool: View { @State private var l: [(String, UIImage)] = []; @State private var w = ""
     private func points(_ p: UIImage) -> Int { min(1400, max(1, Int(w) ?? Int((p.pixels.width / 3).rounded()))) }
-    var body: some View { ToolForm {
+    var body: some View { ToolForm(intro: l.isEmpty) {
         Section { TextField("Сами рассчитаем", text: $w).keyboardType(.numberPad) } header: { Head("Ширина на экране, в точках") } footer: { Text("Оставьте пустым, если картинка уже в самом большом размере. Ширина экрана iPhone около 400 точек.") }
         if !l.isEmpty { Section { ForEach(l.indices, id: \.self) { i in let p = l[i].1, n = points(p), soft = p.pixels.width < CGFloat(n * 3); HStack(spacing: 14) { Image(uiImage: p).resizable().scaledToFit().frame(width: 46, height: 46); VStack(alignment: .leading) { Text(l[i].0); Text("\(n)×\(Int((CGFloat(n) * p.size.height / p.size.width).rounded())) точек" + (soft ? ". Маленькая, на iPhone будет мутной" : "")).font(.subheadline).foregroundStyle(soft ? Color.orange : Color(.secondaryLabel)) } } }
             let all = l.map { ($0.0, $0.1, points($0.1)) }; SaveButton(title: "Сохранить «Картинки.zip»", name: "Картинки.zip") { try Self.pack(all) } } header: { Head("Готово к сохранению") } footer: { Text("Положите папки из архива в Assets.xcassets. В коде: Image(\"\(l[0].0)\")") } }
@@ -62,7 +66,7 @@ struct ScaleTool: View { @State private var l: [(String, UIImage)] = []; @State 
 struct AssetsTool: View {
     struct Set_: Identifiable { let id: Int; let name, kind: String; let pic: UIImage?; let color: Color?; let bad: [String] }
     @State private var l: [Set_] = []; @State private var busy = false; @State private var bad: String?
-    var body: some View { ToolForm {
+    var body: some View { ToolForm(intro: l.isEmpty) {
         Section { FileRow(title: "Выбрать ZIP с Assets.xcassets", icon: "doc.zipper", types: [.zip]) { u in busy = true; bad = nil; Task { do { let f = try await Files.copy(u[0]); l = try await Task.detached { try Self.scan(f) }.value } catch { bad = error.localizedDescription; l = [] }; busy = false } }; if busy { ProgressView() } } footer: { Text("Можно архив всего проекта.") }
         if let bad { Section { Verdict(ok: false, title: "Не получилось", text: bad) } }
         if !l.isEmpty { let n = l.filter { !$0.bad.isEmpty }.count; Section { Verdict(ok: n == 0, title: n == 0 ? "Всё на месте" : "С ошибками: \(n)", text: "Всего наборов: \(l.count)."); ForEach(l) { s in HStack(spacing: 14) { ZStack { RoundedRectangle(cornerRadius: 9).fill(s.color ?? Color(.tertiarySystemFill)); if let p = s.pic { Image(uiImage: p).resizable().scaledToFit().padding(3) } }.frame(width: 44, height: 44); VStack(alignment: .leading) { Text(s.name); Text(s.bad.isEmpty ? ["imageset": "Картинка", "appiconset": "Иконка приложения", "colorset": "Цвет"][s.kind] ?? "" : s.bad.joined(separator: ". ")).font(.subheadline).foregroundStyle(s.bad.isEmpty ? Color(.secondaryLabel) : .orange) } } } } }
@@ -79,12 +83,16 @@ struct AssetsTool: View {
 
 // MARK: проверка IPA
 struct IPAPicker: View { let done: (Report, URL) -> Void; @State private var busy = false; @State private var bad: String?
-    var body: some View { Section { FileRow(title: "Выбрать IPA", icon: "shippingbox.fill", types: [.ipa, .data]) { u in busy = true; bad = nil; Task { do { let f = try await Files.copy(u[0]), r = try await Task.detached(priority: .userInitiated) { try Report(f) }.value; done(r, f); Buzz.good() } catch { bad = error.localizedDescription; Buzz.bad() }; busy = false } }.disabled(busy); if busy { HStack(spacing: 12) { ProgressView(); Text("Смотрим, что внутри") } }; if let bad { Verdict(ok: false, title: "Не получилось", text: bad) } } footer: { Text("Файл разбирается на iPhone и никуда не отправляется.") } }
+    var body: some View { Section { FileRow(title: "Выбрать IPA", icon: "shippingbox.fill", types: [.ipa, .data]) { u in busy = true; bad = nil; Task { do { let f = try await Files.copy(u[0]), r = try await Task.detached(priority: .userInitiated) { try Report(f) }.value; done(r, f); Buzz.good() } catch { bad = error.localizedDescription; Buzz.bad() }; busy = false } }.disabled(busy); if busy { HStack(spacing: 12) { ProgressView(); Text("Смотрим, что внутри") } }; if let bad { Verdict(ok: false, title: "Не получилось", text: bad) } } footer: { Text("Файл разбирается на iPhone и никуда не отправляется.") }
+        #if DEBUG
+        .task { if Demo.on, let r = try? Report(URL(fileURLWithPath: "/tmp/self.ipa"), name: "CoderVerifure.ipa") { done(r, URL(fileURLWithPath: "/tmp/self.ipa")) } }
+        #endif
+    }
 }
 struct IPACheck: View {
     private struct Past: Codable, Identifiable { let name, bundle, version: String; let fails: Int; let at: Date; var id: Date { at } }
     @EnvironmentObject private var store: Store; @State private var r: Report?; @State private var file: URL?; @State private var past: [Past] = []
-    var body: some View { ToolForm {
+    var body: some View { ToolForm(intro: r == nil) {
         if let r { result(r); Section { Button { self.r = nil } label: { Label("Проверить другой файл", systemImage: "arrow.counterclockwise") } } }
         else { IPAPicker { x, f in withAnimation { r = x; file = f }; keep([Past(name: x.name, bundle: x.bundle, version: x.version, fails: x.count(.fail), at: .now)] + past) }
             if !past.isEmpty { Section { ForEach(past) { p in HStack { VStack(alignment: .leading) { Text("\(p.name) \(p.version)"); Text("\(p.bundle), \(p.at.ago)").font(.subheadline).foregroundStyle(Color(.secondaryLabel)).lineLimit(1) }; Spacer(); Text(p.fails == 0 ? "Без ошибок" : "Ошибок: \(p.fails)").font(.subheadline).foregroundStyle(p.fails == 0 ? Color.green : .red) } }; Button("Очистить", role: .destructive) { withAnimation { keep([]) } } } header: { Head("Раньше проверяли") } } }
@@ -126,7 +134,7 @@ struct Weight: View { let r: Report
         Section { ForEach(g, id: \.0) { x in VStack(spacing: 8) { HStack { Text(x.0); Spacer(); Text(x.1.bytes).monospacedDigit().foregroundStyle(Color(.secondaryLabel)) }; GeometryReader { p in Capsule().fill(Color(.tertiarySystemFill)).overlay(alignment: .leading) { Capsule().fill(Color.tone).frame(width: max(6, p.size.width * CGFloat(x.1) / CGFloat(top))) } }.frame(height: 7) }.padding(.vertical, 5).accessibilityElement(children: .combine) } } header: { Head("Что занимает место") } footer: { Text("IPA весит \(r.size.bytes), после распаковки \(full.bytes).") }
         Section { ForEach(r.box.items.sorted { $0.packed > $1.packed }.prefix(12)) { i in HStack { Text(i.name.replacingOccurrences(of: r.app, with: "")).font(.subheadline); Spacer(); Text(i.packed.bytes).font(.subheadline).foregroundStyle(Color(.secondaryLabel)) } } } header: { Head("Самые большие файлы") } }
 }
-struct SizeTool: View { @State private var r: Report?; var body: some View { ToolForm { IPAPicker { x, _ in withAnimation { r = x } }; if let r { Weight(r: r) } } } }
+struct SizeTool: View { @State private var r: Report?; var body: some View { ToolForm(intro: r == nil) { IPAPicker { x, _ in withAnimation { r = x } }; if let r { Weight(r: r) } } } }
 
 // MARK: снимки для App Store
 struct ShotStudio: View {
@@ -136,7 +144,7 @@ struct ShotStudio: View {
     private static let backs: [(Color, Bool)] = [(Color(red: 0.05, green: 0.05, blue: 0.06), true), (Color(red: 0.96, green: 0.96, blue: 0.97), false), (Color(red: 0.04, green: 0.48, blue: 1), true), (Color(red: 0.12, green: 0.23, blue: 0.3), true), (Color(red: 0.92, green: 0.81, blue: 0.66), false), (Color(red: 0.78, green: 0.28, blue: 0.18), true)]
     @EnvironmentObject private var store: Store; @State private var l: [Shot] = []; @State private var at: UUID?; @State private var k = Look_(); @State private var view: UIImage?; @State private var busy = false; @State private var out: [URL] = []; @State private var bad: String?
     private var i: Int? { l.firstIndex { $0.id == at } }
-    var body: some View { ToolForm {
+    var body: some View { ToolForm(intro: l.isEmpty) {
         if let i {
             Section { VStack(spacing: 14) { Group { if let view { Image(uiImage: view).resizable().scaledToFit() } else { ProgressView() } }.frame(height: 400).frame(maxWidth: .infinity).accessibilityLabel("Готовый снимок")
                 ScrollView(.horizontal, showsIndicators: false) { HStack(spacing: 10) { ForEach(l) { s in Button { at = s.id } label: { Image(uiImage: s.pic).resizable().scaledToFill().frame(width: 44, height: 92).clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(s.id == at ? Color.tone : Color(.separator), lineWidth: s.id == at ? 3 : 1)) }.buttonStyle(.plain).accessibilityLabel("Снимок \((l.firstIndex { $0.id == s.id } ?? 0) + 1)") } }.padding(2) } }.padding(.vertical, 8) }
