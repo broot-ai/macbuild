@@ -6,7 +6,7 @@ func ok(_ n: String, _ v: Bool, _ got: @autoclosure () -> Any = "") { if !v { ba
 func fails(_ s: String) -> JSON.Bad? { do { _ = try JSON.parse(s); return nil } catch { return error as? JSON.Bad } }
 // JSON
 let j = try JSON.parse(#"{"id":1,"user_name":"Аня \u0041\ud83d\ude00","tags":["a",null],"price":2.5,"items":[{"id":1,"class":"x"},{"id":2}],"ok":true,"no":null}"#)
-ok("круг", try JSON.parse(j.pretty()) == j); ok("эмодзи", j.pretty().contains("Аня A😀"), j.pretty())
+let again = try JSON.parse(j.pretty()); ok("круг", again == j); ok("эмодзи", j.pretty().contains("Аня A😀"), j.pretty())
 let e1 = fails("{\n  \"a\": 1,\n}"); ok("запятая", e1?.line == 3 && e1!.what.contains("запятая"), e1 as Any)
 let e2 = fails("{\"a\": 1 \"b\": 2}"); ok("нет запятой", e2?.line == 1 && e2?.col == 9, e2 as Any)
 ok("одинарные", fails("['a']")?.what.contains("двойные") == true); ok("хвост", fails("{} x") != nil); ok("пусто", fails("") != nil); ok("обрыв", fails("{\"a\":[1,2") != nil); ok("01", fails("01") != nil)
@@ -31,7 +31,7 @@ ok("сбой текст", Look.crash("Process:  App [1]\nException Type:  EXC_BA
 ok("доступность", Look.access("Button { } label: {\n Image(\"x\")\n}\nText(\"a\").onTapGesture { }\n.frame(width: 20, height: 20)").map(\.level) == [.fail, .warn, .warn]); ok("контраст", abs(Look.contrast([1, 1, 1], [0, 0, 0]) - 21) < 0.01)
 // архив
 let z = ZipBox.pack([("a/б.txt", Data("привет".utf8)), ("c.bin", Data(repeating: 7, count: 5000))]), u = URL(fileURLWithPath: "/tmp/kit.zip"); try z.write(to: u); let b = try ZipBox(u)
-ok("свой zip", b.items.count == 2 && (try b.read(b.items[0])) == Data("привет".utf8)); let t = Process(); t.executableURL = URL(fileURLWithPath: "/usr/bin/unzip"); t.arguments = ["-tq", u.path]; try t.run(); t.waitUntilExit(); ok("unzip", t.terminationStatus == 0); ok("не zip", (try? ZipBox(Data([1, 2, 3]))) == nil)
+let back = try b.read(b.items[0]); ok("свой zip", b.items.count == 2 && back == Data("привет".utf8)); let t = Process(); t.executableURL = URL(fileURLWithPath: "/usr/bin/unzip"); t.arguments = ["-tq", u.path]; try t.run(); t.waitUntilExit(); ok("unzip", t.terminationStatus == 0); ok("не zip", (try? ZipBox(Data([1, 2, 3]))) == nil)
 ok("приватность", Privacy.check(["NSPrivacyAccessedAPITypes": [["NSPrivacyAccessedAPIType": Privacy.all[0].key, "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]] as Dict]] as Dict, uses: [Privacy.all[0].key, Privacy.all[1].key]).map(\.level) == [.pass, .fail, .warn])
 if CommandLine.arguments.count > 1 { let s = Date(), r = try Report(URL(fileURLWithPath: CommandLine.arguments[1])); for x in r.checks { print(x.level, x.title, "|", x.text) }; print(r.name, r.version, r.build, r.score, r.slices.map { "\($0.arch) \($0.platform) \($0.minOS) \($0.sdk) \($0.signed)" }, r.frameworks, r.extensions, r.icon?.count ?? 0, r.weight, "сек", Date().timeIntervalSince(s)); ok("своё приложение", r.bundle == "app.verifure.coder" && r.main?.arch == "arm64" && r.extensions == ["CoderVerifureWidgets.appex"]) }
 print("ПРОБЛЕМ \(bad)"); exit(bad == 0 ? 0 : 1)

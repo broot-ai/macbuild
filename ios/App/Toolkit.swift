@@ -6,7 +6,7 @@ import WebKit
 
 // MARK: общие детали
 /// Поле для кода: вставить, открыть файл, очистить
-struct Source: View {
+struct CodeBox: View {
     let title: String, hint: String; @Binding var text: String; var types: [UTType] = [.plainText, .sourceCode, .data]; var rows = 7
     @State private var pick = false; @State private var bad: String?; @FocusState private var typing: Bool
     var body: some View {
@@ -20,7 +20,7 @@ struct Source: View {
             if let bad { Text(bad).foregroundStyle(.red) }
         } header: { Head(title) }
     }
-    static func decode(_ d: Data) -> String { d.starts(with: [0xFF, 0xFE]) || d.starts(with: [0xFE, 0xFF]) ? String(data: d, encoding: .utf16) ?? "" : String(decoding: d, as: UTF8.self) }
+    nonisolated static func decode(_ d: Data) -> String { d.starts(with: [0xFF, 0xFE]) || d.starts(with: [0xFE, 0xFF]) ? String(data: d, encoding: .utf16) ?? "" : String(decoding: d, as: UTF8.self) }
 }
 enum Files {
     /// Файл из «Файлов»: доступ к нему открыт, только пока читаем
@@ -68,7 +68,7 @@ struct FileRow: View { let title: String; var icon = "folder.fill"; let types: [
 extension UTType { static let ipa = UTType(filenameExtension: "ipa") ?? .data }
 /// Одинаковый вид у всех инструментов
 struct ToolForm<C: View>: View { @ViewBuilder let content: C; var body: some View { Form { content }.scrollDismissesKeyboard(.interactively) } }
-struct Hint: View { let t: String; init(_ t: String) { self.t = t }; var body: some View { Text(t).font(.subheadline).foregroundStyle(Color(.secondaryLabel)) } }
+struct Tip: View { let t: String; init(_ t: String) { self.t = t }; var body: some View { Text(t).font(.subheadline).foregroundStyle(Color(.secondaryLabel)) } }
 
 struct ToolPage: View { let id: String
     static func name(_ id: String) -> String { ["ipa": "Проверка IPA", "shots": "Снимки для App Store"][id] ?? toolGroups.flatMap(\.1).first { $0.id == id }?.name ?? "Инструмент" }
@@ -94,7 +94,7 @@ private struct PromptTool: View { @State private var o = Make.Idea()
         Section { TextField("Записывает тренировки и показывает, сколько я занимался за месяц", text: $o.idea, axis: .vertical).lineLimit(3...8) } header: { Head("Что делает приложение") }
         Section { TextField("Список тренировок\nНовая тренировка\nСтатистика", text: $o.screens, axis: .vertical).lineLimit(3...8) } header: { Head("Какие нужны экраны") }
         Section { TextField("Название, можно не заполнять", text: $o.name); Picker("Вид", selection: $o.look) { ForEach(Make.looks, id: \.self) { Text($0.components(separatedBy: ":")[0]).tag($0) } }; Picker("Данные", selection: $o.data) { Text("Хранить на iPhone").tag(1); Text("Из интернета").tag(2); Text("Не нужны").tag(0) }; IOSPicker(v: $o.ios) } header: { Head("Подробности") }
-        if o.idea.trimmed.isEmpty { Section { Hint("Опишите идею в одном-двух предложениях, и здесь появится готовое задание.") } } else { Output(title: "Задание для ИИ", text: Make.prompt(o), name: "Задание.txt", note: "Отправьте его в ChatGPT или Claude. Ответ вставьте в приложение на экране «ИИ» вашего проекта.") }
+        if o.idea.trimmed.isEmpty { Section { Tip("Опишите идею в одном-двух предложениях, и здесь появится готовое задание.") } } else { Output(title: "Задание для ИИ", text: Make.prompt(o), name: "Задание.txt", note: "Отправьте его в ChatGPT или Claude. Ответ вставьте в приложение на экране «ИИ» вашего проекта.") }
     } }
 }
 private struct ProjectTool: View { @State private var o = Make.Setup(); @State private var p: [String: String] = [:]
@@ -103,7 +103,7 @@ private struct ProjectTool: View { @State private var o = Make.Setup(); @State p
         Section { TextField("com.ivan.notes", text: $o.bundle).autocorrectionDisabled().textInputAutocapitalization(.never).keyboardType(.asciiCapable) } header: { Head("Идентификатор") } footer: { Text(bad ? "Нужны латинские буквы, цифры и хотя бы одна точка: com.ivan.notes" : "Уникальный адрес приложения. Потом его лучше не менять.").foregroundStyle(bad ? Color.red : Color(.secondaryLabel)) }
         Section { HStack { Text("Версия"); Spacer(); TextField("1.0", text: $o.version).multilineTextAlignment(.trailing).keyboardType(.decimalPad).foregroundStyle(ver ? Color.red : .primary) }; IOSPicker(v: $o.ios); Toggle("Работает и на iPad", isOn: $o.ipad); Toggle("Есть своя иконка AppIcon", isOn: $o.icon) }
         Section { PermRows(p: $p) } header: { Head("Что приложение попросит") }
-        if bad || ver { Section { Hint("Исправьте красное поле, и файл появится здесь.") } } else { Output(title: "project.yml", text: Make.project(o, Make.chosen(p)), name: "project.yml", note: "Положите файл в корень проекта, а код в папку App.") }
+        if bad || ver { Section { Tip("Исправьте красное поле, и файл появится здесь.") } } else { Output(title: "project.yml", text: Make.project(o, Make.chosen(p)), name: "project.yml", note: "Положите файл в корень проекта, а код в папку App.") }
     } }
 }
 private struct PermsTool: View { @State private var p = ["camera": Make.perms[0].hint]
@@ -114,7 +114,7 @@ private struct PermsTool: View { @State private var p = ["camera": Make.perms[0]
 }
 private struct CodableTool: View { @State private var src = ""; @State private var root = "Response"
     var body: some View { ToolForm {
-        Source(title: "Ответ сервера", hint: "{\"id\": 1, \"user_name\": \"Аня\"}", text: $src, types: [.json, .plainText])
+        CodeBox(title: "Ответ сервера", hint: "{\"id\": 1, \"user_name\": \"Аня\"}", text: $src, types: [.json, .plainText])
         Section { TextField("Response", text: $root).autocorrectionDisabled().textInputAutocapitalization(.never) } header: { Head("Имя главной модели") }
         if !src.trimmed.isEmpty { switch Result(catching: { try Make.models(JSON.parse(src), root: root) }) { case .success(let t): Output(title: "Модели Swift", text: t, name: "Models.swift", note: "Чем больше записей в примере, тем точнее модели. Поля, которых бывает нет, помечены знаком вопроса."); case .failure(let e): Section { Verdict(ok: false, title: "Не получилось", text: e.localizedDescription) } } }
     } }
@@ -123,16 +123,16 @@ private struct CodableTool: View { @State private var src = ""; @State private v
 // MARK: что-то сломалось
 private struct LogTool: View { @State private var src = ""
     var body: some View { ToolForm {
-        Source(title: "Журнал сборки", hint: "Вставьте журнал из Xcode или терминала", text: $src, types: [.log, .plainText, .data])
+        CodeBox(title: "Журнал сборки", hint: "Вставьте журнал из Xcode или терминала", text: $src, types: [.log, .plainText, .data])
         if !src.trimmed.isEmpty { let w = Look.why(src), l = Look.errors(src)
             Section { Verdict(ok: false, title: w.title, text: w.text) }
-            Section { if l.isEmpty { Hint("Слова error в журнале нет.") } else { CopyButton(text: "Исправь ошибки сборки iOS-проекта:\n" + l.joined(separator: "\n"), title: "Скопировать для ИИ"); ForEach(l.indices, id: \.self) { Text(l[$0].trimmed.prefix(400)).font(.footnote.monospaced()).textSelection(.enabled) } } } header: { Head("Строк с ошибкой: \(l.count)") } }
+            Section { if l.isEmpty { Tip("Слова error в журнале нет.") } else { CopyButton(text: "Исправь ошибки сборки iOS-проекта:\n" + l.joined(separator: "\n"), title: "Скопировать для ИИ"); ForEach(l.indices, id: \.self) { Text(l[$0].trimmed.prefix(400)).font(.footnote.monospaced()).textSelection(.enabled) } } } header: { Head("Строк с ошибкой: \(l.count)") } }
     } }
 }
 private struct CrashTool: View { @State private var src = ""
     var body: some View { ToolForm {
-        Source(title: "Отчёт о сбое", hint: "Вставьте текст отчёта или выберите файл .ips", text: $src, types: [.data, .plainText])
-        if src.isEmpty { Section { Hint("Где взять отчёт на iPhone: Настройки, «Конфиденциальность и безопасность», «Аналитика и улучшения», «Данные аналитики». Откройте файл с именем приложения и нажмите «Поделиться».") } }
+        CodeBox(title: "Отчёт о сбое", hint: "Вставьте текст отчёта или выберите файл .ips", text: $src, types: [.data, .plainText])
+        if src.isEmpty { Section { Tip("Где взять отчёт на iPhone: Настройки, «Конфиденциальность и безопасность», «Аналитика и улучшения», «Данные аналитики». Откройте файл с именем приложения и нажмите «Поделиться».") } }
         else if let r = Look.crash(src) {
             Section { Verdict(ok: false, title: r.title, text: r.text) }
             if !r.head.isEmpty { Section { ForEach(r.head.indices, id: \.self) { LabeledContent(r.head[$0].0, value: r.head[$0].1) } } }
@@ -142,7 +142,7 @@ private struct CrashTool: View { @State private var src = ""
 }
 private struct JSONTool: View { @State private var src = ""
     var body: some View { ToolForm {
-        Source(title: "JSON", hint: "{\"name\": \"Coder Verifure\"}", text: $src, types: [.json, .plainText])
+        CodeBox(title: "JSON", hint: "{\"name\": \"Coder Verifure\"}", text: $src, types: [.json, .plainText])
         if !src.trimmed.isEmpty { switch Result(catching: { try JSON.parse(src) }) {
             case .success(let v): Section { Verdict(ok: true, title: "Ошибок нет", text: "Ниже тот же JSON с отступами.") }; Output(title: "Результат", text: v.pretty(), name: "data.json")
             case .failure(let e): let b = e as? JSON.Bad; Section { Verdict(ok: false, title: b.map { "Строка \($0.line), символ \($0.col)" } ?? "Ошибка", text: b?.what ?? e.localizedDescription); if let n = b?.near, !n.isEmpty { LabeledContent("Рядом") { Text(n).font(.footnote.monospaced()) } } } } }
@@ -158,7 +158,7 @@ private struct StoreTool: View { @State private var v = ["", "", "", "", ""]
     } }
 }
 private struct StringsTool: View { @State private var a = ""; @State private var b = ""
-    var body: some View { ToolForm { Source(title: "Основной язык", hint: "\"hello\" = \"Hello, %@\";", text: $a, types: [.data, .plainText], rows: 5); Source(title: "Перевод", hint: "\"hello\" = \"Привет, %@\";", text: $b, types: [.data, .plainText], rows: 5)
+    var body: some View { ToolForm { CodeBox(title: "Основной язык", hint: "\"hello\" = \"Hello, %@\";", text: $a, types: [.data, .plainText], rows: 5); CodeBox(title: "Перевод", hint: "\"hello\" = \"Привет, %@\";", text: $b, types: [.data, .plainText], rows: 5)
         if !a.trimmed.isEmpty, !b.trimmed.isEmpty { Section { ForEach(Make.compare(a, b)) { CheckRow(c: $0) } } header: { Head("Результат") } } } }
 }
 private struct PrivacyTool: View { @State private var m: Any?; @State private var name = ""; @State private var uses: Set<String>?; @State private var n = 0; @State private var bad: String?
@@ -170,14 +170,14 @@ private struct PrivacyTool: View { @State private var m: Any?; @State private va
         if let u = uses, m == nil, !u.isEmpty { Output(title: "Готовый манифест", text: Self.draft(u), name: "PrivacyInfo.xcprivacy", note: "Положите файл в папку App. Проверьте коды причин: мы ставим самый частый.") }
     } }
     private func go(_ f: @escaping () async throws -> Void) { bad = nil; Task { do { try await f() } catch { bad = error.localizedDescription } } }
-    private static func scan(_ l: [URL]) async throws -> (Set<String>, Int) { var u = Set<String>(), n = 0
+    private nonisolated static func scan(_ l: [URL]) async throws -> (Set<String>, Int) { var u = Set<String>(), n = 0
         for f in l { let d = try await Files.load(f, max: 200_000_000); if f.pathExtension.lowercased() == "zip" { let r = try await Task.detached { let z = try ZipBox(d); var u = Set<String>(), n = 0; for e in z.items where e.name.has(#"\.(swift|m|mm)$"#) && !e.name.hasPrefix("__MACOSX") && e.size < 2_000_000 && n < 3000 { u.formUnion(Privacy.used(code: String(decoding: try z.read(e), as: UTF8.self))); n += 1 }; return (u, n) }.value; u.formUnion(r.0); n += r.1 } else { u.formUnion(Privacy.used(code: String(decoding: d, as: UTF8.self))); n += 1 } }
         return (u, n) }
     private static func draft(_ u: Set<String>) -> String { "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n  <key>NSPrivacyTracking</key>\n  <false/>\n  <key>NSPrivacyCollectedDataTypes</key>\n  <array/>\n  <key>NSPrivacyAccessedAPITypes</key>\n  <array>\n" + Privacy.all.filter { u.contains($0.key) }.map { "    <dict>\n      <key>NSPrivacyAccessedAPIType</key>\n      <string>\($0.key)</string>\n      <key>NSPrivacyAccessedAPITypeReasons</key>\n      <array><string>\($0.codes[0])</string></array>\n    </dict>\n" }.joined() + "  </array>\n</dict>\n</plist>\n" }
 }
 private struct AccessTool: View { @State private var src = ""
-    var body: some View { ToolForm { Source(title: "Код SwiftUI", hint: "Вставьте код экрана", text: $src, types: [.swiftSource, .plainText])
-        if src.isEmpty { Section { Hint("Ищет частые проблемы для людей с VoiceOver и крупным шрифтом. Проверку на самом iPhone не заменяет.") } } else { let l = Look.access(src); Section { if l.isEmpty { Verdict(ok: true, title: "Частых проблем нет", text: "Включите VoiceOver и пройдите экран сами: это лучшая проверка.") }; ForEach(l) { CheckRow(c: $0) } } header: { Head("Нашли: \(l.count)") } } } }
+    var body: some View { ToolForm { CodeBox(title: "Код SwiftUI", hint: "Вставьте код экрана", text: $src, types: [.swiftSource, .plainText])
+        if src.isEmpty { Section { Tip("Ищет частые проблемы для людей с VoiceOver и крупным шрифтом. Проверку на самом iPhone не заменяет.") } } else { let l = Look.access(src); Section { if l.isEmpty { Verdict(ok: true, title: "Частых проблем нет", text: "Включите VoiceOver и пройдите экран сами: это лучшая проверка.") }; ForEach(l) { CheckRow(c: $0) } } header: { Head("Нашли: \(l.count)") } } } }
 }
 
 // MARK: ссылки
@@ -218,8 +218,8 @@ private struct UniversalTool: View { @State private var host = ""; @State privat
 
 // MARK: код и дизайн
 private struct DiffTool: View { @State private var a = ""; @State private var b = ""
-    var body: some View { ToolForm { Source(title: "Было", hint: "Вставьте старый текст", text: $a, rows: 5); Source(title: "Стало", hint: "Вставьте новый текст", text: $b, rows: 5)
-        if !a.isEmpty, !b.isEmpty { if a.count + b.count > 300_000 { Section { Hint("Текст слишком большой, сравните по частям.") } } else { let d = Make.diff(a, b)
+    var body: some View { ToolForm { CodeBox(title: "Было", hint: "Вставьте старый текст", text: $a, rows: 5); CodeBox(title: "Стало", hint: "Вставьте новый текст", text: $b, rows: 5)
+        if !a.isEmpty, !b.isEmpty { if a.count + b.count > 300_000 { Section { Tip("Текст слишком большой, сравните по частям.") } } else { let d = Make.diff(a, b)
             Section { ForEach(d.rows.prefix(1500)) { r in Text("\(String(r.kind)) \(r.text)").font(.footnote.monospaced()).foregroundStyle(r.kind == "…" ? Color(.secondaryLabel) : .primary).listRowBackground(r.kind == "+" ? Color.green.opacity(0.16) : r.kind == "-" ? Color.red.opacity(0.14) : Color.card).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top: 2, leading: 14, bottom: 2, trailing: 10)) } } header: { Head(d.plus + d.minus == 0 ? "Тексты одинаковые" : "Добавлено: \(d.plus), убрано: \(d.minus)") }.environment(\.defaultMinListRowHeight, 10) } } } }
 }
 private struct ColorTool: View { @State private var bg = Color(red: 0.04, green: 0.48, blue: 1); @State private var ink = Color.white
@@ -238,11 +238,11 @@ private struct ColorTool: View { @State private var bg = Color(red: 0.04, green:
     } }
 }
 private struct SwiftTool: View { @State private var src = ""
-    var body: some View { ToolForm { Source(title: "Код Swift", hint: "Вставьте код из чата", text: $src, types: [.swiftSource, .plainText]); if src.trimmed.isEmpty { Section { Hint("Выравнивает отступы и убирает лишние пустые строки. Сам код не меняет.") } } else { Output(title: "Ровный код", text: Look.swift(src), name: "Code.swift") } } }
+    var body: some View { ToolForm { CodeBox(title: "Код Swift", hint: "Вставьте код из чата", text: $src, types: [.swiftSource, .plainText]); if src.trimmed.isEmpty { Section { Tip("Выравнивает отступы и убирает лишние пустые строки. Сам код не меняет.") } } else { Output(title: "Ровный код", text: Look.swift(src), name: "Code.swift") } } }
 }
 private struct PlistTool: View { @State private var src = ""; @State private var out: String?; @State private var bad: String?
     var body: some View { ToolForm { Section { FileRow(title: "Выбрать plist", icon: "list.bullet.rectangle", types: [.data, .propertyList]) { l in Task { do { show(try await Files.load(l[0], max: 20_000_000)) } catch { bad = error.localizedDescription } } } } footer: { Text("Обычный или двоичный. Подойдут и .entitlements, и .xcprivacy.") }
-        Source(title: "Или вставьте текст", hint: "<?xml version=\"1.0\"…", text: $src, types: [], rows: 5).change(of: src) { _, v in if v.trimmed.isEmpty { out = nil; bad = nil } else { show(Data(v.trimmed.utf8)) } }
+        CodeBox(title: "Или вставьте текст", hint: "<?xml version=\"1.0\"…", text: $src, types: [], rows: 5).change(of: src) { _, v in if v.trimmed.isEmpty { out = nil; bad = nil } else { show(Data(v.trimmed.utf8)) } }
         if let bad { Section { Verdict(ok: false, title: "Не читается", text: bad) } }; if let out { Output(title: "Содержимое", text: out, name: "plist.json") } } }
     private func show(_ d: Data) { do { out = Plist.show(try Plist.read(d)); bad = nil } catch { out = nil; bad = error.localizedDescription } }
 }

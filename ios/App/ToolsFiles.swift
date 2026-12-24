@@ -39,8 +39,8 @@ struct IconTool: View { @State private var pic: UIImage?; @State private var bg 
         Section { ImageRows { l in withAnimation { pic = l.first?.1 } } } header: { Head(pic == nil ? "Выберите картинку" : "Другая картинка") } footer: { if pic == nil { Text("Лучше квадрат от 1024×1024.") } }
     } }
     private func icon(_ p: UIImage, _ n: CGFloat) -> some View { Image(uiImage: p).resizable().scaledToFill().frame(width: n, height: n).background(bg).clipShape(RoundedRectangle(cornerRadius: n * 0.225, style: .continuous)).overlay(RoundedRectangle(cornerRadius: n * 0.225, style: .continuous).strokeBorder(Color(.separator), lineWidth: 0.5)).accessibilityHidden(true) }
-    static func square(_ p: UIImage, _ bg: UIColor, _ n: Int) throws -> Data { let d = try Draw.png(Draw.image(n, n) { c in bg.setFill(); let r = CGRect(x: 0, y: 0, width: n, height: n); c.fill(r); let k = max(CGFloat(n) / p.size.width, CGFloat(n) / p.size.height), w = p.size.width * k, h = p.size.height * k; p.draw(in: CGRect(x: (CGFloat(n) - w) / 2, y: (CGFloat(n) - h) / 2, width: w, height: h)) }); guard Draw.solid(d) else { throw Oops(text: "Не получилось убрать прозрачность. Попробуйте JPEG.", code: 0) }; return d }
-    static func pack(_ p: UIImage, _ bg: UIColor) throws -> Data {
+    nonisolated static func square(_ p: UIImage, _ bg: UIColor, _ n: Int) throws -> Data { let d = try Draw.png(Draw.image(n, n) { c in bg.setFill(); let r = CGRect(x: 0, y: 0, width: n, height: n); c.fill(r); let k = max(CGFloat(n) / p.size.width, CGFloat(n) / p.size.height), w = p.size.width * k, h = p.size.height * k; p.draw(in: CGRect(x: (CGFloat(n) - w) / 2, y: (CGFloat(n) - h) / 2, width: w, height: h)) }); guard Draw.solid(d) else { throw Oops(text: "Не получилось убрать прозрачность. Попробуйте JPEG.", code: 0) }; return d }
+    nonisolated static func pack(_ p: UIImage, _ bg: UIColor) throws -> Data {
         var f = [("AppIcon.appiconset/icon-1024.png", try square(p, bg, 1024)), ("AppIcon.appiconset/Contents.json", Data("{\n  \"images\" : [\n    { \"filename\" : \"icon-1024.png\", \"idiom\" : \"universal\", \"platform\" : \"ios\", \"size\" : \"1024x1024\" }\n  ],\n  \"info\" : { \"author\" : \"xcode\", \"version\" : 1 }\n}\n".utf8))]
         for n in [180, 167, 152, 120, 87, 80, 76, 60, 58, 40, 29, 20] { f.append(("Отдельные размеры/icon-\(n).png", try square(p, bg, n))) }; return ZipBox.pack(f)
     }
@@ -53,7 +53,7 @@ struct ScaleTool: View { @State private var l: [(String, UIImage)] = []; @State 
             let all = l.map { ($0.0, $0.1, points($0.1)) }; SaveButton(title: "Сохранить «Картинки.zip»", name: "Картинки.zip") { try Self.pack(all) } } header: { Head("Готово к сохранению") } footer: { Text("Положите папки из архива в Assets.xcassets. В коде: Image(\"\(l[0].0)\")") } }
         Section { ImageRows(many: true) { x in var used = Set<String>(); withAnimation { l = x.map { n, p in var s = n.swap(#"@\dx$"#, "").swap(#"[^\p{L}\p{N}_-]+"#, "-"); if s.isEmpty { s = "image" }; while !used.insert(s).inserted { s += "-2" }; return (s, p) } } } } header: { Head(l.isEmpty ? "Выберите картинки" : "Другие картинки") }
     } }
-    static func pack(_ l: [(String, UIImage, Int)]) throws -> Data { var f: [(String, Data)] = []
+    nonisolated static func pack(_ l: [(String, UIImage, Int)]) throws -> Data { var f: [(String, Data)] = []
         for (name, p, n) in l { let dir = "\(name).imageset/"; var j: [String] = []
             for s in 1...3 { try autoreleasepool { let w = n * s, h = max(1, Int((CGFloat(w) * p.size.height / p.size.width).rounded())), file = name + (s > 1 ? "@\(s)x" : "") + ".png"; f.append((dir + file, try Draw.png(Draw.image(w, h, clear: true) { _ in p.draw(in: CGRect(x: 0, y: 0, width: w, height: h)) }))); j.append("    { \"filename\" : \(JSON.quote(file)), \"idiom\" : \"universal\", \"scale\" : \"\(s)x\" }") } }
             f.append((dir + "Contents.json", Data("{\n  \"images\" : [\n\(j.joined(separator: ",\n"))\n  ],\n  \"info\" : { \"author\" : \"xcode\", \"version\" : 1 }\n}\n".utf8))) }
@@ -67,7 +67,7 @@ struct AssetsTool: View {
         if let bad { Section { Verdict(ok: false, title: "Не получилось", text: bad) } }
         if !l.isEmpty { let n = l.filter { !$0.bad.isEmpty }.count; Section { Verdict(ok: n == 0, title: n == 0 ? "Всё на месте" : "С ошибками: \(n)", text: "Всего наборов: \(l.count)."); ForEach(l) { s in HStack(spacing: 14) { ZStack { RoundedRectangle(cornerRadius: 9).fill(s.color ?? Color(.tertiarySystemFill)); if let p = s.pic { Image(uiImage: p).resizable().scaledToFit().padding(3) } }.frame(width: 44, height: 44); VStack(alignment: .leading) { Text(s.name); Text(s.bad.isEmpty ? ["imageset": "Картинка", "appiconset": "Иконка приложения", "colorset": "Цвет"][s.kind] ?? "" : s.bad.joined(separator: ". ")).font(.subheadline).foregroundStyle(s.bad.isEmpty ? Color(.secondaryLabel) : .orange) } } } } }
     } }
-    static func scan(_ u: URL) throws -> [Set_] { let z = try ZipBox(u); var out: [Set_] = []
+    nonisolated static func scan(_ u: URL) throws -> [Set_] { let z = try ZipBox(u); var out: [Set_] = []
         for c in z.items where c.name.has(#"\.(imageset|appiconset|colorset)/Contents\.json$"#) && !c.name.hasPrefix("__MACOSX") {
             let dir = String(c.name.dropLast(13)), kind = dir.first(#"\.(\w+)/$"#)?[1] ?? "", j = (try? JSONSerialization.jsonObject(with: z.read(c))) as? Dict ?? [:], im = j["images"] as? [Dict] ?? []; var bad: [String] = [], pic: UIImage?, color: Color?
             for i in im { guard let f = i["filename"] as? String else { if kind == "imageset", i["scale"] as? String != "1x" { bad.append("Нет картинки \(i["scale"] as? String ?? "")") }; continue }; guard let e = z.find(dir + f) else { bad.append("Файл \(f) указан, но его нет"); continue }; if pic == nil, e.size < 8_000_000, f.has(#"(?i)\.(png|jpe?g|heic)$"#) { pic = (try? z.read(e)).flatMap { UIImage(data: $0)?.preparingThumbnail(of: CGSize(width: 132, height: 132)) } } }
@@ -132,7 +132,7 @@ struct SizeTool: View { @State private var r: Report?; var body: some View { Too
 struct ShotStudio: View {
     struct Shot: Identifiable { let id = UUID(); let pic: UIImage; var title = "" }
     struct Look_: Equatable { var size = 0, bg = Color(red: 0.05, green: 0.05, blue: 0.06), ink = Color.white, frame = true, pad = 8.0, font = 78.0, top = true }
-    static let sizes: [(String, Int, Int)] = [("iPhone 6,9″", 1320, 2868), ("iPhone 6,5″", 1284, 2778), ("iPhone 6,3″", 1206, 2622), ("iPad 13″", 2064, 2752)]
+    nonisolated static let sizes: [(String, Int, Int)] = [("iPhone 6,9″", 1320, 2868), ("iPhone 6,5″", 1284, 2778), ("iPhone 6,3″", 1206, 2622), ("iPad 13″", 2064, 2752)]
     private static let backs: [(Color, Bool)] = [(Color(red: 0.05, green: 0.05, blue: 0.06), true), (Color(red: 0.96, green: 0.96, blue: 0.97), false), (Color(red: 0.04, green: 0.48, blue: 1), true), (Color(red: 0.12, green: 0.23, blue: 0.3), true), (Color(red: 0.92, green: 0.81, blue: 0.66), false), (Color(red: 0.78, green: 0.28, blue: 0.18), true)]
     @EnvironmentObject private var store: Store; @State private var l: [Shot] = []; @State private var at: UUID?; @State private var k = Look_(); @State private var view: UIImage?; @State private var busy = false; @State private var out: [URL] = []; @State private var bad: String?
     private var i: Int? { l.firstIndex { $0.id == at } }
@@ -157,7 +157,7 @@ struct ShotStudio: View {
     private func add(_ p: [UIImage]) { let n = p.map { Shot(pic: $0) }; withAnimation { l += n; if at == nil { at = n.first?.id } } }
     private func pull(_ b: Build) { busy = true; bad = nil; Task { do { let p = Shots.images(try Zip.read(await API.data("/builds/\(b.id)/preview"))); if p.isEmpty { bad = "В этой сборке нет снимков." } else { add(p) } } catch { bad = error.localizedDescription }; busy = false } }
     private func save(_ s: [Shot]) { busy = true; bad = nil; let k = self.k; Task { do { out = try await Task.detached(priority: .userInitiated) { try s.enumerated().map { n, x in try autoreleasepool { try Files.put(String(format: "%02d.png", n + 1), Draw.png(Self.render(x.pic, x.title, k, scale: 1))) } } }.value; Buzz.good() } catch { bad = error.localizedDescription; Buzz.bad() }; busy = false } }
-    static func render(_ p: UIImage, _ title: String, _ k: Look_, scale: CGFloat) -> CGImage? {
+    nonisolated static func render(_ p: UIImage, _ title: String, _ k: Look_, scale: CGFloat) -> CGImage? {
         let W = (CGFloat(sizes[k.size].1) * scale).rounded(), H = (CGFloat(sizes[k.size].2) * scale).rounded(), pad = W * k.pad / 100, edge = max(pad, H * 0.045)
         return Draw.image(Int(W), Int(H)) { c in
             UIColor(k.bg).setFill(); c.fill(CGRect(x: 0, y: 0, width: W, height: H)); var y0 = pad, y1 = H - pad; let t = title.trimmed
