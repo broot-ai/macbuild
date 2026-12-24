@@ -12,6 +12,10 @@ xcrun simctl ui booted appearance light
 export SIMCTL_CHILD_CV_SITE=http://localhost:8787; TOKEN=$(J token); P=$(J project); G=$(J good); E_=$(J bad)
 APP=app.verifure.coder; n=0
 shot() { n=$((n + 1)); SIMCTL_CHILD_CV_TOKEN="$TOKEN" SIMCTL_CHILD_CV_OPEN="${2:-}" SIMCTL_CHILD_CV_TAB="${3:-}" SIMCTL_CHILD_CV_PUSH="${4:-}" xcrun simctl launch --terminate-running-process booted $APP ${6:-} > /dev/null; sleep "${5:-7}"; xcrun simctl io booted screenshot "$OUT/$(printf %02d $n)-$1.png" 2>/dev/null; xcrun simctl spawn booted launchctl list | grep "$APP" > /dev/null || { echo "УПАЛО: $1"; }; }
+# Запуск: кадры подряд, чтобы увидеть фото до первого экрана
+if [ -n "${ONLY_LOOK:-}" ]; then TOKEN=$(J token); shot список "" 0 "" 14; xcrun simctl terminate booted $APP; sleep 2
+  xcrun simctl io booted recordVideo --codec h264 --force /tmp/l.mov > /dev/null 2>&1 & V=$!; sleep 4; shot запуск "" 0 "" 5; kill -INT $V; wait $V; which ffmpeg > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q ffmpeg > /dev/null 2>&1
+  ffmpeg -v error -i /tmp/l.mov -vf fps=5,scale=300:-1 "$OUT/кадр-%02d.png"; shot настройки "coderverifure://settings/x" "" "" 9; exit; fi
 # Связка целиком: приложение объявляет себя через Bonjour, ненастоящий iPhone находит его и вводит код
 python3 -m pip install -q --break-system-packages cryptography 2>&1 | tail -1; rm -f /tmp/cv-code
 xcrun simctl privacy booted grant all $APP 2>/dev/null; SIMCTL_CHILD_SIBOOT_IOS_TEST=1 SIMCTL_CHILD_SIBOOT_IOS=27.3 shot связка-ждём "" 4 "pair" 15; python3 test/pair.py sim > "$OUT/pair.txt" 2>&1 & W=$!; sleep 9; xcrun simctl io booted screenshot "$OUT/связка-код.png"; wait $W; sleep 3; xcrun simctl io booted screenshot "$OUT/связка-готово.png"; cat "$OUT/pair.txt"

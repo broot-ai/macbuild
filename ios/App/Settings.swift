@@ -8,6 +8,9 @@ struct Settings: View {
         NavigationStack { List {
             Section { HStack(spacing: 18) { Face(size: 56); VStack(alignment: .leading, spacing: 2) { Text(store.me?.user?.login ?? "").font(.title3.weight(.medium)); Text("Вход через GitHub").font(.subheadline).foregroundStyle(.secondary) } }.padding(.vertical, 8) } footer: { Text("Приложения и код лежат в вашем аккаунте GitHub. Чтобы войти под другим именем, выйдите и войдите снова.") }
             if let r = store.update { Section { HStack(spacing: 14) { Image("Logo").resizable().frame(width: 46, height: 46).clipShape(RoundedRectangle(cornerRadius: 10.5, style: .continuous)); VStack(alignment: .leading, spacing: 2) { Text("Coder Verifure \(r.version)").font(.body.weight(.medium)); Text("Обновление · \(r.size.bytes)").font(.subheadline).foregroundStyle(.secondary) }; Spacer(); Button("Обновить") { dismiss(); Task { await store.updateSelf() } }.buttonStyle(Capsule_()) }.padding(.vertical, 4); if let n = r.notes, !n.isEmpty { Text(n).font(.subheadline).foregroundStyle(.secondary) } } footer: { Text("Поставится поверх этой версии. Вход и черновики останутся.") } }
+            Section {
+                NavigationLink { AboutPage() } label: { HStack(spacing: 14) { Image("Logo").resizable().frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous)).accessibilityHidden(true); Text("О программе") } }
+            }
             Section { if let b = store.me?.tg?.bot { Link(destination: URL(string: "https://t.me/\(b)")!) { Text("Открыть бота в Telegram") } } }
             Section { Toggle("Автозагрузка IPA", isOn: $autoload) } footer: { Text("Когда сборка закончится, файл сам появится в «Файлах», в папке Coder Verifure.") }
             Section { Toggle("Dynamic Island и экран блокировки", isOn: $island).change(of: island) { _, v in if v { if let a = store.active { Island.sync(a) } } else { Island.tidy(all: true) } }; Toggle("Уведомления о сборках", isOn: $notify) } footer: { Text(Island.allowed ? "Сборка и загрузки видны вверху экрана, даже когда приложение закрыто. Состояние обновляется с задержкой до двух минут." : "Эфир активности выключен в Настройках iPhone, в разделе Coder Verifure.") }
@@ -19,7 +22,6 @@ struct Settings: View {
             let other = devices.filter { !$0.here }
             if !other.isEmpty { Section { ForEach(other) { d in HStack { DeviceRow(name: d.name, sub: "Заходил \(Date(ms: d.seen).ago)"); if edit { Spacer(); Button("Отключить", role: .destructive) { drop(d) }.buttonStyle(.borderless) } } } } header: { HStack { Head("Другие устройства"); Spacer(); Button(edit ? "Готово" : "Изменить") { withAnimation { edit.toggle() } }.font(.body).textCase(nil) } } }
             Section {
-                NavigationLink { AboutPage() } label: { HStack(spacing: 14) { Image("Logo").resizable().frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous)).accessibilityHidden(true); Text("О программе") } }
                 page("Инструкции", "/guide/"); page("Подключить ИИ-агента", "/agents/"); page("Доступ и данные", "/settings/"); if store.me?.user?.admin == true { page("Админка", "/admin/") }
                 Link("Справка и поддержка", destination: URL(string: "https://t.me/verifure")!)
             }
